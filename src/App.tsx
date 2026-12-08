@@ -1,10 +1,11 @@
 import { CheckCircle2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initialActions, initialAlerts, initialRts } from "./data/mock";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { enviarFoto, removerFoto } from "./lib/foto-perfil";
 import { desde, formatDate } from "./lib/format";
-import { categoryToDb, mapAction, mapAlert, mapRt } from "./lib/mappers";
+import { categoryToDb, mapAction, mapAlert, mapRt, statusToUi } from "./lib/mappers";
+import { mudancasRt, regrasEdicao, textoDiarioEdicao } from "./lib/edicao-rt";
 import { navegar, paginaDaUrl, ROTA_CRIAR_CONTA, ROTA_DEFINIR_SENHA, ROTAS, tipoLegal, useCaminho, usePagina } from "./lib/rotas";
 import { Brand } from "./components/primitives";
 import { ComunicacaoModal, NewActionModal, NewRtModal } from "./components/modals";
@@ -27,9 +28,10 @@ import { Financeiro } from "./components/financeiro";
 import { GoogleAgenda } from "./components/google-agenda";
 import { Radar } from "./components/radar";
 import { Assinatura } from "./components/assinatura";
-import { cobrancaAtiva, situacao, type Assinatura as DadosAssinatura } from "./lib/assinatura";
+import { acessoBloqueado, cobrancaAtiva, situacao, type Assinatura as DadosAssinatura } from "./lib/assinatura";
 import { atualizarAgendaEmSegundoPlano } from "./lib/agenda";
-import { Equipe, GestaoIa, Plataforma } from "./components/gestao";
+import { Equipe, GestaoIa } from "./components/gestao";
+import { Plataforma } from "./components/plataforma";
 import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel, ROTULO_PAPEL } from "./lib/papeis";
 import type { ActionInsertPayload, Alert, AuthPayload, Page, RT, RtInsertPayload, TechnicalAction } from "./types";
 import type { Session } from "@supabase/supabase-js";
@@ -46,12 +48,16 @@ interface Profile {
   avatar_url: string | null;
   terms_version: string | null;
   terms_accepted_at: string | null;
+  /** Senha temporária criada pela gestão do produto: troca obrigatória antes de usar o painel */
+  must_change_password?: boolean;
 }
 
 function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  /** Quem acabou de trocar a senha temporária nesta aba (id): ver o recarregamento do perfil abaixo. */
+  const trocaConcluida = useRef<string | null>(null);
   // booting: primeira leitura da sessão; authLoading: um login/cadastro em andamento
   const [booting, setBooting] = useState(isSupabaseConfigured);
   const [authLoading, setAuthLoading] = useState(false);
@@ -70,6 +76,7 @@ function App() {
   const [actions, setActions] = useState<TechnicalAction[]>(isSupabaseConfigured ? [] : initialActions);
   const [modal, setModal] = useState<"rt" | "action" | null>(null);
   const [comunicacao, setComunicacao] = useState<{ rt: RT; tipo: TipoComunicacao } | null>(null);
+  const [editandoRt, setEditandoRt] = useState<RT | null>(null);
   const [toast, setToast] = useState("");
   // Estável: Financeiro e Google Agenda dependem dela para carregar (recriada a cada render, recarregavam a cada aviso)
   const showToast = useCallback((message: string) => setToast(message), []);
@@ -120,6 +127,9 @@ function App() {
         const profileResult = await client.from("profiles").select("*").eq("id", session.user.id).single();
         if (profileResult.error) throw profileResult.error;
         const perfil = profileResult.data as Profile;
+        // A troca da senha temporária dispara USER_UPDATED e este recarregamento corre junto com o rpc que desliga o
+        // aviso: se a leitura chegar atrasada, não pode trazer a tela de troca de volta
+        if (trocaConcluida.current === perfil.id) perfil.must_change_password = false;
         setProfile(perfil);
         const papel = papelDe(perfil.role);
         if (!ehQuimico(papel)) return;
@@ -229,9 +239,12 @@ function App() {
   const quimico = ehQuimico(papel);
   const subtitulo = !isSupabaseConfigured ? "Modo demonstração" : quimico && crq ? `CRQ ${crq}` : papel ? ROTULO_PAPEL[papel] : "";
   const perfilCarregado = !isSupabaseConfigured || profile !== null;
-  // Cobrança só vale com o checkout da Kiwify configurado; sem pagamento, só Assinatura e Configurações
+  // Cobrança só vale com o checkout da Kiwify configurado (a pausa da gestão vale sempre); sem pagamento, só Assinatura e Configurações
   const estadoAssinatura = situacao(assinatura);
-  const bloqueado = cobrancaAtiva() && ehQuimico(papel) && !estadoAssinatura.liberado;
+  const bloqueado = ehQuimico(papel) && acessoBloqueado(assinatura);
+  // Limite do plano: conta as RTs em vigor de quem está logado (no escritório com equipe, cada químico tem o seu)
+  // Para o limite, a RT cadastrada e ainda pendente de comunicação já é do químico (o banco conta igual)
+  const minhasRtsAtivas = rts.filter((rt) => (rt.status === "Ativa" || rt.status === "Pendente") && (!rt.responsavelId || rt.responsavelId === session?.user.id)).length;
 
   // Página fora do papel (ex.: superadmin em /painel, empresa em /diario) vai para a inicial do papel;
   // logado numa URL que não é do painel (ex.: "/" da landing), fixa a URL da página atual.
@@ -303,6 +316,13 @@ function App() {
     if (!supabase) return;
     const { error } = await supabase.auth.updateUser({ password: senha });
     if (error) throw new Error(traduzirErroAuth(error.message));
+    // Quem entrou com a senha temporária da gestão: a troca está feita
+    if (profile?.must_change_password) {
+      const { error: erroAviso } = await supabase.rpc("concluir_troca_de_senha");
+      if (erroAviso) throw new Error("A senha foi salva, mas não consegui concluir. Tente de novo.");
+      trocaConcluida.current = profile.id;
+      setProfile({ ...profile, must_change_password: false });
+    }
     showToast("Senha salva. Bem-vindo ao RTQuímico.");
     navegar(ROTAS[paginaInicial(papel)], { substituir: true });
   };
@@ -363,7 +383,9 @@ function App() {
         document_number: payload.numero || null,
         start_date: payload.inicio,
         end_date: payload.vigencia,
+        // O status segue a comunicação (gatilho no banco): já comunicada nasce Ativa e sem o alerta de 24 h
         status: "pending",
+        crq_start_communicated_at: payload.jaComunicada ? new Date(`${payload.inicio}T12:00:00`).toISOString() : null,
         crq_region: payload.regional,
         notes: payload.observacoes,
         company_legal_name: payload.empresaDados?.razaoSocial ?? null,
@@ -442,13 +464,74 @@ function App() {
     showToast("Alterações salvas.");
   };
 
+  /** Registro automático no diário técnico (a RT continua com o texto da ação de quem fez). */
+  const registrarNoDiario = async (rt: RT, descricao: string) => {
+    if (!supabase || !session?.user) {
+      setActions((atual) => [{ id: Date.now(), rtId: rt.id, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
+      return;
+    }
+    const { data, error } = await supabase.from("technical_actions")
+      .insert({ tenant_id: profile?.tenant_id, rt_id: rt.id, category: "outro", description: descricao, attachments: [] })
+      .select("*, technical_responsibilities(company_name)").single();
+    if (error) throw error;
+    setActions((atual) => [mapAction(data), ...atual]);
+  };
+
+  // Editar a RT: regras por campo em lib/edicao-rt; depois da comunicação ao CRQ, o antes → depois vai para o diário
+  const atualizarRt = async (rt: RT, payload: RtInsertPayload) => {
+    const mudancas = mudancasRt(rt, payload);
+    if (!mudancas.length) return;
+    const regras = regrasEdicao(rt, mudancas);
+    const coluna: Record<string, string> = { cnpj: "company_cnpj", empresa: "company_name", documento: "document_type", numero: "document_number", regional: "crq_region", inicio: "start_date", vigencia: "end_date", observacoes: "notes" };
+    const valor: Record<string, string | null> = { cnpj: payload.cnpj, empresa: payload.empresa, documento: payload.documento, numero: payload.numero || null, regional: payload.regional, inicio: payload.inicio, vigencia: payload.vigencia, observacoes: payload.observacoes.trim() || null };
+    const campos: Record<string, unknown> = Object.fromEntries(mudancas.map((m) => [coluna[m.campo], valor[m.campo]]));
+    // CNPJ trocado: os dados da Receita acompanham (ou somem, se a consulta não respondeu)
+    if (mudancas.some((m) => m.campo === "cnpj")) {
+      const e = payload.empresaDados;
+      Object.assign(campos, { company_legal_name: e?.razaoSocial ?? null, company_cnae: e?.cnae ?? null, company_cnae_description: e?.cnaeDescricao ?? null, company_city: e?.municipio ?? null, company_state: e?.uf ?? null });
+    }
+    if (supabase && session?.user) {
+      const { data, error } = await supabase.from("technical_responsibilities").update(campos).eq("id", rt.id).select().single();
+      if (error) throw error;
+      const atualizada = { ...mapRt(data), progresso: rt.progresso };
+      setRts((atual) => atual.map((x) => (x.id === rt.id ? atualizada : x)));
+      if (regras.paraDiario.length) await registrarNoDiario(atualizada, textoDiarioEdicao(rt, regras.paraDiario));
+      atualizarAgendaEmSegundoPlano();
+    }
+  };
+
+  // Desfazer o encerramento (encerrou por engano): só enquanto a baixa não foi comunicada ao CRQ. Volta Ativa ou
+  // Pendente conforme a comunicação do início, respeita o limite de RTs e fecha o alerta do encerramento.
+  const reabrirRt = async (rt: RT) => {
+    if (rt.status !== "Cancelada" || rt.crqFimEm) { showToast("O encerramento já foi comunicado ao CRQ: para assumir a empresa de novo, cadastre uma nova RT."); return; }
+    if (!window.confirm(`Desfazer o encerramento da RT da ${rt.empresa}? Ela volta para as RTs em vigor e o alerta de comunicar o encerramento é fechado.`)) return;
+    if (!supabase || !session?.user) return;
+    const { data, error } = await supabase.from("technical_responsibilities").update({ status: "pending" }).eq("id", rt.id).select().single();
+    if (error) {
+      showToast(/limite/i.test(error.message) ? error.message : "Não consegui desfazer o encerramento.");
+      return;
+    }
+    // O alerta mais recente em aberto desta RT é o do encerramento
+    const { data: aberto } = await supabase.from("alerts").select("id").eq("rt_id", rt.id).eq("type", "comunicacao_pendente").eq("is_read", false)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (aberto) await supabase.from("alerts").update({ is_read: true }).eq("id", aberto.id);
+    const reaberta = { ...mapRt(data), progresso: rt.progresso };
+    setRts((atual) => atual.map((x) => (x.id === rt.id ? reaberta : x)));
+    try {
+      await registrarNoDiario(reaberta, `Encerramento da responsabilidade técnica desfeito (${rt.documento} ${rt.numero}): a RT foi encerrada por engano e a baixa não tinha sido comunicada ao ${rt.regional}.`);
+    } catch { /* o registro no diário não desfaz a reabertura */ }
+    await refreshAlerts();
+    atualizarAgendaEmSegundoPlano();
+    showToast(`Encerramento desfeito: a RT voltou como ${reaberta.status}.`);
+  };
+
   // Encerrar a RT: o trigger do banco cria o alerta de comunicação do encerramento; em seguida abre a comunicação
   const encerrarRt = async (rt: RT, abrirComunicacao = true) => {
     if (!window.confirm(`Encerrar a RT da ${rt.empresa}? Ela sai das RTs ativas e fica o alerta para comunicar o CRQ.`)) return;
     if (supabase && session?.user) {
       const { data, error } = await supabase.from("technical_responsibilities").update({ status: "canceled" }).eq("id", rt.id).select().single();
       if (error) { showToast("Não consegui encerrar a RT."); return; }
-      const atualizada = mapRt(data);
+      const atualizada = { ...mapRt(data), progresso: rt.progresso };
       setRts((atual) => atual.map((x) => (x.id === rt.id ? atualizada : x)));
       await refreshAlerts();
       atualizarAgendaEmSegundoPlano();
@@ -467,16 +550,18 @@ function App() {
     const campos = tipo === "inicio"
       ? { crq_start_communicated_at: agora, crq_start_protocol: protocolo || null }
       : { crq_end_communicated_at: agora, crq_end_protocol: protocolo || null };
-    const naTela = tipo === "inicio" ? { crqInicioEm: agora, crqInicioProtocolo: protocolo || null } : { crqFimEm: agora, crqFimProtocolo: protocolo || null };
+    const naTela: Partial<RT> = tipo === "inicio" ? { crqInicioEm: agora, crqInicioProtocolo: protocolo || null } : { crqFimEm: agora, crqFimProtocolo: protocolo || null };
     const descricao = `Comunicação de ${tipo === "inicio" ? "início" : "encerramento"} da responsabilidade técnica (${rt.documento} ${rt.numero}) enviada ao ${rt.regional}${protocolo ? `, protocolo ${protocolo}` : ""}.`;
     if (supabase && session?.user) {
-      const [{ error: e1 }, { data, error: e2 }, { error: e3 }] = await Promise.all([
+      const [{ error: e1 }, { data, error: e2 }, { data: linha, error: e3 }] = await Promise.all([
         supabase.from("alerts").update({ is_read: true }).eq("rt_id", rt.id).eq("type", "comunicacao_pendente"),
         supabase.from("technical_actions").insert({ tenant_id: profile?.tenant_id, rt_id: rt.id, category: "outro", description: descricao, attachments: [] }).select("*, technical_responsibilities(company_name)").single(),
-        supabase.from("technical_responsibilities").update(campos).eq("id", rt.id),
+        supabase.from("technical_responsibilities").update(campos).eq("id", rt.id).select("status").single(),
       ]);
       if (e1 || e2 || e3) { showToast("Não consegui registrar a comunicação."); return; }
       setActions((atual) => [mapAction(data), ...atual]);
+      // Comunicar o início deixa a RT Ativa (gatilho no banco)
+      naTela.status = statusToUi[linha.status as keyof typeof statusToUi] ?? rt.status;
       await refreshAlerts();
     } else {
       setActions((atual) => [{ id: Date.now(), rtId: rt.id, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
@@ -491,12 +576,17 @@ function App() {
     if (!window.confirm(`Desfazer a comunicação do ${tipo === "inicio" ? "início" : "encerramento"} da RT da ${rt.empresa}? Ela volta para "Comunicar ${tipo === "inicio" ? "início" : "encerramento"}".`)) return;
     const campos = tipo === "inicio" ? { crq_start_communicated_at: null, crq_start_protocol: null } : { crq_end_communicated_at: null, crq_end_protocol: null };
     if (supabase && session?.user) {
-      const [{ error }] = await Promise.all([
-        supabase.from("technical_responsibilities").update(campos).eq("id", rt.id),
+      const [{ data: linha, error }] = await Promise.all([
+        supabase.from("technical_responsibilities").update(campos).eq("id", rt.id).select("status").single(),
         supabase.from("alerts").update({ is_read: false }).eq("rt_id", rt.id).eq("type", "comunicacao_pendente"),
       ]);
       if (error) { showToast("Não consegui desfazer a comunicação."); return; }
       await refreshAlerts();
+      // Desfazer a comunicação do início devolve a RT para Pendente (gatilho no banco)
+      const status = statusToUi[linha.status as keyof typeof statusToUi] ?? rt.status;
+      setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, status, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
+      showToast("Comunicação desfeita: a RT voltou para a coluna de pendentes.");
+      return;
     }
     setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
     showToast("Comunicação desfeita: a RT voltou para a coluna de pendentes.");
@@ -576,6 +666,11 @@ function App() {
     return <><DefinirSenha onDefinir={definirSenha} />{aviso}</>;
   }
 
+  // Entrou com a senha temporária que a gestão do produto passou: troca antes de usar o painel
+  if (profile?.must_change_password) {
+    return <><DefinirSenha onDefinir={definirSenha} temporaria />{aviso}</>;
+  }
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -583,7 +678,7 @@ function App() {
         open={sidebarOpen}
         onNavigate={goTo}
         onClose={() => setSidebarOpen(false)}
-        rtsAtivas={rts.filter((rt) => rt.status === "Ativa").length}
+        rtsAtivas={minhasRtsAtivas}
         atrasados={honorariosAtrasados}
         radarNovas={radarNovas}
         restringir={bloqueado ? PAGINAS_SEM_ASSINATURA : undefined}
@@ -619,8 +714,8 @@ function App() {
           )}
           <InstalarApp />
           <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => setModal(page === "acoes" ? "action" : "rt")} />
-          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} />}
-          {page === "rts" && <Responsibilities rts={rts} onNew={() => setModal("rt")} acoes={{ onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }), onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir), onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo), onAviso: showToast }} />}
+          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} />}
+          {page === "rts" && <Responsibilities rts={rts} onNew={() => setModal("rt")} acoes={{ onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }), onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir), onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo), onEditar: setEditandoRt, onReabrir: (rt) => void reabrirRt(rt), onAviso: showToast }} />}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
           {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
           {page === "checklist" && <Compliance rts={rts} tenantId={profile?.tenant_id} showToast={showToast} onSalvo={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))} />}
@@ -666,10 +761,29 @@ function App() {
             try {
               await saveRt(rt);
               setModal(null);
-              showToast("RT cadastrada. Alerta de comunicação ao CRQ criado.");
+              showToast(rt.jaComunicada ? "RT cadastrada como Ativa: o início já foi comunicado ao CRQ." : "RT cadastrada. Alerta de comunicação ao CRQ criado.");
             } catch (error) {
               console.error(error);
-              showToast(error instanceof Error ? error.message : "Falha ao salvar RT.");
+              const mensagem = (error as { message?: string } | null)?.message;
+              showToast(mensagem && !/syntax|violates|constraint/i.test(mensagem) ? mensagem : "Falha ao salvar RT. Confira os dados e tente de novo.");
+            }
+          }}
+        />
+      )}
+      {editandoRt && (
+        <NewRtModal
+          rt={editandoRt}
+          onClose={() => setEditandoRt(null)}
+          onSave={async (dados) => {
+            try {
+              const vaiParaDiario = regrasEdicao(editandoRt, mudancasRt(editandoRt, dados)).paraDiario.length > 0;
+              await atualizarRt(editandoRt, dados);
+              setEditandoRt(null);
+              showToast(vaiParaDiario ? "RT atualizada. As mudanças foram registradas no diário técnico." : "RT atualizada.");
+            } catch (error) {
+              console.error(error);
+              const mensagem = (error as { message?: string } | null)?.message;
+              showToast(mensagem && !/syntax|violates|constraint/i.test(mensagem) ? mensagem : "Não consegui salvar a RT. Confira os dados e tente de novo.");
             }
           }}
         />

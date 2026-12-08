@@ -273,15 +273,15 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 > Catálogo derivado de evidência real. As triggers, constraints e enums estão em `supabase/migrations/20260610085000_rtquimica_schema.sql`; a lógica de severidade e categorias em `src/lib/mappers.ts` e `src/`.
 
-### RN-001 — Limite de 6 RTs ativas por workspace
-- **Objetivo:** respeitar o limite prático do CRQ de responsabilidades ativas simultâneas.
-- **Descrição:** um workspace não pode ter mais de 6 RTs com status `active`.
-- **Gatilho:** inserção de RT ou atualização de status para `active`.
-- **Entradas:** `tenant_id`, `status`.
-- **Condições:** já existem 6 RTs `active` no mesmo tenant.
-- **Processamento:** a trigger `enforce_active_rt_limit` conta as ativas e bloqueia a 7ª.
-- **Saídas:** exceção "Limite de 6 responsabilidades técnicas ativas atingido no Workspace"; UI mostra "X de 6".
-- **Exceções:** RTs em `pending`, `expired` ou `canceled` não contam.
+### RN-001 — Limite de 6 RTs em vigor por químico
+- **Objetivo:** limite do plano de assinatura (decisão do owner em 08/12/2026: é limitação de produto, não regra confirmada do CRQ; planos com outros limites virão depois).
+- **Descrição:** cada químico (não o escritório) pode ter no máximo 6 RTs em vigor, ou seja, com status `active` ou `pending`. A RT cadastrada pela tela nasce `pending` (falta comunicar o início ao CRQ), mas o vínculo já é do químico e conta.
+- **Gatilho:** inserção de RT, mudança de status ou troca de responsável (`user_id`).
+- **Entradas:** `user_id`, `status`.
+- **Condições:** o químico já tem 6 RTs `active`/`pending`.
+- **Processamento:** a trigger `enforce_active_rt_limit` conta as RTs em vigor do químico e bloqueia a 7ª (migration `20261208090000`, desde 08/12/2026; antes contava só `active` por escritório, e a 7ª cadastrada pela tela passava).
+- **Saídas:** exceção "Limite de 6 RTs em vigor por químico atingido (limite do plano). Encerre uma RT para cadastrar outra.", mostrada no aviso da tela; o Dashboard ("Limite do plano atingido") e o menu mostram "X de 6" contando ativas e pendentes.
+- **Exceções:** RTs `expired` ou `canceled` e RT sem responsável (`user_id` nulo) não contam.
 - **Criticidade:** Alta.
 - **Impacto Financeiro:** evita exposição a irregularidade por excesso de RTs.
 - **Impacto Operacional:** define a capacidade máxima do profissional.
@@ -354,9 +354,12 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Gatilho:** criação/atualização da RT.
 - **Entradas:** `status`.
 - **Condições:** valor pertencente ao enum `rt_status`.
-- **Processamento:** apenas `active` conta para o limite (RN-001).
+- **Processamento:** `active` e `pending` contam para o limite (RN-001). Desde 08/12/2026 o status segue a comunicação do início ao CRQ (gatilho `a_sincronizar_status_rt`, migration `20261208090000`): início comunicado = `active`, não comunicado = `pending`. Comunicar deixa Ativa; desfazer a comunicação volta para Pendente. O cadastro tem a opção "O início desta RT já foi comunicado ao CRQ" (RT em andamento): nasce Ativa e sem o alerta de 24 h da RN-002.
+- **Editar RT** (menu ⋮ "Editar RT", regras em `src/lib/edicao-rt.ts`): antes da comunicação, tudo livre e sem registro; depois, observações livres e os demais campos com registro automático no diário (antes → depois); empresa, CNPJ e regional pedem a confirmação "O CRQ foi comunicado com os dados antigos"; mudar a data de início mostra aviso. RT encerrada só muda observações. Editar não muda status nem responsável.
+- **Desfazer encerramento** (menu ⋮ ou arrastar no quadro do CRQ): só enquanto o encerramento não foi comunicado ao CRQ; respeita o limite (RN-001), volta Ativa ou Pendente conforme o início, fecha o alerta do encerramento e registra no diário. Encerramento já comunicado não volta: cadastra-se nova RT.
+- **CNPJ:** inválido barra o cadastro; o CNPJ alfanumérico da Receita (julho/2026) é aceito. Consulta à Receita fora do ar ou "não achado" não barra.
 - **Saídas:** status mapeado para a UI (Ativa/Pendente/Vencida/Cancelada).
-- **Exceções:** nenhuma.
+- **Exceções:** vigência antes do início é recusada (formulário e check `technical_responsibilities_vigencia_apos_inicio`).
 - **Criticidade:** Média.
 - **Impacto Financeiro:** indireto.
 - **Impacto Operacional:** governa capacidade e métricas.
@@ -487,7 +490,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | ID | Nome | Área | Criticidade |
 |---|---|---|---|
-| RN-001 | Limite de 6 RTs ativas | Regulatória / Capacidade | Alta |
+| RN-001 | Limite de 6 RTs em vigor por químico | Regulatória / Capacidade | Alta |
 | RN-002 | Alerta automático de comunicação ao CRQ | Regulatória / Alertas | Alta |
 | RN-003 | Alertas de vencimento (30 e 7 dias) | Alertas | Alta |
 | RN-004 | Severidade dos alertas | Experiência / Alertas | Média |

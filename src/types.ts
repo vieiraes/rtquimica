@@ -24,6 +24,8 @@ export interface RT {
   vigencia: string;
   status: RtStatus;
   regional: string;
+  /** Químico responsável (quem cadastrou): o limite de 6 RTs em vigor do plano é por químico */
+  responsavelId?: string | null;
   /** % do checklist de conformidade salvo; null = ainda sem revisão */
   progresso: number | null;
   /** Da consulta de CNPJ (quando houve) */
@@ -32,6 +34,10 @@ export interface RT {
   uf?: string | null;
   /** AAAA-MM-DD, para formulários */
   inicioIso?: string;
+  vigenciaIso?: string;
+  /** Número do documento como gravado (null = sem número); `numero` é o texto da tela */
+  numeroDocumento?: string | null;
+  observacoes?: string | null;
   /** Quando a RT foi cadastrada (ISO): conta o prazo de 24 h da comunicação ao CRQ */
   criadoEm?: string;
   /** Comunicação ao CRQ: data (ISO) e protocolo do início e do encerramento; sem data = pendente */
@@ -73,6 +79,8 @@ export interface RtInsertPayload {
   vigencia: string;
   regional: string;
   observacoes: string;
+  /** Cadastro de RT que já estava em andamento: o início já foi comunicado ao CRQ (nasce Ativa, sem alerta) */
+  jaComunicada?: boolean;
   /** Preenchidos pela consulta de CNPJ, quando ela responde */
   empresaDados?: { razaoSocial: string; cnae: string | null; cnaeDescricao: string | null; municipio: string | null; uf: string | null };
 }

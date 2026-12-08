@@ -1,9 +1,10 @@
 import { ArrowLeft, BellRing, BookOpenCheck, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type MouseEvent } from "react";
-import { Brand, Field } from "./primitives";
+import { Brand, Field, VersaoSistema } from "./primitives";
 import { isSupabaseConfigured } from "../lib/supabase";
 import { navegar, ROTA_CRIAR_CONTA, ROTA_ENTRAR, ROTA_PRIVACIDADE, ROTA_TERMOS } from "../lib/rotas";
 import { RodapeLegal } from "./site-footer";
+import { StatusSistema } from "./status-sistema";
 import type { AuthPayload } from "../types";
 
 const irPara = (caminho: string) => (event: MouseEvent<HTMLAnchorElement>) => {
@@ -98,6 +99,8 @@ export function AuthPage({
           <p className="auth-page-switch">
             {signup ? <>Já tem conta? <a href={ROTA_ENTRAR} onClick={irPara(ROTA_ENTRAR)}>Entrar</a></> : <>Ainda não tem conta? <a href={ROTA_CRIAR_CONTA} onClick={irPara(ROTA_CRIAR_CONTA)}>Criar conta grátis</a></>}
           </p>
+          {!signup && isSupabaseConfigured && <StatusSistema />}
+          <VersaoSistema className="no-login" />
         </section>
 
         <aside className="auth-page-aside" aria-label="Por que usar o RTQuímico">
@@ -114,8 +117,9 @@ export function AuthPage({
   );
 }
 
-/** Quem chegou pelo link do convite (ou de "esqueci a senha") cria a senha aqui. */
-export function DefinirSenha({ onDefinir }: { onDefinir: (senha: string) => Promise<void> }) {
+/** Quem chegou pelo link do convite (ou de "esqueci a senha") cria a senha aqui. Com `temporaria`, quem entrou com a
+ * senha que a gestão do produto passou troca por uma só sua antes de usar o painel. */
+export function DefinirSenha({ onDefinir, temporaria = false }: { onDefinir: (senha: string) => Promise<void>; temporaria?: boolean }) {
   const [senha, setSenha] = useState("");
   const [confirma, setConfirma] = useState("");
   const [erro, setErro] = useState("");
@@ -133,8 +137,10 @@ export function DefinirSenha({ onDefinir }: { onDefinir: (senha: string) => Prom
       <header className="auth-page-top"><Brand /></header>
       <main className="auth-page-body definir-senha">
         <section className="auth-page-form">
-          <h1>Crie sua senha</h1>
-          <p>Você vai usar o seu e-mail e esta senha para entrar no RTQuímico.</p>
+          <h1>{temporaria ? "Troque a senha temporária" : "Crie sua senha"}</h1>
+          <p>{temporaria
+            ? "Você entrou com uma senha temporária. Crie agora a sua: é com ela que você vai entrar daqui em diante."
+            : "Você vai usar o seu e-mail e esta senha para entrar no RTQuímico."}</p>
           <form onSubmit={enviar}>
             <Field label="Nova senha"><input type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} required /></Field>
             <Field label="Repita a senha"><input type="password" autoComplete="new-password" value={confirma} onChange={(e) => setConfirma(e.target.value)} required /></Field>

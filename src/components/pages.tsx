@@ -45,13 +45,15 @@ function useResumoFinanceiro() {
 }
 
 /** Só informação: as ações ficam em cada menu (RT, Diário, Financeiro...). */
-export function Dashboard({ rts, alerts, actions }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[] }) {
+export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number }) {
   const financeiro = useResumoFinanceiro();
   const contar = (status: RT["status"]) => rts.filter((rt) => rt.status === status).length;
   const active = contar("Ativa");
   const pending = contar("Pendente");
   const expired = contar("Vencida");
-  const vagas = Math.max(0, LIMITE_RTS - active);
+  // O limite do plano é por químico: no escritório com equipe, conta só as RTs de quem está logado
+  const minhas = minhasAtivas ?? active;
+  const vagas = Math.max(0, LIMITE_RTS - minhas);
   const vigentes = rts.filter((rt) => rt.status === "Ativa" || rt.status === "Pendente");
   const expiringSoon = vigentes.filter((rt) => {
     const days = daysUntil(rt.vigencia);
@@ -92,7 +94,7 @@ export function Dashboard({ rts, alerts, actions }: { rts: RT[]; alerts: Alert[]
   }).join(", ");
 
   const stats = [
-    { label: "RTs ativas", value: `${active} de ${LIMITE_RTS}`, detail: vagas ? `Você ainda pode assumir ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do CRQ atingido", icon: ShieldCheck, tone: "blue" },
+    { label: "RTs ativas", value: `${minhas} de ${LIMITE_RTS}`, detail: vagas ? `Você ainda pode assumir ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do plano atingido", icon: ShieldCheck, tone: "blue" },
     { label: "Vencem em 30 dias", value: expiringSoon, detail: expired ? `${expired} ${expired === 1 ? "já vencida" : "já vencidas"}` : "Nenhuma vencida", icon: CalendarClock, tone: "amber" },
     { label: "Alertas pendentes", value: pendentes.length, detail: priorityAlerts ? `${priorityAlerts} ${priorityAlerts === 1 ? "urgente" : "urgentes"}` : "Nada urgente", icon: Bell, tone: "red" },
     { label: "Conformidade média", value: avgCompliance === null ? "—" : `${avgCompliance}%`, detail: avgCompliance === null ? "Nenhuma RT revisada ainda" : semRevisao ? `${semRevisao} ${semRevisao === 1 ? "RT sem revisão" : "RTs sem revisão"}` : "Todas as RTs revisadas", icon: ClipboardCheck, tone: "green" },
@@ -205,16 +207,17 @@ function QuadroCrq({ rts, acoes }: { rts: RT[]; acoes: AcoesRt }) {
   const [sobre, setSobre] = useState<EtapaCrq | null>(null);
 
   const mover = (rt: RT, para: EtapaCrq) => {
-    const t = transicaoCrq(etapaCrq(rt), para);
+    const t = transicaoCrq(etapaCrq(rt), para, Boolean(rt.crqInicioEm));
     if (!t) return;
     if (t.tipo === "comunicar") acoes.onComunicar(rt, t.comunicacao);
     else if (t.tipo === "desfazer") acoes.onDesfazerCrq(rt, t.comunicacao);
     else if (t.tipo === "encerrar") acoes.onEncerrar(rt, false);
+    else if (t.tipo === "reabrir") acoes.onReabrir(rt);
     else acoes.onAviso(t.motivo);
   };
   const destinoOk = (para: EtapaCrq) => {
     if (!arrastando) return null;
-    const t = transicaoCrq(etapaCrq(arrastando), para);
+    const t = transicaoCrq(etapaCrq(arrastando), para, Boolean(arrastando.crqInicioEm));
     return t === null ? null : t.tipo !== "bloqueada";
   };
 
@@ -236,14 +239,14 @@ function QuadroCrq({ rts, acoes }: { rts: RT[]; acoes: AcoesRt }) {
               const dias = etapa.id === "comunicar-inicio" ? diasSemComunicar(rt) : null;
               const em = etapa.id === "inicio-comunicado" ? rt.crqInicioEm : rt.crqFimEm;
               const protocolo = etapa.id === "inicio-comunicado" ? rt.crqInicioProtocolo : rt.crqFimProtocolo;
-              const destinos = ETAPAS_CRQ.filter((d) => { const t = transicaoCrq(etapa.id, d.id); return t && t.tipo !== "bloqueada"; });
+              const destinos = ETAPAS_CRQ.filter((d) => { const t = transicaoCrq(etapa.id, d.id, Boolean(rt.crqInicioEm)); return t && t.tipo !== "bloqueada"; });
               return (
                 <article key={rt.id} className={`quadro-cartao ${arrastando?.id === rt.id ? "arrastando" : ""}`} draggable
                   onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(rt.id)); setArrastando(rt); }}
                   onDragEnd={() => { setArrastando(null); setSobre(null); }}>
                   <div className="quadro-cartao-topo">
                     <b>{rt.empresa}</b>
-                    <MenuAcoes rotulo={rt.empresa} acoes={destinos.map((d) => ({ texto: `Mover para "${d.titulo}"`, perigo: d.id === "comunicar-encerramento", fazer: () => mover(rt, d.id) }))} />
+                    <MenuAcoes rotulo={rt.empresa} acoes={[...destinos.map((d) => ({ texto: `Mover para "${d.titulo}"`, perigo: d.id === "comunicar-encerramento", fazer: () => mover(rt, d.id) })), { texto: "Editar RT", fazer: () => acoes.onEditar(rt) }]} />
                   </div>
                   <small>{rt.documento} {rt.numero} · {rt.regional}</small>
                   {pendente ? (
@@ -270,6 +273,9 @@ export interface AcoesRt {
   /** abrirComunicacao = false quando vem do quadro (o cartão só muda de coluna) */
   onEncerrar: (rt: RT, abrirComunicacao?: boolean) => void;
   onDesfazerCrq: (rt: RT, tipo: TipoComunicacao) => void;
+  onEditar: (rt: RT) => void;
+  /** Desfazer o encerramento (só enquanto o encerramento não foi comunicado ao CRQ) */
+  onReabrir: (rt: RT) => void;
   onAviso: (mensagem: string) => void;
 }
 
@@ -283,9 +289,11 @@ function RtRow({ rt, detailed = false, acoes }: { rt: RT; detailed?: boolean; ac
       <span className="status-celula"><span className={`status ${rt.status.toLowerCase()}`}>{rt.status}</span>{detailed && <CrqChip rt={rt} />}</span>
       {acoes ? (
         <MenuAcoes rotulo={rt.empresa} acoes={[
+          { texto: "Editar RT", fazer: () => acoes.onEditar(rt) },
           { texto: "Comunicação ao CRQ", fazer: () => acoes.onComunicar(rt) },
           ...(rt.crqInicioEm && rt.status !== "Cancelada" ? [{ texto: "Desfazer comunicação do início", fazer: () => acoes.onDesfazerCrq(rt, "inicio") }] : []),
           ...(rt.crqFimEm && rt.status === "Cancelada" ? [{ texto: "Desfazer comunicação do encerramento", fazer: () => acoes.onDesfazerCrq(rt, "encerramento") }] : []),
+          ...(rt.status === "Cancelada" && !rt.crqFimEm ? [{ texto: "Desfazer encerramento", fazer: () => acoes.onReabrir(rt) }] : []),
           ...(rt.status === "Ativa" || rt.status === "Pendente" ? [{ texto: "Encerrar RT", perigo: true, fazer: () => acoes.onEncerrar(rt) }] : []),
         ]} />
       ) : <span />}

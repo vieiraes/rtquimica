@@ -27,7 +27,7 @@ const PAGINAS: Array<{ pagina: Page; titulo: string; detalhe: string; extra?: st
   { pagina: "equipe", titulo: "Equipe", detalhe: "Pessoas do escritório e convites", extra: "convidar quimico" },
   { pagina: "assinatura", titulo: "Assinatura", detalhe: "Plano do escritório e pagamento", extra: "plano pagamento kiwify" },
   { pagina: "perfil", titulo: "Perfil e configurações", detalhe: "Seus dados, foto e Google Agenda", extra: "configuracoes foto google agenda crq" },
-  { pagina: "plataforma", titulo: "Usuários da plataforma", detalhe: "Químicos e escritórios", extra: "usuarios escritorios" },
+  { pagina: "plataforma", titulo: "Clientes e contas", detalhe: "Escritórios, químicos e assinaturas", extra: "usuarios escritorios clientes assinatura" },
 ];
 
 /** Minúsculas e sem acento, para "química" achar "quimica" */

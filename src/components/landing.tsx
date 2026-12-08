@@ -37,7 +37,7 @@ const TELAS = [
 
 const DUVIDAS = [
   { q: "Para quem é o RTQuímico?", a: "Para o profissional da Química que assina como responsável técnico por uma ou mais empresas e precisa controlar vigências, comunicações ao CRQ, registros e procedimentos." },
-  { q: "Quantas empresas posso acompanhar?", a: "Até seis responsabilidades técnicas ativas ao mesmo tempo, o limite que o CRQ aplica. O menu mostra quantas você já usa (por exemplo, \"RT 3/6\")." },
+  { q: "Quantas empresas posso acompanhar?", a: "Até seis responsabilidades técnicas em vigor ao mesmo tempo, por químico, no plano atual. O menu mostra quantas você já usa (por exemplo, \"RT 3/6\")." },
   { q: "Os POPs são documentos oficiais?", a: "Não. São modelos de referência escritos a partir das normas citadas em cada um. Você adapta à empresa e confere a versão vigente de cada norma antes de assinar." },
   { q: "A IA escreve no meu lugar?", a: "Ela redige o rascunho a partir da sua anotação e aponta o que faltou. Nada vai para o diário ou para o POP sem a sua revisão: a responsabilidade técnica continua sendo sua." },
   { q: "Preciso de cartão para testar?", a: "Não. São 7 dias grátis com todos os recursos, sem cartão de crédito." },

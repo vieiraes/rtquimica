@@ -74,9 +74,12 @@ export type TransicaoCrq =
   | { tipo: "comunicar"; comunicacao: TipoComunicacao }
   | { tipo: "desfazer"; comunicacao: TipoComunicacao }
   | { tipo: "encerrar" }
+  /** Desfazer o encerramento (encerrou por engano): só enquanto o CRQ não foi avisado da baixa */
+  | { tipo: "reabrir" }
   | { tipo: "bloqueada"; motivo: string };
 
-export function transicaoCrq(de: EtapaCrq, para: EtapaCrq): TransicaoCrq | null {
+/** inicioComunicado: para onde a RT volta ao desfazer o encerramento (a coluna segue a comunicação do início). */
+export function transicaoCrq(de: EtapaCrq, para: EtapaCrq, inicioComunicado = false): TransicaoCrq | null {
   if (de === para) return null;
   if (de === "comunicar-inicio" && para === "inicio-comunicado") return { tipo: "comunicar", comunicacao: "inicio" };
   if (de === "inicio-comunicado" && para === "comunicar-inicio") return { tipo: "desfazer", comunicacao: "inicio" };
@@ -84,5 +87,10 @@ export function transicaoCrq(de: EtapaCrq, para: EtapaCrq): TransicaoCrq | null 
   if (de === "comunicar-encerramento" && para === "encerramento-comunicado") return { tipo: "comunicar", comunicacao: "encerramento" };
   if (de === "encerramento-comunicado" && para === "comunicar-encerramento") return { tipo: "desfazer", comunicacao: "encerramento" };
   if (para === "encerramento-comunicado") return { tipo: "bloqueada", motivo: "Primeiro encerre a RT (coluna \"Comunicar encerramento\") e depois comunique o encerramento." };
-  return { tipo: "bloqueada", motivo: "RT encerrada não volta a ficar ativa. Para assumir a empresa de novo, cadastre uma nova RT." };
+  if (de === "comunicar-encerramento") {
+    const volta: EtapaCrq = inicioComunicado ? "inicio-comunicado" : "comunicar-inicio";
+    if (para === volta) return { tipo: "reabrir" };
+    return { tipo: "bloqueada", motivo: inicioComunicado ? "Ao desfazer o encerramento a RT volta para \"Início comunicado\"." : "Ao desfazer o encerramento a RT volta para \"Comunicar início\"." };
+  }
+  return { tipo: "bloqueada", motivo: "O encerramento já foi comunicado ao CRQ: a RT não volta. Para assumir a empresa de novo, cadastre uma nova RT." };
 }

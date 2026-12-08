@@ -16,18 +16,30 @@ export interface DadosCnpj {
 
 export const soDigitos = (valor: string) => valor.replace(/\D/g, "");
 
-export function formatarCnpj(valor: string) {
-  const d = soDigitos(valor).slice(0, 14);
-  return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+/**
+ * CNPJ sem máscara, em maiúsculas. Desde julho de 2026 a Receita emite CNPJ alfanumérico: as 12 primeiras posições
+ * aceitam letras e números e as 2 últimas (dígitos verificadores) continuam numéricas. O antigo, só com números,
+ * segue igual.
+ */
+export function cnpjBruto(valor: string) {
+  const s = valor.toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const raiz = s.slice(0, 12);
+  const dv = s.slice(12).replace(/\D/g, "").slice(0, 2);
+  return raiz + dv;
 }
 
-/** Dígitos verificadores do CNPJ (evita consultar número digitado errado). */
+export function formatarCnpj(valor: string) {
+  const d = cnpjBruto(valor);
+  return d.replace(/^(\w{2})(\w)/, "$1.$2").replace(/^(\w{2})\.(\w{3})(\w)/, "$1.$2.$3").replace(/\.(\w{3})(\w)/, ".$1/$2").replace(/(\w{4})(\w)/, "$1-$2");
+}
+
+/** Dígitos verificadores do CNPJ, numérico ou alfanumérico (cada caractere vale o código ASCII menos 48). */
 export function cnpjValido(valor: string) {
-  const d = soDigitos(valor);
-  if (d.length !== 14 || /^(\d)\1+$/.test(d)) return false;
+  const d = cnpjBruto(valor);
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(d) || /^(\d)\1+$/.test(d)) return false;
   const digito = (base: string) => {
     const pesos = base.length === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
-    const resto = base.split("").reduce((soma, n, i) => soma + Number(n) * pesos[i], 0) % 11;
+    const resto = base.split("").reduce((soma, c, i) => soma + (c.charCodeAt(0) - 48) * pesos[i], 0) % 11;
     return resto < 2 ? 0 : 11 - resto;
   };
   return digito(d.slice(0, 12)) === Number(d[12]) && digito(d.slice(0, 13)) === Number(d[13]);
@@ -77,7 +89,7 @@ const cache = new Map<string, DadosCnpj>();
 
 /** null quando o CNPJ não existe; lança erro quando as duas consultas falham (sem internet, fora do ar, limite). */
 export async function consultarCnpj(valor: string): Promise<DadosCnpj | null> {
-  const d = soDigitos(valor);
+  const d = cnpjBruto(valor);
   const guardado = cache.get(d);
   if (guardado) return guardado;
   const fontes: Array<[string, (j: Json) => DadosCnpj]> = [

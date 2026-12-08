@@ -3,6 +3,7 @@
 // Cada evento é gravado uma vez (event_id único): reentrega da Kiwify não aplica de novo.
 import { aplicarEvento, iguais, lerEvento } from "../_shared/kiwify.ts";
 import { admin, respostaJson } from "../_shared/comum.ts";
+import { eventoMantemPausa } from "../_shared/plataforma.ts";
 
 async function hmacSha1Hex(segredo: string, corpo: string) {
   const chave = await crypto.subtle.importKey("raw", new TextEncoder().encode(segredo), { name: "HMAC", hash: "SHA-1" }, false, ["sign"]);
@@ -45,11 +46,17 @@ Deno.serve(async (req) => {
     tenantId = data?.tenant_id ?? null;
   }
 
-  const mudanca = aplicarEvento(evento);
+  // Escritório pausado pela gestão: só o pagamento aprovado tira a pausa (atraso ou cancelamento não reabrem o acesso)
+  let mudanca = aplicarEvento(evento);
+  if (tenantId && mudanca) {
+    const { data: atual } = await db.from("tenants").select("subscription_status").eq("id", tenantId).maybeSingle();
+    if (eventoMantemPausa(atual?.subscription_status, mudanca.status)) mudanca = null;
+  }
   const status = !tenantId ? "sem_escritorio" : mudanca ? "aplicado" : "ignorado";
   if (tenantId && mudanca) {
     const { error } = await db.from("tenants").update({
       subscription_status: mudanca.status,
+      ...(mudanca.status === "active" ? { paused_at: null } : {}),
       ...(mudanca.paidUntil ? { paid_until: mudanca.paidUntil } : {}),
       ...(evento.assinaturaId ? { kiwify_subscription_id: evento.assinaturaId } : {}),
       ...(evento.email ? { billing_email: evento.email } : {}),

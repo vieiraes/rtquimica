@@ -1,6 +1,7 @@
 import { CheckCircle2, CreditCard, RefreshCw } from "lucide-react";
 import { PanelHeader } from "./primitives";
-import { checkoutUrl, linkCheckout, situacao, type Assinatura as DadosAssinatura } from "../lib/assinatura";
+import { checkoutUrl, linkCheckout, nomeSituacao, situacao, type Assinatura as DadosAssinatura } from "../lib/assinatura";
+import { EMPRESA } from "../lib/legal";
 
 const INCLUI = [
   "Até 6 RTs ativas, com alertas de vencimento e comunicação ao CRQ",
@@ -28,7 +29,7 @@ export function Assinatura({ assinatura, titular, email, tenantId, onAtualizar }
       <article className={`panel assinatura-status ${s.liberado ? "" : "bloqueada"}`}>
         <PanelHeader title="Situação do escritório" subtitle={s.mensagem || "Uso liberado."} />
         <dl className="fin-calc assinatura-dados">
-          <div><dt>Situação</dt><dd>{ativa ? "Assinatura ativa" : assinatura?.status === "trial" ? (s.liberado ? "Teste grátis" : "Teste encerrado") : assinatura?.status === "past_due" ? "Pagamento pendente" : assinatura?.status === "canceled" ? "Cancelada" : "Liberado"}</dd></div>
+          <div><dt>Situação</dt><dd>{nomeSituacao(assinatura)}</dd></div>
           {assinatura?.status === "trial" && fimTeste && <div><dt>Teste grátis até</dt><dd>{fimTeste}</dd></div>}
           {pagoAte && assinatura?.status !== "trial" && <div><dt>Pago até</dt><dd>{pagoAte}</dd></div>}
         </dl>
@@ -39,7 +40,9 @@ export function Assinatura({ assinatura, titular, email, tenantId, onAtualizar }
               {!ativa && <a className="button primary large" href={linkCheckout(checkoutUrl, email, tenantId)} target="_blank" rel="noopener noreferrer"><CreditCard size={18} /> Assinar por R$ 79,90/mês</a>}
               <button className="button secondary" onClick={onAtualizar}><RefreshCw size={16} /> Já paguei, atualizar</button>
             </div>
-          ) : <p className="form-hint">A assinatura ainda não está aberta: o uso do RTQuímico está liberado.</p>
+          ) : assinatura?.status === "paused"
+            ? <p className="form-hint">Para reativar, fale com o suporte do RTQuímico pelo e-mail {EMPRESA.contato}.</p>
+            : <p className="form-hint">A assinatura ainda não está aberta: o uso do RTQuímico está liberado.</p>
         ) : <p className="form-hint">Quem assina é o titular do escritório. Se o acesso estiver bloqueado, fale com ele.</p>}
         {titular && checkoutUrl && <p className="form-hint">O pagamento é feito na Kiwify (cartão, Pix ou boleto). A confirmação chega aqui sozinha em alguns minutos; depois clique em "Já paguei, atualizar".</p>}
       </article>

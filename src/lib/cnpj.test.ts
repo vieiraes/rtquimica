@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cnpjValido, consultarCnpj, deBrasilApi, deCnpjWs, formatarCnae, formatarCnpj } from "./cnpj";
+import { cnpjBruto, cnpjValido, consultarCnpj, deBrasilApi, deCnpjWs, formatarCnae, formatarCnpj } from "./cnpj";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -10,6 +10,17 @@ describe("CNPJ", () => {
     expect(cnpjValido("11.222.333/0001-82")).toBe(false);
     expect(cnpjValido("11.111.111/1111-11")).toBe(false);
     expect(cnpjValido("123")).toBe(false);
+  });
+
+  it("aceita o CNPJ alfanumérico da Receita (letras na raiz, dígitos verificadores numéricos)", () => {
+    // Exemplo oficial da Receita Federal: 12.ABC.345/01DE-35
+    expect(cnpjValido("12.ABC.345/01DE-35")).toBe(true);
+    expect(cnpjValido("12abc34501de35")).toBe(true);
+    expect(cnpjValido("12.ABC.345/01DE-36")).toBe(false);
+    expect(cnpjBruto("12.abc.345/01de-35")).toBe("12ABC34501DE35");
+    expect(formatarCnpj("12abc34501de35")).toBe("12.ABC.345/01DE-35");
+    // As duas últimas posições são só números: letra ali é descartada
+    expect(cnpjBruto("12ABC34501DEXY")).toBe("12ABC34501DE");
   });
 
   it("formata CNPJ e CNAE", () => {

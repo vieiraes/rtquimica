@@ -1,6 +1,7 @@
 import { EllipsisVertical, FlaskConical, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { navegar } from "../lib/rotas";
+import { COMMIT, descricaoVersao, VERSAO } from "../lib/versao";
 
 /** Link interno que troca de página sem recarregar (Ctrl/Cmd+clique abre em nova aba, como um link comum). */
 export function LinkInterno({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
@@ -22,6 +23,15 @@ export function Brand() {
   );
 }
 
+/** Labelzinha discreta com a versão do sistema e o commit (o tooltip traz a data do build). */
+export function VersaoSistema({ className = "" }: { className?: string }) {
+  return (
+    <small className={`versao-sistema ${className}`.trim()} title={descricaoVersao()} aria-label={descricaoVersao()}>
+      v{VERSAO}<span> · {COMMIT}</span>
+    </small>
+  );
+}
+
 export function PanelHeader({ title, subtitle }: { title: string; subtitle?: string }) {
   return <header className="panel-header"><div><h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div></header>;
 }
@@ -35,9 +45,20 @@ export function Empty({ title, text }: { title: string; text: string }) {
 }
 
 export function Modal({ title, subtitle, onClose, children }: { title: string; subtitle: string; onClose: () => void; children: ReactNode }) {
+  const caixa = useRef<HTMLElement>(null);
+  const fechar = useRef(onClose);
+  useEffect(() => { fechar.current = onClose; }, [onClose]);
+  useEffect(() => {
+    // Foco entra no modal (no campo com autoFocus, se houver) e volta para onde estava ao fechar; Esc fecha
+    const antes = document.activeElement as HTMLElement | null;
+    if (!caixa.current?.contains(document.activeElement)) caixa.current?.focus();
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") fechar.current(); };
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("keydown", esc); if (antes?.isConnected) antes.focus(); };
+  }, []);
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <section className="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1} ref={caixa}>
         <header><div><h2 id="modal-title">{title}</h2><p>{subtitle}</p></div><button className="icon-button" onClick={onClose} aria-label="Fechar"><X size={20} /></button></header>
         {/* Só o miolo rola: cabeçalho fixo, rodapé (footer) grudado embaixo e cantos sempre arredondados */}
         <div className="modal-corpo">{children}</div>

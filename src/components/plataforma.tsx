@@ -1,0 +1,402 @@
+// Gestão do produto (superadmin): clientes (escritórios ou químicos independentes) e contas. Cria cliente com senha
+// temporária, edita, pausa e reativa a assinatura, arquiva e restaura (soft delete) e exclui de vez (LGPD).
+// Tudo que muda dado passa pela Edge Function `plataforma`; a tela só lê pelo RLS do superadmin.
+import { Building2, Copy, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
+import { TabelaUsuarios, type Acao, type UsuarioPlataforma } from "./gestao";
+import { dataCurta, iniciais, plural, rotuloPapel } from "../lib/contas";
+import { chamarFuncao } from "../lib/funcoes";
+import { supabase } from "../lib/supabase";
+import { termoDaUrl } from "../lib/rotas";
+import { papelDe } from "../lib/papeis";
+import { usuariosDemo } from "../data/mock";
+import {
+  combina, FILTROS_CLIENTE, FILTROS_CONTA, paraCampoData, passaFiltroCliente, passaFiltroConta, rotuloSituacao, tomSituacao,
+  type Escritorio, type FiltroCliente, type FiltroConta,
+} from "../lib/plataforma";
+import { confirmaExclusao, ROTULO_SITUACAO, SITUACOES } from "../../supabase/functions/_shared/plataforma";
+
+interface RtResumo { id: string; tenant_id: string; company_name: string; status: string; end_date: string; user_id: string | null }
+interface Pagamento { id: string; event_type: string; status: string; created_at: string }
+interface SenhaGerada { titulo: string; email: string; senha: string }
+
+const ROTULO_RT: Record<string, string> = { active: "Ativa", pending: "Pendente", expired: "Vencida", canceled: "Encerrada" };
+const TOM_RT: Record<string, string> = { active: "ativa", pending: "pendente", expired: "vencida", canceled: "neutro" };
+
+export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
+  const [usuarios, setUsuarios] = useState<UsuarioPlataforma[]>(supabase ? [] : usuariosDemo);
+  const [escritorios, setEscritorios] = useState<Escritorio[]>([]);
+  const [rts, setRts] = useState<RtResumo[]>([]);
+  const [carregando, setCarregando] = useState(Boolean(supabase));
+  const [erro, setErro] = useState("");
+  const [filtroCliente, setFiltroCliente] = useState<FiltroCliente>("ativos");
+  const [buscaCliente, setBuscaCliente] = useState("");
+  const [filtroConta, setFiltroConta] = useState<FiltroConta>("todos");
+  const [buscaConta, setBuscaConta] = useState(termoDaUrl);
+  const [criando, setCriando] = useState(false);
+  const [fichaId, setFichaId] = useState<string | null>(null);
+  const [excluindo, setExcluindo] = useState<Escritorio | null>(null);
+  const [editandoConta, setEditandoConta] = useState<UsuarioPlataforma | null>(null);
+  const [senha, setSenha] = useState<SenhaGerada | null>(null);
+
+  const carregar = useCallback(async () => {
+    if (!supabase) return;
+    const [perfis, tenants, todasRts] = await Promise.all([
+      supabase.from("profiles").select("id, name, email, role, crq_number, crq_state, created_at, active, deleted_at, must_change_password, tenant_id, tenants(name, plan)").order("created_at", { ascending: false }),
+      supabase.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until, billing_email, paused_at, archived_at, created_at").order("name"),
+      supabase.from("technical_responsibilities").select("id, tenant_id, company_name, status, end_date, user_id").order("company_name"),
+    ]);
+    const falha = perfis.error ?? tenants.error ?? todasRts.error;
+    if (falha) {
+      console.error(falha);
+      setErro("Não consegui carregar os clientes da plataforma.");
+    } else {
+      setErro("");
+      setUsuarios((perfis.data ?? []) as unknown as UsuarioPlataforma[]);
+      setEscritorios((tenants.data ?? []) as Escritorio[]);
+      setRts((todasRts.data ?? []) as RtResumo[]);
+    }
+    setCarregando(false);
+  }, []);
+  useEffect(() => { void carregar(); }, [carregar]);
+
+  /** Chama a função e recarrega; devolve a resposta (ou null, com o erro no aviso). */
+  const agir = async <T,>(corpo: Record<string, unknown>, ok?: string): Promise<T | null> => {
+    try {
+      const resposta = await chamarFuncao<T>("plataforma", corpo);
+      if (ok) showToast(ok);
+      await carregar();
+      return resposta;
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Não consegui concluir.");
+      return null;
+    }
+  };
+
+  // O escritório da gestão do produto (onde mora o superadmin) não é cliente
+  const idsGestao = useMemo(() => new Set(usuarios.filter((u) => papelDe(u.role) === "superadmin").map((u) => u.tenant_id)), [usuarios]);
+  const clientes = useMemo(() => escritorios.filter((e) => !idsGestao.has(e.id)), [escritorios, idsGestao]);
+  const pessoasDe = useCallback((id: string) => usuarios.filter((u) => u.tenant_id === id), [usuarios]);
+  const titularDe = useCallback((id: string) => usuarios.find((u) => u.tenant_id === id && u.role === "tenant_admin" && !u.deleted_at), [usuarios]);
+
+  const clientesVisiveis = clientes.filter((e) => passaFiltroCliente(e, filtroCliente) && combina(buscaCliente, e.name, e.billing_email, titularDe(e.id)?.name, titularDe(e.id)?.email));
+  const contasVisiveis = usuarios.filter((u) => passaFiltroConta(papelDe(u.role), Boolean(u.deleted_at), filtroConta) && combina(buscaConta, u.name, u.email));
+
+  const emUso = clientes.filter((e) => !e.archived_at);
+  const quimicos = usuarios.filter((u) => !u.deleted_at && (u.role === "tenant_admin" || u.role === "tenant_member")).length;
+  const rtsAtivas = rts.filter((r) => r.status === "active").length;
+
+  const acoesCliente = (e: Escritorio): Acao[] => {
+    const lista: Acao[] = [{ texto: "Abrir ficha do cliente", fazer: () => setFichaId(e.id) }];
+    if (e.archived_at) {
+      lista.push({ texto: "Restaurar cliente", fazer: () => void agir({ acao: "restaurar", tenant_id: e.id }, `${e.name} restaurado.`) });
+      lista.push({ texto: "Excluir de vez", perigo: true, fazer: () => setExcluindo(e) });
+      return lista;
+    }
+    lista.push(e.subscription_status === "paused"
+      ? { texto: "Reativar assinatura", fazer: () => void agir({ acao: "reativar", tenant_id: e.id }, `Assinatura de ${e.name} reativada.`) }
+      : { texto: "Pausar assinatura", perigo: true, fazer: () => window.confirm(`Pausar a assinatura de ${e.name}? Os químicos só vão ver Assinatura e Configurações até o pagamento entrar ou você reativar.`) && void agir({ acao: "pausar", tenant_id: e.id }, `Assinatura de ${e.name} pausada.`) });
+    lista.push({ texto: "Arquivar cliente", perigo: true, fazer: () => window.confirm(`Arquivar ${e.name}? Ninguém do escritório consegue entrar, e os dados ficam guardados para restaurar.`) && void agir({ acao: "arquivar", tenant_id: e.id }, `${e.name} arquivado.`) });
+    return lista;
+  };
+
+  const acoesConta = (u: UsuarioPlataforma): Acao[] => {
+    const p = papelDe(u.role);
+    if (p !== "tenant_admin" && p !== "tenant_member") return [];
+    if (u.deleted_at) return [{ texto: "Restaurar conta", fazer: () => void agir({ acao: "restaurar_quimico", user_id: u.id }, `Conta de ${u.name} restaurada.`) }];
+    return [
+      { texto: "Editar nome e e-mail", fazer: () => setEditandoConta(u) },
+      { texto: "Gerar senha temporária", fazer: async () => {
+        const r = await agir<{ email: string; senha_temporaria: string }>({ acao: "senha_temporaria", user_id: u.id });
+        if (r) setSenha({ titulo: `Nova senha temporária de ${u.name}`, email: r.email, senha: r.senha_temporaria });
+      } },
+      p === "tenant_member"
+        ? { texto: "Tornar titular do escritório", fazer: () => void chamarEquipe({ acao: "mudar_papel", user_id: u.id, papel: "tenant_admin" }, `${u.name} agora é titular.`) }
+        : { texto: "Tornar químico da equipe", fazer: () => void chamarEquipe({ acao: "mudar_papel", user_id: u.id, papel: "tenant_member" }, `${u.name} agora é da equipe.`) },
+      u.active === false
+        ? { texto: "Reativar acesso", fazer: () => void chamarEquipe({ acao: "ativar", user_id: u.id }, `Acesso de ${u.name} reativado.`) }
+        : { texto: "Desativar acesso", fazer: () => window.confirm(`Desativar o acesso de ${u.name}? Os dados ficam guardados.`) && void chamarEquipe({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`) },
+      { texto: "Excluir conta", perigo: true, fazer: () => window.confirm(`Excluir a conta de ${u.name}? O login é bloqueado e os registros ficam guardados (dá para restaurar em "Excluídos").`) && void agir({ acao: "excluir_quimico", user_id: u.id }, `Conta de ${u.name} excluída.`) },
+    ];
+  };
+
+  // Papel e acesso continuam na função equipe (a mesma usada pelo titular)
+  const chamarEquipe = async (corpo: Record<string, unknown>, ok: string) => {
+    try {
+      await chamarFuncao("equipe", corpo);
+      showToast(ok);
+      await carregar();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Não consegui concluir.");
+    }
+  };
+
+  const ficha = fichaId ? clientes.find((e) => e.id === fichaId) ?? null : null;
+
+  return (
+    <>
+      {carregando && <div className="loading-strip">Carregando clientes da plataforma...</div>}
+      {erro && <div className="loading-strip erro">{erro}</div>}
+      <section className="stat-grid">
+        {([
+          ["Clientes", emUso.length, "escritórios e independentes", Building2],
+          ["Químicos", quimicos, "titulares e equipe", UsersRound],
+          ["Pausados", emUso.filter((e) => e.subscription_status === "paused").length, "sem acesso até pagar", ShieldCheck],
+          ["RTs ativas", rtsAtivas, "em todos os clientes", ShieldCheck],
+        ] as const).map(([rotulo, valor, detalhe, Icone]) => (
+          <article className="stat-card" key={rotulo}><div className="stat-icon blue"><Icone size={21} /></div><span>{rotulo}</span><strong>{valor}</strong><small>{detalhe}</small></article>
+        ))}
+      </section>
+
+      <article className="panel table-panel">
+        <header className="panel-header cabecalho-clientes">
+          <div><h2>Clientes</h2><p>Cada cliente é um escritório: com equipe ou um químico independente sozinho.</p></div>
+          {supabase && <button className="button primary" onClick={() => setCriando(true)}><Plus size={17} /> Novo cliente</button>}
+        </header>
+        <div className="toolbar">
+          <label className="search-field"><Search size={17} /><input value={buscaCliente} onChange={(e) => setBuscaCliente(e.target.value)} placeholder="Buscar por escritório, titular ou e-mail" aria-label="Buscar cliente" /></label>
+          <div className="filter-tabs">
+            {FILTROS_CLIENTE.map(([id, rotulo]) => <button key={id} className={filtroCliente === id ? "active" : ""} aria-pressed={filtroCliente === id} onClick={() => setFiltroCliente(id)}>{rotulo}</button>)}
+          </div>
+        </div>
+        {clientesVisiveis.length === 0 ? <p className="table-empty">Nenhum cliente aqui.</p> : (
+          <div className="office-table clientes-table">
+            {clientesVisiveis.map((e) => {
+              const pessoas = pessoasDe(e.id).filter((u) => !u.deleted_at);
+              const titular = titularDe(e.id);
+              const rtsDele = rts.filter((r) => r.tenant_id === e.id);
+              return (
+                <div key={e.id}>
+                  <span className="avatar small">{iniciais(e.name)}</span>
+                  <button className="cliente-nome" onClick={() => setFichaId(e.id)}><b>{e.name}</b><small>{titular ? `${titular.name} · ${titular.email}` : "Sem titular"}</small></button>
+                  <i className={`status ${tomSituacao(e)}`}>{rotuloSituacao(e)}</i>
+                  <span>{pessoas.length <= 1 ? "Independente" : plural(pessoas.length, "químico", "químicos")}</span>
+                  <span>{rtsDele.filter((r) => r.status === "active").length} de {rtsDele.length} RTs ativas</span>
+                  {supabase ? <MenuAcoes rotulo={e.name} acoes={acoesCliente(e)} /> : <span />}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </article>
+
+      <article className="panel table-panel">
+        <PanelHeader title="Contas" subtitle="Quem tem login no RTQuímico, com papel e escritório" />
+        <div className="toolbar">
+          <label className="search-field"><Search size={17} /><input value={buscaConta} onChange={(e) => setBuscaConta(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar usuário" /></label>
+          <div className="filter-tabs">
+            {FILTROS_CONTA.map(([id, rotulo]) => <button key={id} className={filtroConta === id ? "active" : ""} aria-pressed={filtroConta === id} onClick={() => setFiltroConta(id)}>{rotulo}</button>)}
+          </div>
+        </div>
+        <TabelaUsuarios usuarios={contasVisiveis} mostrarEscritorio acoesDe={supabase ? acoesConta : undefined} />
+      </article>
+
+      {criando && <NovoClienteModal onClose={() => setCriando(false)} onCriar={async (dados) => {
+        const r = await agir<{ email: string; senha_temporaria: string }>({ acao: "criar_cliente", ...dados }, `Cliente ${dados.escritorio || dados.nome} criado.`);
+        if (!r) return;
+        setCriando(false);
+        setSenha({ titulo: "Cliente criado", email: r.email, senha: r.senha_temporaria });
+      }} />}
+
+      {ficha && <FichaCliente
+        escritorio={ficha}
+        pessoas={pessoasDe(ficha.id)}
+        rts={rts.filter((r) => r.tenant_id === ficha.id)}
+        onClose={() => setFichaId(null)}
+        onSalvar={(campos) => agir({ acao: "editar_escritorio", tenant_id: ficha.id, ...campos }, "Dados do cliente salvos.")}
+        acoes={acoesCliente(ficha).filter((a) => a.texto !== "Abrir ficha do cliente")}
+      />}
+
+      {excluindo && <ExcluirClienteModal escritorio={excluindo} onClose={() => setExcluindo(null)} onExcluir={async (confirmacao) => {
+        const r = await agir({ acao: "excluir_escritorio", tenant_id: excluindo.id, confirmacao }, `${excluindo.name} excluído de vez.`);
+        if (r) { setExcluindo(null); setFichaId(null); }
+      }} />}
+
+      {editandoConta && <EditarContaModal conta={editandoConta} onClose={() => setEditandoConta(null)} onSalvar={async (nome, email) => {
+        const r = await agir({ acao: "editar_quimico", user_id: editandoConta.id, nome, email }, `Dados de ${nome} salvos.`);
+        if (r) setEditandoConta(null);
+      }} />}
+
+      {senha && <SenhaTemporariaModal {...senha} onClose={() => setSenha(null)} onCopiar={() => showToast("Copiado.")} />}
+    </>
+  );
+}
+
+interface DadosNovoCliente { escritorio: string; nome: string; email: string; email_cobranca: string }
+
+function NovoClienteModal({ onClose, onCriar }: { onClose: () => void; onCriar: (dados: DadosNovoCliente) => Promise<void> }) {
+  const [dados, setDados] = useState<DadosNovoCliente>({ escritorio: "", nome: "", email: "", email_cobranca: "" });
+  const [enviando, setEnviando] = useState(false);
+  const campo = (nome: keyof DadosNovoCliente) => ({ value: dados[nome], onChange: (e: { target: { value: string } }) => setDados({ ...dados, [nome]: e.target.value }) });
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setEnviando(true);
+    try { await onCriar(dados); } finally { setEnviando(false); }
+  };
+  return (
+    <Modal title="Novo cliente" subtitle="Cria o escritório e o login do químico titular. Ele entra com uma senha temporária e troca no primeiro acesso." onClose={onClose}>
+      <form onSubmit={enviar}>
+        <div className="form-grid">
+          <Field label="Nome do químico titular"><input {...campo("nome")} required minLength={2} autoComplete="off" autoFocus /></Field>
+          <Field label="E-mail de login do titular"><input type="email" {...campo("email")} required autoComplete="off" /></Field>
+          <Field label="Nome do escritório"><input {...campo("escritorio")} placeholder="Vazio = nome do químico (independente)" autoComplete="off" /></Field>
+          <Field label="E-mail de cobrança (opcional)"><input type="email" {...campo("email_cobranca")} placeholder="Vazio = e-mail do titular" autoComplete="off" /></Field>
+        </div>
+        <p className="form-hint">O cliente começa com 7 dias de teste grátis. Você pode mudar a situação e as datas na ficha dele.</p>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando}>{enviando ? "Criando..." : "Criar cliente"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function SenhaTemporariaModal({ titulo, email, senha, onClose, onCopiar }: SenhaGerada & { onClose: () => void; onCopiar: () => void }) {
+  const texto = `RTQuímico\nEndereço: ${window.location.origin}/entrar\nE-mail: ${email}\nSenha temporária: ${senha}\nNo primeiro acesso você cria a sua senha.`;
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(texto); onCopiar(); } catch { /* sem permissão de área de transferência: o texto está na tela */ }
+  };
+  return (
+    <Modal title={titulo} subtitle="Esta senha aparece só agora. Passe ao cliente; no primeiro login ele cria a própria." onClose={onClose}>
+      <dl className="fin-calc senha-temporaria">
+        <div><dt>E-mail</dt><dd>{email}</dd></div>
+        <div><dt>Senha temporária</dt><dd><code data-testid="senha-temporaria">{senha}</code></dd></div>
+      </dl>
+      <footer><button type="button" className="button secondary" onClick={() => void copiar()}><Copy size={16} /> Copiar acesso</button><button className="button primary" onClick={onClose}>Pronto</button></footer>
+    </Modal>
+  );
+}
+
+function EditarContaModal({ conta, onClose, onSalvar }: { conta: UsuarioPlataforma; onClose: () => void; onSalvar: (nome: string, email: string) => Promise<void> }) {
+  const [nome, setNome] = useState(conta.name);
+  const [email, setEmail] = useState(conta.email);
+  const [enviando, setEnviando] = useState(false);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    setEnviando(true);
+    try { await onSalvar(nome, email); } finally { setEnviando(false); }
+  };
+  return (
+    <Modal title="Editar conta" subtitle={`${rotuloPapel(conta.role)} · ${conta.tenants?.name ?? "sem escritório"}. O novo e-mail passa a ser o login.`} onClose={onClose}>
+      <form onSubmit={enviar}>
+        <div className="form-grid">
+          <Field label="Nome completo"><input value={nome} onChange={(e) => setNome(e.target.value)} required minLength={2} autoFocus /></Field>
+          <Field label="E-mail de login"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+        </div>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando}>{enviando ? "Salvando..." : "Salvar"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function ExcluirClienteModal({ escritorio, onClose, onExcluir }: { escritorio: Escritorio; onClose: () => void; onExcluir: (confirmacao: string) => Promise<void> }) {
+  const [digitado, setDigitado] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const ok = confirmaExclusao(digitado, escritorio.name);
+  const enviar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!ok) return;
+    setEnviando(true);
+    try { await onExcluir(digitado); } finally { setEnviando(false); }
+  };
+  return (
+    <Modal title="Excluir cliente de vez" subtitle="Use só para pedido de eliminação de dados (LGPD). Apaga logins, RTs, diário, POPs, financeiro e arquivos. Não tem volta." onClose={onClose}>
+      <form onSubmit={enviar}>
+        <Field label={`Digite "${escritorio.name}" para confirmar`}><input value={digitado} onChange={(e) => setDigitado(e.target.value)} autoComplete="off" aria-label="Nome do escritório para confirmar" autoFocus /></Field>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button danger" disabled={!ok || enviando}>{enviando ? "Excluindo..." : "Excluir de vez"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function FichaCliente({ escritorio, pessoas, rts, acoes, onClose, onSalvar }: {
+  escritorio: Escritorio;
+  pessoas: UsuarioPlataforma[];
+  rts: RtResumo[];
+  acoes: Acao[];
+  onClose: () => void;
+  onSalvar: (campos: Record<string, unknown>) => Promise<unknown>;
+}) {
+  const [form, setForm] = useState({
+    nome: escritorio.name,
+    email_cobranca: escritorio.billing_email ?? "",
+    situacao: escritorio.subscription_status ?? "trial",
+    fim_teste: paraCampoData(escritorio.trial_ends_at),
+    pago_ate: paraCampoData(escritorio.paid_until),
+  });
+  const [salvando, setSalvando] = useState(false);
+  const [pagamentos, setPagamentos] = useState<Pagamento[] | null>(supabase ? null : []);
+
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from("billing_events").select("id, event_type, status, created_at").eq("tenant_id", escritorio.id).order("created_at", { ascending: false }).limit(20)
+      .then(({ data }) => setPagamentos((data ?? []) as Pagamento[]));
+  }, [escritorio.id]);
+
+  const campo = (nome: keyof typeof form) => ({ value: form[nome], onChange: (e: { target: { value: string } }) => setForm({ ...form, [nome]: e.target.value }) });
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    setSalvando(true);
+    try { await onSalvar(form); } finally { setSalvando(false); }
+  };
+
+  return (
+    <Modal title={escritorio.name} subtitle={`${rotuloSituacao(escritorio)}${escritorio.created_at ? ` · cliente desde ${dataCurta(escritorio.created_at)}` : ""}`} onClose={onClose}>
+      {acoes.length > 0 && (
+        <div className="ficha-acoes">
+          {acoes.map((a) => <button key={a.texto} type="button" className={`button ${a.perigo ? "danger-ghost" : "secondary"}`} onClick={a.fazer}>{a.texto}</button>)}
+        </div>
+      )}
+
+      <form onSubmit={salvar}>
+        <h3 className="ficha-titulo">Dados e assinatura</h3>
+        <div className="form-grid">
+          <Field label="Nome do escritório"><input {...campo("nome")} required minLength={2} /></Field>
+          <Field label="E-mail de cobrança"><input type="email" {...campo("email_cobranca")} /></Field>
+          <Field label="Situação da assinatura">
+            <select {...campo("situacao")}>{SITUACOES.map((s) => <option key={s} value={s}>{ROTULO_SITUACAO[s]}</option>)}</select>
+          </Field>
+          <Field label="Fim do teste grátis"><input type="date" {...campo("fim_teste")} /></Field>
+          <Field label="Pago até"><input type="date" {...campo("pago_ate")} /></Field>
+        </div>
+        <div className="ficha-salvar"><button className="button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar dados"}</button></div>
+      </form>
+
+      <h3 className="ficha-titulo">Pessoas ({pessoas.length})</h3>
+      <ul className="ficha-lista">
+        {pessoas.map((u) => (
+          <li key={u.id}>
+            <span><b>{u.name}</b><small>{u.email}</small></span>
+            <span>{rotuloPapel(u.role)}</span>
+            <i className={`status ${u.deleted_at || u.active === false ? "vencida" : "ativa"}`}>{u.deleted_at ? "Excluído" : u.active === false ? "Desativado" : "Com acesso"}</i>
+          </li>
+        ))}
+      </ul>
+
+      <h3 className="ficha-titulo">RTs ({rts.length})</h3>
+      {rts.length === 0 ? <p className="table-empty">Nenhuma RT cadastrada.</p> : (
+        <ul className="ficha-lista">
+          {rts.map((r) => (
+            <li key={r.id}>
+              <span><b>{r.company_name}</b><small>Vigência até {new Date(`${r.end_date}T12:00:00`).toLocaleDateString("pt-BR")}</small></span>
+              <span>{pessoas.find((p) => p.id === r.user_id)?.name ?? "—"}</span>
+              <i className={`status ${TOM_RT[r.status] ?? "neutro"}`}>{ROTULO_RT[r.status] ?? r.status}</i>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="ficha-titulo">Pagamentos na Kiwify</h3>
+      {pagamentos === null ? <p className="table-empty">Carregando...</p> : pagamentos.length === 0 ? <p className="table-empty">Nenhum aviso de pagamento recebido.</p> : (
+        <ul className="ficha-lista">
+          {pagamentos.map((p) => (
+            <li key={p.id}>
+              <span><b>{p.event_type}</b><small>{new Date(p.created_at).toLocaleString("pt-BR")}</small></span>
+              <span />
+              <i className={`status ${p.status === "aplicado" ? "ativa" : "neutro"}`}>{p.status}</i>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}

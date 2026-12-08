@@ -52,7 +52,7 @@ describe("App em modo demonstração", () => {
     render(<App />);
     abrirDemo();
     expect(window.location.pathname).toBe("/painel");
-    expect(screen.queryByRole("button", { name: /Usuários da plataforma|Equipe/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Clientes e contas|Equipe/ })).toBeNull();
     expect(document.querySelector("kbd")).toBeNull();
   });
 });

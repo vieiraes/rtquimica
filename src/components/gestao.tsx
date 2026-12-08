@@ -1,10 +1,9 @@
-import { Building2, Search, ShieldCheck, UserPlus, UsersRound } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { UserPlus } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { chamarFuncao } from "../lib/funcoes";
 import { supabase } from "../lib/supabase";
-import { termoDaUrl } from "../lib/rotas";
-import { papelDe, ROTULO_PAPEL, type Papel } from "../lib/papeis";
+import { dataCurta, iniciais, registro, rotuloPapel, ROTULO_PLANO } from "../lib/contas";
 import { usuariosDemo } from "../data/mock";
 
 export interface UsuarioPlataforma {
@@ -16,44 +15,17 @@ export interface UsuarioPlataforma {
   crq_state: string | null;
   created_at: string;
   active?: boolean;
+  /** Excluído pela gestão do produto (soft delete): sem login, registros guardados */
+  deleted_at?: string | null;
+  /** Ainda não trocou a senha temporária que a gestão passou */
+  must_change_password?: boolean;
   tenant_id: string | null;
   tenants: { name: string; plan: string } | null;
 }
 
-interface Escritorio {
-  id: string;
-  name: string;
-  plan: string;
-  subscription_status?: string;
-  trial_ends_at?: string | null;
-  paid_until?: string | null;
-}
+export type Acao = { texto: string; perigo?: boolean; fazer: () => void };
 
-const ROTULO_ASSINATURA: Record<string, string> = { trial: "Teste", active: "Ativa", past_due: "Pagamento pendente", canceled: "Cancelada" };
-const assinaturaDe = (e: Escritorio) => {
-  const status = e.subscription_status ?? "trial";
-  const data = status === "trial" ? e.trial_ends_at : e.paid_until;
-  return `${ROTULO_ASSINATURA[status] ?? status}${data ? ` até ${new Date(data).toLocaleDateString("pt-BR")}` : ""}`;
-};
-
-const ROTULO_PLANO: Record<string, string> = { basic: "Básico", pro: "Profissional", enterprise: "Empresarial" };
-
-const iniciais = (nome: string) => nome.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
-const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
-const rotuloPapel = (role: string) => { const papel = papelDe(role); return papel ? ROTULO_PAPEL[papel] : role; };
-const registro = (u: UsuarioPlataforma) => (u.crq_number ? `CRQ${u.crq_state ? `-${u.crq_state}` : ""} ${u.crq_number}` : "Sem CRQ");
-
-type Filtro = "todos" | "quimicos" | "gestao";
-const FILTROS: Array<[Filtro, string, (p: Papel | null) => boolean]> = [
-  ["todos", "Todos", () => true],
-  ["quimicos", "Químicos", (p) => p === "tenant_admin" || p === "tenant_member"],
-  ["gestao", "Gestão", (p) => p === "superadmin"],
-];
-
-type Acao = { texto: string; perigo?: boolean; fazer: () => void };
-
-function TabelaUsuarios({ usuarios, mostrarEscritorio, acoesDe }: { usuarios: UsuarioPlataforma[]; mostrarEscritorio: boolean; acoesDe?: (u: UsuarioPlataforma) => Acao[] }) {
+export function TabelaUsuarios({ usuarios, mostrarEscritorio, acoesDe }: { usuarios: UsuarioPlataforma[]; mostrarEscritorio: boolean; acoesDe?: (u: UsuarioPlataforma) => Acao[] }) {
   if (usuarios.length === 0) return <p className="table-empty">Nenhum usuário encontrado.</p>;
   return (
     <div className="user-table">
@@ -63,135 +35,11 @@ function TabelaUsuarios({ usuarios, mostrarEscritorio, acoesDe }: { usuarios: Us
           <span><b>{u.name}</b><small>{u.email}</small></span>
           <span><b>{rotuloPapel(u.role)}</b><small>{registro(u)}</small></span>
           {mostrarEscritorio ? <span><b>{u.tenants?.name ?? "—"}</b><small>{u.tenants ? `Plano ${ROTULO_PLANO[u.tenants.plan] ?? u.tenants.plan}` : "Sem escritório"}</small></span> : <span />}
-          <span className="user-date">{u.active === false ? <i className="status vencida">Acesso desativado</i> : `Desde ${dataCurta(u.created_at)}`}</span>
+          <span className="user-date">{u.deleted_at ? <i className="status vencida">Excluído</i> : u.active === false ? <i className="status vencida">Acesso desativado</i> : u.must_change_password ? <i className="status pendente">Senha temporária</i> : `Desde ${dataCurta(u.created_at)}`}</span>
           {acoesDe && acoesDe(u).length > 0 ? <MenuAcoes rotulo={u.name} acoes={acoesDe(u)} /> : <span />}
         </div>
       ))}
     </div>
-  );
-}
-
-/** Superadmin: quem usa a plataforma, escritório por escritório. Não mostra o conteúdo das RTs, só contagens. */
-export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
-  const [usuarios, setUsuarios] = useState<UsuarioPlataforma[]>(supabase ? [] : usuariosDemo);
-  const [escritorios, setEscritorios] = useState<Escritorio[]>([]);
-  const [rtsPorEscritorio, setRtsPorEscritorio] = useState<Map<string, { total: number; ativas: number }>>(new Map());
-  const [carregando, setCarregando] = useState(Boolean(supabase));
-  const [erro, setErro] = useState("");
-  const [filtro, setFiltro] = useState<Filtro>("todos");
-  const [busca, setBusca] = useState(termoDaUrl);
-
-  const carregar = useCallback(async () => {
-    if (!supabase) return;
-    const client = supabase;
-    {
-      const [perfis, tenants, rts] = await Promise.all([
-        client.from("profiles").select("id, name, email, role, crq_number, crq_state, created_at, active, tenant_id, tenants(name, plan)").order("created_at", { ascending: false }),
-        client.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until").order("name"),
-        client.from("technical_responsibilities").select("tenant_id, status"),
-      ]);
-      const falha = perfis.error ?? tenants.error ?? rts.error;
-      if (falha) {
-        console.error(falha);
-        setErro("Não consegui carregar os usuários da plataforma.");
-      } else {
-        setUsuarios((perfis.data ?? []) as unknown as UsuarioPlataforma[]);
-        setEscritorios(tenants.data ?? []);
-        const contagem = new Map<string, { total: number; ativas: number }>();
-        for (const rt of rts.data ?? []) {
-          const c = contagem.get(rt.tenant_id) ?? { total: 0, ativas: 0 };
-          c.total += 1;
-          if (rt.status === "active") c.ativas += 1;
-          contagem.set(rt.tenant_id, c);
-        }
-        setRtsPorEscritorio(contagem);
-      }
-      setCarregando(false);
-    }
-  }, []);
-  useEffect(() => { void carregar(); }, [carregar]);
-
-  const agir = async (corpo: Record<string, unknown>, ok: string) => {
-    try {
-      await chamarFuncao("equipe", corpo);
-      showToast(ok);
-      await carregar();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Não consegui concluir.");
-    }
-  };
-  // Gestão do produto: papel e acesso dos químicos (a gestão e as empresas ficam de fora)
-  const acoesDe = (u: UsuarioPlataforma): Acao[] => {
-    const p = papelDe(u.role);
-    if (p !== "tenant_admin" && p !== "tenant_member") return [];
-    return [
-      p === "tenant_member"
-        ? { texto: "Tornar titular do escritório", fazer: () => void agir({ acao: "mudar_papel", user_id: u.id, papel: "tenant_admin" }, `${u.name} agora é titular.`) }
-        : { texto: "Tornar químico da equipe", fazer: () => void agir({ acao: "mudar_papel", user_id: u.id, papel: "tenant_member" }, `${u.name} agora é da equipe.`) },
-      u.active === false
-        ? { texto: "Reativar acesso", fazer: () => void agir({ acao: "ativar", user_id: u.id }, `Acesso de ${u.name} reativado.`) }
-        : { texto: "Desativar acesso", perigo: true, fazer: () => window.confirm(`Desativar o acesso de ${u.name}? Os dados ficam guardados.`) && void agir({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`) },
-    ];
-  };
-
-  const visiveis = useMemo(() => {
-    const teste = FILTROS.find(([id]) => id === filtro)![2];
-    const termo = busca.trim().toLowerCase();
-    return usuarios.filter((u) => teste(papelDe(u.role)) && (!termo || `${u.name} ${u.email}`.toLowerCase().includes(termo)));
-  }, [usuarios, filtro, busca]);
-
-  // Escritório = tenant com algum químico (o tenant da própria gestão não conta)
-  const escritoriosDeRt = escritorios.filter((e) => usuarios.some((u) => u.tenant_id === e.id && papelDe(u.role) !== "superadmin"));
-  const quimicos = usuarios.filter((u) => FILTROS[1][2](papelDe(u.role))).length;
-  const rtsAtivas = [...rtsPorEscritorio.values()].reduce((soma, c) => soma + c.ativas, 0);
-
-  return (
-    <>
-      {carregando && <div className="loading-strip">Carregando usuários da plataforma...</div>}
-      {erro && <div className="loading-strip erro">{erro}</div>}
-      <section className="stat-grid">
-        {([
-          ["Usuários", usuarios.length, "contas na plataforma", UsersRound],
-          ["Químicos", quimicos, "titulares e equipe", ShieldCheck],
-          ["Escritórios de RT", escritoriosDeRt.length, "com químicos", Building2],
-          ["RTs ativas", rtsAtivas, "em todos os escritórios", ShieldCheck],
-        ] as const).map(([rotulo, valor, detalhe, Icone]) => (
-          <article className="stat-card" key={rotulo}><div className="stat-icon blue"><Icone size={21} /></div><span>{rotulo}</span><strong>{valor}</strong><small>{detalhe}</small></article>
-        ))}
-      </section>
-
-      <article className="panel table-panel">
-        <PanelHeader title="Contas" subtitle="Quem tem conta no RTQuímico, com papel e escritório" />
-        <div className="toolbar">
-          <label className="search-field"><Search size={17} /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar usuário" /></label>
-          <div className="filter-tabs">
-            {FILTROS.map(([id, rotulo]) => <button key={id} className={filtro === id ? "active" : ""} onClick={() => setFiltro(id)}>{rotulo}</button>)}
-          </div>
-        </div>
-        <TabelaUsuarios usuarios={visiveis} mostrarEscritorio acoesDe={supabase ? acoesDe : undefined} />
-      </article>
-
-      {escritoriosDeRt.length > 0 && (
-        <article className="panel table-panel">
-          <PanelHeader title="Escritórios" subtitle="Assinaturas, usuários e RTs de cada escritório" />
-          <div className="office-table">
-            {escritoriosDeRt.map((e) => {
-              const rts = rtsPorEscritorio.get(e.id) ?? { total: 0, ativas: 0 };
-              return (
-                <div key={e.id}>
-                  <span className="avatar small">{iniciais(e.name)}</span>
-                  <b>{e.name}</b>
-                  <span className="plan-chip">{assinaturaDe(e)}</span>
-                  <span>{plural(usuarios.filter((u) => u.tenant_id === e.id).length, "usuário", "usuários")}</span>
-                  <span>{rts.ativas} de {rts.total} RTs ativas</span>
-                  {supabase ? <MenuAcoes rotulo={e.name} acoes={[{ texto: "Liberar 30 dias de assinatura", fazer: () => void agir({ acao: "liberar_escritorio", tenant_id: e.id }, `${e.name} liberado por 30 dias.`) }]} /> : <span />}
-                </div>
-              );
-            })}
-          </div>
-        </article>
-      )}
-    </>
   );
 }
 
@@ -207,6 +55,7 @@ export function Equipe({ tenantId, euId, showToast }: { tenantId?: string; euId?
       .from("profiles")
       .select("id, name, email, role, crq_number, crq_state, created_at, active, tenant_id")
       .eq("tenant_id", tenantId)
+      .is("deleted_at", null)
       .order("created_at");
     if (error) console.error(error);
     setPessoas(((data ?? []) as Omit<UsuarioPlataforma, "tenants">[]).map((p) => ({ ...p, tenants: null })));

@@ -1,9 +1,10 @@
 import { Clock3, Copy, Paperclip, Printer, Sparkles, Undo2, Upload } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Field, Modal } from "./primitives";
 import { redigirDiario } from "../lib/ia";
 import { textoComunicacao, type TipoComunicacao } from "../lib/comunicacao-crq";
-import { cnpjValido, consultarCnpj, formatarCnpj, soDigitos, type DadosCnpj } from "../lib/cnpj";
+import { cnpjBruto, cnpjValido, consultarCnpj, formatarCnpj, type DadosCnpj } from "../lib/cnpj";
+import { camposEditaveis, mudancasRt, regrasEdicao, ROTULO_CAMPO, type CampoRt } from "../lib/edicao-rt";
 import type { ActionInsertPayload, RT, RtInsertPayload } from "../types";
 
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
@@ -15,23 +16,36 @@ type Consulta = { estado: "parado" | "buscando" | "achou" | "nao-existe" | "indi
 const CRQS: Array<[string, string]> = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX", "XXI"]
   .map((n) => [`CRQ-${n}`, ({ II: "Minas Gerais", III: "Rio de Janeiro", IV: "São Paulo" } as Record<string, string>)[n] ?? ""]);
 
-export function NewRtModal({ onClose, onSave }: { onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
-  const [company, setCompany] = useState("");
-  const [cnpj, setCnpj] = useState("");
+/**
+ * Cadastro e edição de RT. Com `rt`, edita: as regras por campo estão em lib/edicao-rt (RT encerrada só muda as
+ * observações; depois da comunicação ao CRQ, empresa, CNPJ e regional pedem confirmação e as mudanças vão para o diário).
+ */
+export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
+  const editando = Boolean(rt);
+  const [company, setCompany] = useState(rt?.empresa ?? "");
+  const [cnpj, setCnpj] = useState(rt ? formatarCnpj(rt.cnpj ?? "") : "");
   const [consulta, setConsulta] = useState<Consulta>({ estado: "parado" });
-  const [documento, setDocumento] = useState<"TRT" | "ART" | "CRT">("TRT");
-  const [numero, setNumero] = useState("");
-  const [regional, setRegional] = useState("CRQ-IV");
+  const [documento, setDocumento] = useState<"TRT" | "ART" | "CRT">(rt?.documento ?? "TRT");
+  const [numero, setNumero] = useState(rt?.numeroDocumento ?? "");
+  const [regional, setRegional] = useState(rt?.regional ?? "CRQ-IV");
   const [salvando, setSalvando] = useState(false);
-  const [inicio, setInicio] = useState(hojeIso);
-  const [vigencia, setVigencia] = useState(daquiUmAno);
-  const [observacoes, setObservacoes] = useState("");
+  const [inicio, setInicio] = useState(rt?.inicioIso ?? hojeIso());
+  const [vigencia, setVigencia] = useState(rt?.vigenciaIso ?? daquiUmAno());
+  const [observacoes, setObservacoes] = useState(rt?.observacoes ?? "");
+  const [jaComunicada, setJaComunicada] = useState(false);
+  const [confirmouSensivel, setConfirmouSensivel] = useState(false);
+  const campoCnpj = useRef<HTMLInputElement>(null);
 
-  // CNPJ completo e válido: busca a empresa e preenche o nome (o químico pode trocar)
+  const editaveis = new Set(rt ? camposEditaveis(rt) : (Object.keys(ROTULO_CAMPO) as CampoRt[]));
+  const bloqueado = (campo: CampoRt) => !editaveis.has(campo);
+
+  // CNPJ completo e válido: busca a empresa e preenche o nome (o químico pode trocar). Inválido barra o envio.
   const mudarCnpj = async (valor: string) => {
     const formatado = formatarCnpj(valor);
     setCnpj(formatado);
-    if (soDigitos(formatado).length < 14) { setConsulta({ estado: "parado" }); return; }
+    const completo = cnpjBruto(formatado).length === 14;
+    campoCnpj.current?.setCustomValidity(completo && !cnpjValido(formatado) ? "CNPJ inválido: confira os números (e as letras, no CNPJ novo)." : completo || !formatado ? "" : "CNPJ incompleto: são 14 caracteres.");
+    if (!completo) { setConsulta({ estado: "parado" }); return; }
     if (!cnpjValido(formatado)) { setConsulta({ estado: "invalido" }); return; }
     setConsulta({ estado: "buscando" });
     try {
@@ -44,13 +58,10 @@ export function NewRtModal({ onClose, onSave }: { onClose: () => void; onSave: (
     }
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!company || !cnpj || salvando) return;
+  const payload = (): RtInsertPayload => {
     const d = consulta.estado === "achou" ? consulta.dados : undefined;
-    setSalvando(true);
-    try { await onSave({
-      empresa: company,
+    return {
+      empresa: company.trim(),
       cnpj,
       documento,
       numero: numero.trim(),
@@ -58,16 +69,37 @@ export function NewRtModal({ onClose, onSave }: { onClose: () => void; onSave: (
       vigencia,
       regional,
       observacoes,
+      jaComunicada: editando ? undefined : jaComunicada,
       empresaDados: d && { razaoSocial: d.razaoSocial, cnae: d.cnae, cnaeDescricao: d.cnaeDescricao, municipio: d.municipio, uf: d.uf },
-    }); } finally { setSalvando(false); }
+    };
+  };
+  const mudancas = rt ? mudancasRt(rt, payload()) : [];
+  const regras = rt ? regrasEdicao(rt, mudancas) : null;
+  const precisaConfirmar = Boolean(regras?.sensiveis.length);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!company.trim() || !cnpj || !inicio || !vigencia || vigencia < inicio || salvando) return;
+    // Na edição, um CNPJ antigo gravado antes da validação não impede corrigir os outros campos
+    const cnpjMudou = !rt || cnpjBruto(rt.cnpj ?? "") !== cnpjBruto(cnpj);
+    if (cnpjMudou && !bloqueado("cnpj") && !cnpjValido(cnpj)) { campoCnpj.current?.reportValidity(); return; }
+    if (editando && !mudancas.length) { onClose(); return; }
+    if (precisaConfirmar && !confirmouSensivel) return;
+    setSalvando(true);
+    try { await onSave(payload()); } finally { setSalvando(false); }
   };
   const d = consulta.dados;
+  const titulo = editando ? "Editar RT" : "Nova RT";
+  const subtitulo = !rt ? "Digite o CNPJ: a empresa é preenchida sozinha."
+    : rt.status === "Cancelada" ? "RT encerrada: só as observações podem mudar."
+    : rt.crqInicioEm ? "O início já foi comunicado ao CRQ: as mudanças ficam registradas no diário técnico."
+    : "O início ainda não foi comunicado ao CRQ: corrija o que precisar.";
   return (
-    <Modal title="Nova RT" subtitle="Digite o CNPJ: a empresa é preenchida sozinha." onClose={onClose}>
+    <Modal title={titulo} subtitle={subtitulo} onClose={onClose}>
       <form onSubmit={submit}>
         <div className="form-grid">
-          <Field label="CNPJ"><input autoFocus inputMode="numeric" value={cnpj} onChange={(event) => void mudarCnpj(event.target.value)} placeholder="00.000.000/0001-00" required /></Field>
-          <Field label="Nome da empresa"><input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Preenchido pelo CNPJ" required /></Field>
+          <Field label="CNPJ"><input ref={campoCnpj} autoFocus={!editando} autoCapitalize="characters" value={cnpj} onChange={(event) => void mudarCnpj(event.target.value)} placeholder="00.000.000/0001-00" required disabled={bloqueado("cnpj")} /></Field>
+          <Field label="Nome da empresa"><input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Preenchido pelo CNPJ" required disabled={bloqueado("empresa")} /></Field>
           <div className={`cnpj-consulta ${consulta.estado}`} aria-live="polite">
             {consulta.estado === "buscando" && "Buscando a empresa na Receita..."}
             {consulta.estado === "invalido" && "Esse CNPJ não é válido. Confira os números."}
@@ -85,15 +117,29 @@ export function NewRtModal({ onClose, onSave }: { onClose: () => void; onSave: (
               </>
             )}
           </div>
-          <Field label="Tipo de documento"><select value={documento} onChange={(event) => setDocumento(event.target.value as "TRT" | "ART" | "CRT")}><option>TRT</option><option>ART</option><option>CRT</option></select></Field>
-          <Field label="Número do documento (opcional)"><input value={numero} onChange={(event) => setNumero(event.target.value)} placeholder="Ex.: TRT-2026-0182" /></Field>
-          <Field label="Regional"><select value={regional} onChange={(event) => setRegional(event.target.value)}>{CRQS.map(([id, uf]) => <option key={id} value={id}>{uf ? `${id} • ${uf}` : id}</option>)}</select></Field>
-          <Field label="Data de início"><input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} /></Field>
-          <Field label="Data de vigência"><input type="date" value={vigencia} onChange={(event) => setVigencia(event.target.value)} /></Field>
+          <Field label="Tipo de documento"><select value={documento} onChange={(event) => setDocumento(event.target.value as "TRT" | "ART" | "CRT")} disabled={bloqueado("documento")}><option>TRT</option><option>ART</option><option>CRT</option></select></Field>
+          <Field label="Número do documento (opcional)"><input value={numero} onChange={(event) => setNumero(event.target.value)} placeholder="Ex.: TRT-2026-0182" disabled={bloqueado("numero")} /></Field>
+          <Field label="Regional"><select value={regional} onChange={(event) => setRegional(event.target.value)} disabled={bloqueado("regional")}>{CRQS.map(([id, uf]) => <option key={id} value={id}>{uf ? `${id} • ${uf}` : id}</option>)}</select></Field>
+          <Field label="Data de início"><input type="date" value={inicio} onChange={(event) => setInicio(event.target.value)} required disabled={bloqueado("inicio")} /></Field>
+          {/* min: o navegador barra vigência antes do início e explica no próprio campo */}
+          <Field label="Data de vigência"><input type="date" value={vigencia} min={inicio || undefined} onChange={(event) => setVigencia(event.target.value)} required disabled={bloqueado("vigencia")} /></Field>
         </div>
-        <Field label="Observações"><textarea rows={3} value={observacoes} onChange={(event) => setObservacoes(event.target.value)} placeholder="Informações complementares sobre o vínculo..." /></Field>
-        <div className="info-box"><Clock3 size={19} /><span><b>Lembrete automático</b>Ao salvar, criaremos um alerta para comunicação ao CRQ em até 24 horas.</span></div>
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}>{salvando ? "Cadastrando..." : "Cadastrar RT"}</button></footer>
+        <Field label="Observações"><textarea rows={3} value={observacoes} onChange={(event) => setObservacoes(event.target.value)} placeholder="Informações complementares sobre o vínculo..." autoFocus={editando && rt?.status === "Cancelada"} /></Field>
+        {!editando && (
+          <label className="caixa-marcar">
+            <input type="checkbox" checked={jaComunicada} onChange={(event) => setJaComunicada(event.target.checked)} />
+            <span><b>O início desta RT já foi comunicado ao CRQ</b>Para RT que já estava em andamento: ela entra como Ativa e sem o alerta de 24 horas.</span>
+          </label>
+        )}
+        {!editando && !jaComunicada && <div className="info-box"><Clock3 size={19} /><span><b>Lembrete automático</b>Ao salvar, criaremos um alerta para comunicação ao CRQ em até 24 horas.</span></div>}
+        {regras?.avisoInicio && <div className="info-box alerta" role="note"><Clock3 size={19} /><span><b>A data de início mudou</b>O CRQ registrou a data antiga. Se a data comunicada estava errada, corrija também no CRQ.</span></div>}
+        {precisaConfirmar && (
+          <label className="caixa-marcar alerta">
+            <input type="checkbox" checked={confirmouSensivel} onChange={(event) => setConfirmouSensivel(event.target.checked)} required />
+            <span><b>O CRQ foi comunicado com os dados antigos</b>Você está mudando {regras!.sensiveis.map((m) => m.rotulo.toLowerCase()).join(", ")}. Confirmo que vou acertar isso também no CRQ, se for o caso.</span>
+          </label>
+        )}
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}>{salvando ? (editando ? "Salvando..." : "Cadastrando...") : editando ? "Salvar alterações" : "Cadastrar RT"}</button></footer>
       </form>
     </Modal>
   );
@@ -168,6 +214,7 @@ export function NewActionModal({ rts, onClose, onSave }: { rts: RT[]; onClose: (
           </ul>
         )}
         {erroArquivo && <p className="ia-diario-erro" role="alert">{erroArquivo}</p>}
+        <p className="aviso-definitivo" role="note">Depois de salvo, o registro não pode ser alterado nem apagado: ele é a prova da sua atuação técnica. Confira antes de salvar.</p>
         <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !selectedRt}>{salvando ? "Salvando..." : "Salvar no diário"}</button></footer>
       </form>
     </Modal>

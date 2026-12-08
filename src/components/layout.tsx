@@ -18,14 +18,14 @@ import {
 } from "lucide-react";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, MessageSquareText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Avatar, Brand } from "./primitives";
+import { Avatar, Brand, VersaoSistema } from "./primitives";
 import { ehQuimico, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
 import type { Alert, Page, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
 import { LIMITE_RTS } from "../lib/limites";
 
 const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
-  { id: "plataforma", label: "Usuários da plataforma", icon: UsersRound },
+  { id: "plataforma", label: "Clientes e contas", icon: UsersRound },
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "rts", label: "RT", icon: ShieldCheck },
   { id: "acoes", label: "Diário técnico", icon: BookOpen },
@@ -52,7 +52,7 @@ const pageTitles: Record<Page, { eyebrow: string; title: string; description: st
   radar: { eyebrow: "", title: "Radar regulatório", description: "Novidades do CFQ, do CRQ, do CONAMA, do MMA e do Ibama num lugar só." },
   assinatura: { eyebrow: "", title: "Assinatura", description: "Situação do plano do escritório e pagamento." },
   financeiro: { eyebrow: "", title: "Financeiro", description: "Honorários, despesas dedutíveis, carnê-leão e o resumo para o imposto de renda." },
-  plataforma: { eyebrow: "", title: "Usuários da plataforma", description: "Quem usa o RTQuímico: químicos e escritórios." },
+  plataforma: { eyebrow: "", title: "Clientes e contas", description: "Seus clientes (escritórios e químicos independentes), assinaturas e logins." },
   equipe: { eyebrow: "", title: "Equipe", description: "Pessoas com acesso ao workspace do escritório." },
   perfil: { eyebrow: "", title: "Perfil e configurações", description: "Seus dados e preferências." },
 };
@@ -83,7 +83,7 @@ export function Sidebar({
   open: boolean;
   onNavigate: (page: Page) => void;
   onClose: () => void;
-  /** RTs ativas: "3/6" ao lado de RT (limite do CRQ) */
+  /** RTs em vigor: "3/6" ao lado de RT (limite do plano) */
   rtsAtivas: number;
   atrasados: number;
   radarNovas: number;
@@ -96,7 +96,7 @@ export function Sidebar({
     <button key={id} className={page === id ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
       <span>{label}</span>
-      {id === "rts" && <b className="nav-uso" title={`RTs ativas: ${rtsAtivas} de ${LIMITE_RTS} permitidas pelo CRQ`}>{rtsAtivas}/{LIMITE_RTS}</b>}
+      {id === "rts" && <b className="nav-uso" title={`RTs em vigor: ${rtsAtivas} de ${LIMITE_RTS} do seu plano`}>{rtsAtivas}/{LIMITE_RTS}</b>}
       {id === "financeiro" && atrasados > 0 && <b className="nav-badge" title="Honorários em atraso">{atrasados}</b>}
     </button>
   );
@@ -119,6 +119,7 @@ export function Sidebar({
           <small>{GRUPO[papel ?? "tenant_member"]}</small>
           {nav.filter((n) => permitidas.includes(n.id)).map(item)}
         </nav>
+        <VersaoSistema className="no-menu" />
       </aside>
     </>
   );
@@ -179,7 +180,7 @@ export function Header({
 const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório" };
 const rotuloDa = (page: Page) => [...nav, ...navConta].find((n) => n.id === page)?.label ?? ROTULO[page] ?? pageTitles[page].title;
 
-/** Início › seção › página. "Início" leva à página inicial do papel (Dashboard ou Usuários da plataforma). */
+/** Início › seção › página. "Início" leva à página inicial do papel (Dashboard ou Clientes e contas). */
 function Breadcrumb({ page, papel, onNavigate }: { page: Page; papel: Papel | null; onNavigate: (page: Page) => void }) {
   const inicio = paginaInicial(papel);
   const secao = navConta.some((n) => n.id === page) ? "Conta" : GRUPO[papel ?? "tenant_member"].charAt(0) + GRUPO[papel ?? "tenant_member"].slice(1).toLowerCase();

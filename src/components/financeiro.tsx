@@ -1,3 +1,4 @@
+import { lerReais, lerRetido } from "../lib/valor";
 import { AlertTriangle, CalendarClock, Download, ScanText, FileText, Info, Paperclip, Plus, Receipt, Wallet } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
@@ -61,7 +62,6 @@ const reais = (valor: number) => valor.toLocaleString("pt-BR", { style: "currenc
 const dataBr = (iso: string) => iso.split("-").reverse().join("/");
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const mesAtual = () => hojeIso().slice(0, 7);
-const lerValor = (texto: string) => Number(texto.replace(/[^\d,.-]/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".")) || 0;
 const nomeDoMes = (mes: string) => { const [a, m] = mes.split("-").map(Number); const t = new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 type Situacao = "recebido" | "aberto" | "atrasado";
@@ -78,6 +78,7 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
   const formRef = useRef<HTMLFormElement>(null);
   const [foto, setFoto] = useState<File | null>(null);
   const [ocr, setOcr] = useState<{ lendo: boolean; mensagem: string }>({ lendo: false, mensagem: "" });
+  const [erros, setErros] = useState<{ valor?: string; retido?: string }>({});
 
   // Foto do comprovante → OCR no navegador → preenche os campos (o químico confere antes de salvar)
   const lerFoto = async () => {
@@ -104,8 +105,14 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     const texto = (c: string) => String(f.get(c) ?? "").trim();
-    const valor = lerValor(texto("valor"));
-    if (valor <= 0) return;
+    const lido = lerReais(texto("valor"));
+    const retido = receita && payerType === "pj" ? lerRetido(texto("retido"), lido.ok ? lido.valor : Infinity) : { ok: true as const, valor: 0 };
+    setErros({ valor: lido.ok ? undefined : lido.erro, retido: retido.ok ? undefined : retido.erro });
+    if (!lido.ok || !retido.ok) {
+      (event.currentTarget.elements.namedItem(lido.ok ? "retido" : "valor") as HTMLInputElement | null)?.focus();
+      return;
+    }
+    const valor = lido.valor;
     const data = texto("data");
     const arquivo = f.get("comprovante");
     setSalvando(true);
@@ -120,7 +127,7 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
         deductible: receita ? false : dedutivel,
         description: texto("descricao") || (receita ? "Honorários de RT" : CATEGORIAS[categoria].rotulo),
         valor,
-        retido: receita && payerType === "pj" ? lerValor(texto("retido")) : 0,
+        retido: retido.valor,
         vencimento: data,
         pagoEm: receita ? (f.get("recebido") ? data : null) : data,
       }, arquivo instanceof File && arquivo.size > 0 ? arquivo : null);
@@ -150,9 +157,9 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
               {!rt && <Field label="Nome do pagador"><input name="pagador" required placeholder="Ex.: Sítio Boa Água" /></Field>}
               {!rt && <Field label={payerType === "pj" ? "CNPJ" : "CPF"}><input name="documento" inputMode="numeric" /></Field>}
               <Field label="Descrição"><input name="descricao" placeholder="Honorários de RT" /></Field>
-              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="1.500,00" /></Field>
+              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="1.500,00" aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
               <Field label="Vencimento"><input name="data" type="date" required defaultValue={hojeIso()} /></Field>
-              {payerType === "pj" && <Field label="IR retido pela empresa (R$)"><input name="retido" inputMode="decimal" placeholder="0,00" /></Field>}
+              {payerType === "pj" && <Field label="IR retido pela empresa (R$)"><input name="retido" inputMode="decimal" placeholder="0,00" aria-invalid={Boolean(erros.retido)} aria-describedby={erros.retido ? "erro-retido" : undefined} onInput={() => erros.retido && setErros((e) => ({ ...e, retido: undefined }))} />{erros.retido && <small className="campo-erro" role="alert" id="erro-retido">{erros.retido}</small>}</Field>}
               <label className="check-row"><input type="checkbox" name="recebido" /> Já recebi este valor</label>
             </>
           ) : (
@@ -163,7 +170,7 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
                 </select>
               </Field>
               <Field label="Descrição"><input name="descricao" placeholder={CATEGORIAS[categoria].rotulo} /></Field>
-              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="450,00" /></Field>
+              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="450,00" aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
               <Field label="Data do pagamento"><input name="data" type="date" required defaultValue={hojeIso()} /></Field>
               <Field label="Comprovante"><input name="comprovante" type="file" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFoto(f && f.type.startsWith("image/") ? f : null); setOcr({ lendo: false, mensagem: "" }); }} /></Field>
               {foto && (
