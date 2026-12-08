@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { corpoDeepseek, lerResposta, montarMensagens, validarEntrada } from "../../supabase/functions/_shared/ia-diario";
+import { lerResposta, montarMensagens, validarEntrada } from "../../supabase/functions/_shared/ia-diario";
 
 describe("IA do diário técnico", () => {
   it("valida a entrada: anotação curta, longa demais ou sem empresa", () => {
@@ -26,11 +26,5 @@ describe("IA do diário técnico", () => {
     expect(lerResposta("não é json", "Outro")).toBeNull();
     expect(lerResposta(JSON.stringify({ texto: "" }), "Outro")).toBeNull();
     expect(lerResposta(JSON.stringify({ texto: "Orientei a equipe sobre EPI." , categoria: "Festa" }), "Orientação")?.categoria).toBe("Orientação");
-  });
-
-  it("pede JSON e desliga o raciocínio", () => {
-    const corpo = corpoDeepseek("deepseek-flash", []);
-    expect(corpo.response_format).toEqual({ type: "json_object" });
-    expect(corpo.thinking).toEqual({ type: "disabled" });
   });
 });

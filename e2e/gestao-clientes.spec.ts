@@ -2,7 +2,7 @@
 // no primeiro login, edição na ficha e na conta, pausa e reativação, arquivamento e restauração, exclusão lógica da
 // conta, nova senha temporária e, no fim, exclusão definitiva. O cliente criado aqui é apagado no fim (ou no afterAll).
 import { expect, test, type Page } from "@playwright/test";
-import { aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN, supabaseLocal } from "./ajuda";
+import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN, supabaseLocal } from "./ajuda";
 
 const marca = Date.now().toString(36);
 const emailTitular = `e2e-titular-${marca}@rtquimico.local`;
@@ -18,10 +18,12 @@ const painelClientes = (page: Page) => page.locator("article.panel", { has: page
 const painelContas = (page: Page) => page.locator("article.panel", { has: page.getByRole("heading", { name: "Contas", exact: true }) });
 
 async function filtrarClientes(page: Page, filtro: string) {
+  await abaDaGestao(page, "Clientes");
   await painelClientes(page).getByRole("button", { name: filtro, exact: true }).click();
 }
 
 async function filtrarContas(page: Page, filtro: string) {
+  await abaDaGestao(page, "Contas");
   await painelContas(page).getByRole("button", { name: filtro, exact: true }).click();
 }
 
@@ -90,6 +92,7 @@ test("titular entra com a senha temporária e é obrigado a trocar antes de usar
 
 test("superadmin edita o cliente na ficha e o nome da conta do titular", async () => {
   await gestao.reload();
+  await abaDaGestao(gestao, "Clientes");
   await painelClientes(gestao).locator(".cliente-nome", { hasText: nomeEscritorio }).click();
   const ficha = gestao.getByRole("dialog");
   await expect(ficha.getByRole("heading", { name: nomeEscritorio })).toBeVisible();
@@ -106,7 +109,7 @@ test("superadmin edita o cliente na ficha e o nome da conta do titular", async (
   await expect(painelClientes(gestao).locator(".clientes-table > div", { hasText: nomeEscritorio })).toContainText("Ativa até 31/01/2030");
 
   await filtrarContas(gestao, "Químicos");
-  await acaoDoMenu(gestao, nomeTitular, "Editar nome e e-mail");
+  await acaoDoMenu(gestao, nomeTitular, "Editar nome, e-mail e celular");
   nomeTitular = `${nomeTitular} Silva`;
   await gestao.getByRole("dialog").getByLabel("Nome completo").fill(nomeTitular);
   await gestao.getByRole("dialog").getByRole("button", { name: "Salvar" }).click();
@@ -115,6 +118,7 @@ test("superadmin edita o cliente na ficha e o nome da conta do titular", async (
 });
 
 test("pausar a assinatura deixa o titular só com Assinatura e Configurações; reativar devolve o painel", async () => {
+  await abaDaGestao(gestao, "Clientes");
   await acaoDoMenu(gestao, nomeEscritorio, "Pausar assinatura");
   await expect(aviso(gestao)).toContainText(`Assinatura de ${nomeEscritorio} pausada.`);
   await filtrarClientes(gestao, "Pausados");
@@ -135,6 +139,7 @@ test("pausar a assinatura deixa o titular só com Assinatura e Configurações; 
 });
 
 test("arquivar o cliente bloqueia o login de todos; restaurar devolve o acesso", async () => {
+  await abaDaGestao(gestao, "Clientes");
   await acaoDoMenu(gestao, nomeEscritorio, "Arquivar cliente");
   await expect(aviso(gestao)).toContainText(`${nomeEscritorio} arquivado.`);
   await expect(painelClientes(gestao).getByText(nomeEscritorio)).toHaveCount(0);

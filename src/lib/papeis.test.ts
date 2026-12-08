@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { acessoDesligado, ehQuimico, papelDe, paginaInicial, paginasDoPapel } from "./papeis";
+import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel } from "./papeis";
 
 describe("páginas por papel", () => {
-  it("superadmin é gestão do produto: só Plataforma e Configurações, nada do painel do químico", () => {
-    expect(paginasDoPapel("superadmin")).toEqual(["plataforma", "perfil"]);
+  it("superadmin é gestão do produto: só Plataforma, Configurações e Ajuda, nada do painel do químico", () => {
+    expect(paginasDoPapel("superadmin")).toEqual(["plataforma", "perfil", "ajuda"]);
     expect(paginaInicial("superadmin")).toBe("plataforma");
     expect(ehQuimico("superadmin")).toBe(false);
   });
@@ -17,6 +17,11 @@ describe("páginas por papel", () => {
   it("químico tem o Financeiro; superadmin não", () => {
     expect(paginasDoPapel("tenant_member")).toContain("financeiro");
     expect(paginasDoPapel("superadmin")).not.toContain("financeiro");
+  });
+
+  it("todo papel com painel abre a Central de Ajuda, inclusive com a assinatura bloqueada", () => {
+    for (const papel of ["superadmin", "tenant_admin", "tenant_member"] as const) expect(paginasDoPapel(papel)).toContain("ajuda");
+    expect(PAGINAS_SEM_ASSINATURA).toContain("ajuda");
   });
 
   it("titular tem a Equipe; químico da equipe não", () => {

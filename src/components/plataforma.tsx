@@ -1,16 +1,23 @@
 // Gestão do produto (superadmin): clientes (escritórios ou químicos independentes) e contas. Cria cliente com senha
 // temporária, edita, pausa e reativa a assinatura, arquiva e restaura (soft delete) e exclui de vez (LGPD).
 // Tudo que muda dado passa pela Edge Function `plataforma`; a tela só lê pelo RLS do superadmin.
-import { Building2, Copy, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
+// Quatro abas (?aba= na URL): Clientes (escritórios), Contas (os logins dentro de cada cliente), Planos (limites de
+// cada plano; o Personalizado fica na ficha do cliente) e IA (DeepSeek).
+// Celular (WhatsApp) de cada químico: link que abre a conversa e "Enviar pelo WhatsApp" do acesso (onboarding).
+import { Bot, Building2, Copy, Gauge, KeyRound, MessageCircle, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { TabelaUsuarios, type Acao, type UsuarioPlataforma } from "./gestao";
-import { dataCurta, iniciais, plural, rotuloPapel } from "../lib/contas";
+import { ConfiguracaoIa } from "./gestao-ia";
+import { ConfiguracaoPlanos, PlanoDoCliente, type LinhaPlano } from "./gestao-planos";
+import { dataCurta, iniciais, plural, rotuloPapel, ROTULO_PLANO } from "../lib/contas";
 import { chamarFuncao } from "../lib/funcoes";
 import { supabase } from "../lib/supabase";
 import { termoDaUrl } from "../lib/rotas";
 import { papelDe } from "../lib/papeis";
 import { usuariosDemo } from "../data/mock";
+import { CampoCelular, LinkWhatsapp } from "./whatsapp";
+import { erroCelular, formatarCelular, linkWhatsapp, mensagemDeAcesso } from "../../supabase/functions/_shared/celular";
 import {
   combina, FILTROS_CLIENTE, FILTROS_CONTA, paraCampoData, passaFiltroCliente, passaFiltroConta, rotuloSituacao, tomSituacao,
   type Escritorio, type FiltroCliente, type FiltroConta,
@@ -19,15 +26,26 @@ import { confirmaExclusao, ROTULO_SITUACAO, SITUACOES } from "../../supabase/fun
 
 interface RtResumo { id: string; tenant_id: string; company_name: string; status: string; end_date: string; user_id: string | null }
 interface Pagamento { id: string; event_type: string; status: string; created_at: string }
-interface SenhaGerada { titulo: string; email: string; senha: string }
+interface SenhaGerada { titulo: string; nome: string; email: string; senha: string; celular: string | null }
 
+const ROTULO_PAGAMENTO: Record<string, string> = { aplicado: "aplicado", ignorado: "ignorado", sem_escritorio: "sem escritório", cobranca_manual: "cobrança manual (não aplicado)" };
 const ROTULO_RT: Record<string, string> = { active: "Ativa", pending: "Pendente", expired: "Vencida", canceled: "Encerrada" };
 const TOM_RT: Record<string, string> = { active: "ativa", pending: "pendente", expired: "vencida", canceled: "neutro" };
+
+type Aba = "clientes" | "contas" | "planos" | "ia";
+const ABAS: Aba[] = ["clientes", "contas", "planos", "ia"];
+/** Aba da URL; vindo da busca geral (?q=), abre Contas, que é onde a busca procura. */
+const abaDaUrl = (): Aba => {
+  const p = new URLSearchParams(window.location.search);
+  const aba = p.get("aba") as Aba | null;
+  return aba && ABAS.includes(aba) ? aba : p.get("q") ? "contas" : "clientes";
+};
 
 export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
   const [usuarios, setUsuarios] = useState<UsuarioPlataforma[]>(supabase ? [] : usuariosDemo);
   const [escritorios, setEscritorios] = useState<Escritorio[]>([]);
   const [rts, setRts] = useState<RtResumo[]>([]);
+  const [planos, setPlanos] = useState<LinhaPlano[]>([]);
   const [carregando, setCarregando] = useState(Boolean(supabase));
   const [erro, setErro] = useState("");
   const [filtroCliente, setFiltroCliente] = useState<FiltroCliente>("ativos");
@@ -39,15 +57,21 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
   const [excluindo, setExcluindo] = useState<Escritorio | null>(null);
   const [editandoConta, setEditandoConta] = useState<UsuarioPlataforma | null>(null);
   const [senha, setSenha] = useState<SenhaGerada | null>(null);
+  const [aba, setAba] = useState<Aba>(abaDaUrl);
+  const trocarAba = (nova: Aba) => {
+    setAba(nova);
+    window.history.replaceState(null, "", `${window.location.pathname}?aba=${nova}`);
+  };
 
   const carregar = useCallback(async () => {
     if (!supabase) return;
-    const [perfis, tenants, todasRts] = await Promise.all([
-      supabase.from("profiles").select("id, name, email, role, crq_number, crq_state, created_at, active, deleted_at, must_change_password, tenant_id, tenants(name, plan)").order("created_at", { ascending: false }),
-      supabase.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until, billing_email, paused_at, archived_at, created_at").order("name"),
+    const [perfis, tenants, todasRts, limites] = await Promise.all([
+      supabase.from("profiles").select("id, name, email, phone, role, crq_number, crq_state, created_at, active, deleted_at, must_change_password, tenant_id, tenants(name, plan)").order("created_at", { ascending: false }),
+      supabase.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until, billing_email, paused_at, archived_at, created_at, limit_rts_per_chemist, limit_ai_calls_month, limit_chemists, manual_billing").order("name"),
       supabase.from("technical_responsibilities").select("id, tenant_id, company_name, status, end_date, user_id").order("company_name"),
+      supabase.from("plan_limits").select("plan, rts_per_chemist, ai_calls_month, chemists, updated_at"),
     ]);
-    const falha = perfis.error ?? tenants.error ?? todasRts.error;
+    const falha = perfis.error ?? tenants.error ?? todasRts.error ?? limites.error;
     if (falha) {
       console.error(falha);
       setErro("Não consegui carregar os clientes da plataforma.");
@@ -56,6 +80,7 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
       setUsuarios((perfis.data ?? []) as unknown as UsuarioPlataforma[]);
       setEscritorios((tenants.data ?? []) as Escritorio[]);
       setRts((todasRts.data ?? []) as RtResumo[]);
+      setPlanos((limites.data ?? []) as LinhaPlano[]);
     }
     setCarregando(false);
   }, []);
@@ -106,10 +131,10 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
     if (p !== "tenant_admin" && p !== "tenant_member") return [];
     if (u.deleted_at) return [{ texto: "Restaurar conta", fazer: () => void agir({ acao: "restaurar_quimico", user_id: u.id }, `Conta de ${u.name} restaurada.`) }];
     return [
-      { texto: "Editar nome e e-mail", fazer: () => setEditandoConta(u) },
+      { texto: "Editar nome, e-mail e celular", fazer: () => setEditandoConta(u) },
       { texto: "Gerar senha temporária", fazer: async () => {
-        const r = await agir<{ email: string; senha_temporaria: string }>({ acao: "senha_temporaria", user_id: u.id });
-        if (r) setSenha({ titulo: `Nova senha temporária de ${u.name}`, email: r.email, senha: r.senha_temporaria });
+        const r = await agir<{ email: string; senha_temporaria: string; celular?: string | null }>({ acao: "senha_temporaria", user_id: u.id });
+        if (r) setSenha({ titulo: `Nova senha temporária de ${u.name}`, nome: u.name, email: r.email, senha: r.senha_temporaria, celular: r.celular ?? u.phone ?? null });
       } },
       p === "tenant_member"
         ? { texto: "Tornar titular do escritório", fazer: () => void chamarEquipe({ acao: "mudar_papel", user_id: u.id, papel: "tenant_admin" }, `${u.name} agora é titular.`) }
@@ -138,6 +163,14 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
     <>
       {carregando && <div className="loading-strip">Carregando clientes da plataforma...</div>}
       {erro && <div className="loading-strip erro">{erro}</div>}
+      <div className="rt-visoes abas-gestao" role="tablist" aria-label="Seções da gestão">
+        <button role="tab" id="aba-clientes" aria-selected={aba === "clientes"} aria-controls="painel-gestao" className={aba === "clientes" ? "active" : ""} onClick={() => trocarAba("clientes")}><Building2 size={17} /> Clientes <small>{emUso.length}</small></button>
+        <button role="tab" id="aba-contas" aria-selected={aba === "contas"} aria-controls="painel-gestao" className={aba === "contas" ? "active" : ""} onClick={() => trocarAba("contas")}><KeyRound size={17} /> Contas <small>{usuarios.filter((u) => !u.deleted_at).length}</small></button>
+        <button role="tab" id="aba-planos" aria-selected={aba === "planos"} aria-controls="painel-gestao" className={aba === "planos" ? "active" : ""} onClick={() => trocarAba("planos")}><Gauge size={17} /> Planos</button>
+        <button role="tab" id="aba-ia" aria-selected={aba === "ia"} aria-controls="painel-gestao" className={aba === "ia" ? "active" : ""} onClick={() => trocarAba("ia")}><Bot size={17} /> IA</button>
+      </div>
+      <div id="painel-gestao" role="tabpanel" aria-labelledby={`aba-${aba}`}>
+      {aba === "clientes" && <>
       <section className="stat-grid">
         {([
           ["Clientes", emUso.length, "escritórios e independentes", Building2],
@@ -171,7 +204,7 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
                   <span className="avatar small">{iniciais(e.name)}</span>
                   <button className="cliente-nome" onClick={() => setFichaId(e.id)}><b>{e.name}</b><small>{titular ? `${titular.name} · ${titular.email}` : "Sem titular"}</small></button>
                   <i className={`status ${tomSituacao(e)}`}>{rotuloSituacao(e)}</i>
-                  <span>{pessoas.length <= 1 ? "Independente" : plural(pessoas.length, "químico", "químicos")}</span>
+                  <span>{ROTULO_PLANO[e.plan] ?? e.plan} · {pessoas.length <= 1 ? "Independente" : plural(pessoas.length, "químico", "químicos")}</span>
                   <span>{rtsDele.filter((r) => r.status === "active").length} de {rtsDele.length} RTs ativas</span>
                   {supabase ? <MenuAcoes rotulo={e.name} acoes={acoesCliente(e)} /> : <span />}
                 </div>
@@ -180,9 +213,11 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
           </div>
         )}
       </article>
+      </>}
 
+      {aba === "contas" && (
       <article className="panel table-panel">
-        <PanelHeader title="Contas" subtitle="Quem tem login no RTQuímico, com papel e escritório" />
+        <PanelHeader title="Contas" subtitle="Cada conta é um login dentro de um cliente: o químico titular e quem ele pôs na equipe." />
         <div className="toolbar">
           <label className="search-field"><Search size={17} /><input value={buscaConta} onChange={(e) => setBuscaConta(e.target.value)} placeholder="Buscar por nome ou e-mail" aria-label="Buscar usuário" /></label>
           <div className="filter-tabs">
@@ -191,16 +226,25 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
         </div>
         <TabelaUsuarios usuarios={contasVisiveis} mostrarEscritorio acoesDe={supabase ? acoesConta : undefined} />
       </article>
+      )}
+
+      {aba === "planos" && <ConfiguracaoPlanos planos={planos} showToast={showToast} onSalvo={carregar}
+        clientesPorPlano={emUso.reduce<Record<string, number>>((conta, e) => ({ ...conta, [e.plan]: (conta[e.plan] ?? 0) + 1 }), {})} />}
+
+      {aba === "ia" && <ConfiguracaoIa showToast={showToast} />}
+      </div>
 
       {criando && <NovoClienteModal onClose={() => setCriando(false)} onCriar={async (dados) => {
-        const r = await agir<{ email: string; senha_temporaria: string }>({ acao: "criar_cliente", ...dados }, `Cliente ${dados.escritorio || dados.nome} criado.`);
+        const r = await agir<{ email: string; senha_temporaria: string; celular: string | null }>({ acao: "criar_cliente", ...dados }, `Cliente ${dados.escritorio || dados.nome} criado.`);
         if (!r) return;
         setCriando(false);
-        setSenha({ titulo: "Cliente criado", email: r.email, senha: r.senha_temporaria });
+        setSenha({ titulo: "Cliente criado", nome: dados.nome, email: r.email, senha: r.senha_temporaria, celular: r.celular });
       }} />}
 
       {ficha && <FichaCliente
         escritorio={ficha}
+        planos={planos}
+        onSalvarPlano={(corpo) => agir(corpo, "Plano e limites do cliente salvos.")}
         pessoas={pessoasDe(ficha.id)}
         rts={rts.filter((r) => r.tenant_id === ficha.id)}
         onClose={() => setFichaId(null)}
@@ -213,8 +257,8 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
         if (r) { setExcluindo(null); setFichaId(null); }
       }} />}
 
-      {editandoConta && <EditarContaModal conta={editandoConta} onClose={() => setEditandoConta(null)} onSalvar={async (nome, email) => {
-        const r = await agir({ acao: "editar_quimico", user_id: editandoConta.id, nome, email }, `Dados de ${nome} salvos.`);
+      {editandoConta && <EditarContaModal conta={editandoConta} onClose={() => setEditandoConta(null)} onSalvar={async (nome, email, celular) => {
+        const r = await agir({ acao: "editar_quimico", user_id: editandoConta.id, nome, email, celular }, `Dados de ${nome} salvos.`);
         if (r) setEditandoConta(null);
       }} />}
 
@@ -223,14 +267,16 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
   );
 }
 
-interface DadosNovoCliente { escritorio: string; nome: string; email: string; email_cobranca: string }
+interface DadosNovoCliente { escritorio: string; nome: string; email: string; email_cobranca: string; celular: string }
 
 function NovoClienteModal({ onClose, onCriar }: { onClose: () => void; onCriar: (dados: DadosNovoCliente) => Promise<void> }) {
-  const [dados, setDados] = useState<DadosNovoCliente>({ escritorio: "", nome: "", email: "", email_cobranca: "" });
+  const [dados, setDados] = useState<DadosNovoCliente>({ escritorio: "", nome: "", email: "", email_cobranca: "", celular: "" });
+  const erro = erroCelular(dados.celular);
   const [enviando, setEnviando] = useState(false);
   const campo = (nome: keyof DadosNovoCliente) => ({ value: dados[nome], onChange: (e: { target: { value: string } }) => setDados({ ...dados, [nome]: e.target.value }) });
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
+    if (erro) return;
     setEnviando(true);
     try { await onCriar(dados); } finally { setEnviando(false); }
   };
@@ -240,18 +286,19 @@ function NovoClienteModal({ onClose, onCriar }: { onClose: () => void; onCriar: 
         <div className="form-grid">
           <Field label="Nome do químico titular"><input {...campo("nome")} required minLength={2} autoComplete="off" autoFocus /></Field>
           <Field label="E-mail de login do titular"><input type="email" {...campo("email")} required autoComplete="off" /></Field>
+          <CampoCelular rotulo="Celular do titular (WhatsApp, opcional)" valor={dados.celular} onChange={(v) => setDados({ ...dados, celular: v })} erro={erro} />
           <Field label="Nome do escritório"><input {...campo("escritorio")} placeholder="Vazio = nome do químico (independente)" autoComplete="off" /></Field>
           <Field label="E-mail de cobrança (opcional)"><input type="email" {...campo("email_cobranca")} placeholder="Vazio = e-mail do titular" autoComplete="off" /></Field>
         </div>
         <p className="form-hint">O cliente começa com 7 dias de teste grátis. Você pode mudar a situação e as datas na ficha dele.</p>
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando}>{enviando ? "Criando..." : "Criar cliente"}</button></footer>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando || Boolean(erro)}>{enviando ? "Criando..." : "Criar cliente"}</button></footer>
       </form>
     </Modal>
   );
 }
 
-function SenhaTemporariaModal({ titulo, email, senha, onClose, onCopiar }: SenhaGerada & { onClose: () => void; onCopiar: () => void }) {
-  const texto = `RTQuímico\nEndereço: ${window.location.origin}/entrar\nE-mail: ${email}\nSenha temporária: ${senha}\nNo primeiro acesso você cria a sua senha.`;
+function SenhaTemporariaModal({ titulo, nome, email, senha, celular, onClose, onCopiar }: SenhaGerada & { onClose: () => void; onCopiar: () => void }) {
+  const texto = mensagemDeAcesso({ nome, email, senha, endereco: `${window.location.origin}/entrar` });
   const copiar = async () => {
     try { await navigator.clipboard.writeText(texto); onCopiar(); } catch { /* sem permissão de área de transferência: o texto está na tela */ }
   };
@@ -260,20 +307,29 @@ function SenhaTemporariaModal({ titulo, email, senha, onClose, onCopiar }: Senha
       <dl className="fin-calc senha-temporaria">
         <div><dt>E-mail</dt><dd>{email}</dd></div>
         <div><dt>Senha temporária</dt><dd><code data-testid="senha-temporaria">{senha}</code></dd></div>
+        {celular && <div><dt>Celular</dt><dd>{formatarCelular(celular)}</dd></div>}
       </dl>
-      <footer><button type="button" className="button secondary" onClick={() => void copiar()}><Copy size={16} /> Copiar acesso</button><button className="button primary" onClick={onClose}>Pronto</button></footer>
+      {!celular && <p className="form-hint">Sem celular cadastrado. Para mandar o acesso pelo WhatsApp, cadastre em Contas › ⋮ › Editar nome, e-mail e celular.</p>}
+      <footer>
+        <button type="button" className="button secondary" onClick={() => void copiar()}><Copy size={16} /> Copiar acesso</button>
+        {celular && <a className="button secondary" href={linkWhatsapp(celular, texto)} target="_blank" rel="noopener noreferrer"><MessageCircle size={16} /> Enviar pelo WhatsApp</a>}
+        <button className="button primary" onClick={onClose}>Pronto</button>
+      </footer>
     </Modal>
   );
 }
 
-function EditarContaModal({ conta, onClose, onSalvar }: { conta: UsuarioPlataforma; onClose: () => void; onSalvar: (nome: string, email: string) => Promise<void> }) {
+function EditarContaModal({ conta, onClose, onSalvar }: { conta: UsuarioPlataforma; onClose: () => void; onSalvar: (nome: string, email: string, celular: string) => Promise<void> }) {
   const [nome, setNome] = useState(conta.name);
   const [email, setEmail] = useState(conta.email);
+  const [celular, setCelular] = useState(formatarCelular(conta.phone));
+  const erro = erroCelular(celular);
   const [enviando, setEnviando] = useState(false);
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
+    if (erro) return;
     setEnviando(true);
-    try { await onSalvar(nome, email); } finally { setEnviando(false); }
+    try { await onSalvar(nome, email, celular); } finally { setEnviando(false); }
   };
   return (
     <Modal title="Editar conta" subtitle={`${rotuloPapel(conta.role)} · ${conta.tenants?.name ?? "sem escritório"}. O novo e-mail passa a ser o login.`} onClose={onClose}>
@@ -281,8 +337,9 @@ function EditarContaModal({ conta, onClose, onSalvar }: { conta: UsuarioPlatafor
         <div className="form-grid">
           <Field label="Nome completo"><input value={nome} onChange={(e) => setNome(e.target.value)} required minLength={2} autoFocus /></Field>
           <Field label="E-mail de login"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></Field>
+          <CampoCelular rotulo="Celular (WhatsApp, opcional)" valor={celular} onChange={setCelular} erro={erro} />
         </div>
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando}>{enviando ? "Salvando..." : "Salvar"}</button></footer>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando || Boolean(erro)}>{enviando ? "Salvando..." : "Salvar"}</button></footer>
       </form>
     </Modal>
   );
@@ -308,8 +365,10 @@ function ExcluirClienteModal({ escritorio, onClose, onExcluir }: { escritorio: E
   );
 }
 
-function FichaCliente({ escritorio, pessoas, rts, acoes, onClose, onSalvar }: {
+function FichaCliente({ escritorio, planos, onSalvarPlano, pessoas, rts, acoes, onClose, onSalvar }: {
   escritorio: Escritorio;
+  planos: LinhaPlano[];
+  onSalvarPlano: (corpo: Record<string, unknown>) => Promise<unknown>;
   pessoas: UsuarioPlataforma[];
   rts: RtResumo[];
   acoes: Acao[];
@@ -361,11 +420,16 @@ function FichaCliente({ escritorio, pessoas, rts, acoes, onClose, onSalvar }: {
         <div className="ficha-salvar"><button className="button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar dados"}</button></div>
       </form>
 
+      <PlanoDoCliente escritorio={escritorio} planos={planos} onSalvar={onSalvarPlano}
+        quimicosAtivos={pessoas.filter((u) => !u.deleted_at && u.active !== false && (u.role === "tenant_admin" || u.role === "tenant_member")).length}
+        maiorRtsPorQuimico={Math.max(0, ...Object.values(rts.filter((r) => (r.status === "active" || r.status === "pending") && r.user_id)
+          .reduce<Record<string, number>>((conta, r) => ({ ...conta, [r.user_id!]: (conta[r.user_id!] ?? 0) + 1 }), {})))} />
+
       <h3 className="ficha-titulo">Pessoas ({pessoas.length})</h3>
       <ul className="ficha-lista">
         {pessoas.map((u) => (
           <li key={u.id}>
-            <span><b>{u.name}</b><small>{u.email}</small></span>
+            <span><b>{u.name}</b><small>{u.email}</small>{u.phone && <LinkWhatsapp celular={u.phone} nome={u.name} />}</span>
             <span>{rotuloPapel(u.role)}</span>
             <i className={`status ${u.deleted_at || u.active === false ? "vencida" : "ativa"}`}>{u.deleted_at ? "Excluído" : u.active === false ? "Desativado" : "Com acesso"}</i>
           </li>
@@ -392,7 +456,7 @@ function FichaCliente({ escritorio, pessoas, rts, acoes, onClose, onSalvar }: {
             <li key={p.id}>
               <span><b>{p.event_type}</b><small>{new Date(p.created_at).toLocaleString("pt-BR")}</small></span>
               <span />
-              <i className={`status ${p.status === "aplicado" ? "ativa" : "neutro"}`}>{p.status}</i>
+              <i className={`status ${p.status === "aplicado" ? "ativa" : "neutro"}`}>{ROTULO_PAGAMENTO[p.status] ?? p.status}</i>
             </li>
           ))}
         </ul>

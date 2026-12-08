@@ -72,13 +72,15 @@ describe("situação do cliente na Plataforma", () => {
 describe("regras da função plataforma", () => {
   it("cliente novo: escritório vazio vira o nome do químico (independente); e-mails minúsculos", () => {
     const r = validarNovoCliente({ nome: "  Ana  Lima ", email: " ANA@Exemplo.com ", escritorio: "", email_cobranca: "" });
-    expect(r).toEqual({ ok: true, valor: { escritorio: "Ana Lima", nome: "Ana Lima", email: "ana@exemplo.com", emailCobranca: null } });
+    expect(r).toEqual({ ok: true, valor: { escritorio: "Ana Lima", nome: "Ana Lima", email: "ana@exemplo.com", emailCobranca: null, celular: null } });
   });
 
   it("cliente novo: recusa nome curto, e-mail ruim e e-mail de cobrança ruim", () => {
     expect(validarNovoCliente({ nome: "A", email: "a@b.com" })).toMatchObject({ ok: false });
     expect(validarNovoCliente({ nome: "Ana", email: "ana" })).toMatchObject({ ok: false, erro: "E-mail do titular inválido." });
     expect(validarNovoCliente({ nome: "Ana", email: "ana@b.com", email_cobranca: "x" })).toMatchObject({ ok: false, erro: "E-mail de cobrança inválido." });
+    expect(validarNovoCliente({ nome: "Ana", email: "ana@b.com", celular: "(11) 98765-4321" })).toMatchObject({ ok: true, valor: { celular: "5511987654321" } });
+    expect(validarNovoCliente({ nome: "Ana", email: "ana@b.com", celular: "1234" })).toMatchObject({ ok: false, erro: expect.stringMatching(/^Celular inválido/) });
   });
 
   it("edição do escritório: datas AAAA-MM-DD valem até o fim do dia; vazio limpa; situação precisa existir", () => {
@@ -94,7 +96,9 @@ describe("regras da função plataforma", () => {
   });
 
   it("edição do químico: nome e e-mail obrigatórios", () => {
-    expect(validarEdicaoQuimico({ nome: "Carla Souza", email: "CARLA@x.com" })).toEqual({ ok: true, valor: { nome: "Carla Souza", email: "carla@x.com" } });
+    expect(validarEdicaoQuimico({ nome: "Carla Souza", email: "CARLA@x.com" })).toEqual({ ok: true, valor: { nome: "Carla Souza", email: "carla@x.com", celular: null } });
+    expect(validarEdicaoQuimico({ nome: "Carla Souza", email: "carla@x.com", celular: "+55 21 99876-5432" })).toMatchObject({ ok: true, valor: { celular: "5521998765432" } });
+    expect(validarEdicaoQuimico({ nome: "Carla Souza", email: "carla@x.com", celular: "(00) 99999-9999" })).toMatchObject({ ok: false });
     expect(validarEdicaoQuimico({ nome: "", email: "carla@x.com" })).toMatchObject({ ok: false });
   });
 

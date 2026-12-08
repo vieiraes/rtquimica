@@ -13,7 +13,7 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
+import { abaDaGestao, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 const marca = Date.now().toString(36);
@@ -211,6 +211,7 @@ test.describe("Perfil, assinatura e saída da conta", () => {
   async function senhaTemporariaDaGestao(browser: Browser) {
     const gestao = await pagina(browser);
     await entrar(gestao, SUPERADMIN);
+    await abaDaGestao(gestao, "Contas");
     await gestao.getByLabel("Buscar usuário").fill(esc.email);
     await acaoDoMenu(gestao, novoNome, "Gerar senha temporária");
     const temporaria = ((await gestao.getByTestId("senha-temporaria").textContent()) ?? "").trim();

@@ -62,3 +62,10 @@ export async function acaoDoMenu(page: Page, rotulo: string, acao: string) {
 }
 
 export const aviso = (page: Page) => page.locator(".toast");
+
+/** Gestão do produto (/plataforma): troca de aba (Clientes, Contas, Planos ou IA) e espera a aba ficar selecionada. */
+export async function abaDaGestao(page: Page, aba: "Clientes" | "Contas" | "Planos" | "IA") {
+  const botao = page.getByRole("tablist", { name: "Seções da gestão" }).getByRole("tab", { name: new RegExp(`^${aba}\\b`) });
+  await botao.click();
+  await expect(botao).toHaveAttribute("aria-selected", "true");
+}

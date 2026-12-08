@@ -10,7 +10,8 @@ export type Page =
   | "assinatura"
   | "plataforma"
   | "equipe"
-  | "perfil";
+  | "perfil"
+  | "ajuda";
 
 export type RtStatus = "Ativa" | "Pendente" | "Vencida" | "Cancelada";
 

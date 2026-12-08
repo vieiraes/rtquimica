@@ -1,8 +1,8 @@
-// UI/UX da tela "Clientes e contas" (superadmin): layout no desktop e no celular, busca, filtros, menu ⋮, modais
+// UI/UX da tela "Clientes e contas" (superadmin): abas (Clientes, Contas, IA), layout no desktop e no celular, busca, filtros, menu ⋮, modais
 // (abrir, fechar por botão, Esc e clique fora), validação do formulário, teclado e nomes acessíveis.
 // Só lê: nenhum teste aqui cria ou altera dado (o fluxo que muda dado está em gestao-clientes.spec.ts).
 import { expect, test, type Page } from "@playwright/test";
-import { entrar, novaPagina, SUPERADMIN } from "./ajuda";
+import { abaDaGestao, entrar, novaPagina, SUPERADMIN } from "./ajuda";
 
 const MARIANA_ESCRITORIO = "Assessoria Mariana Vieira";
 const JOAO_ESCRITORIO = "João Química Ltda";
@@ -36,6 +36,7 @@ test.describe("desktop", () => {
   test.afterEach(async () => {
     // Cada teste começa com a tela limpa: sem modal aberto, sem busca e no filtro padrão
     if (await page.getByRole("dialog").count()) await page.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
+    await abaDaGestao(page, "Clientes");
     await painelClientes(page).getByLabel("Buscar cliente").fill("");
     await painelClientes(page).getByRole("button", { name: "Em uso", exact: true }).click();
   });
@@ -193,7 +194,79 @@ test.describe("desktop", () => {
     await expect(painelClientes(page).getByText("Fulano de Teste")).toHaveCount(0);
   });
 
+  test("abas: Clientes abre primeiro; cada aba mostra só a sua parte, vai para o endereço e volta ao recarregar", async () => {
+    const abas = page.getByRole("tablist", { name: "Seções da gestão" }).getByRole("tab");
+    await expect(abas).toHaveText([/^\s*Clientes\s*\d+$/, /^\s*Contas\s*\d+$/, /^\s*Planos$/, /^\s*IA$/]);
+    await expect(abas.first()).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "aba-clientes");
+    await expect(painelContas(page)).toHaveCount(0);
+
+    await abaDaGestao(page, "Contas");
+    await expect(page).toHaveURL(/\/plataforma\?aba=contas$/);
+    await expect(painelContas(page)).toBeVisible();
+    await expect(painelClientes(page)).toHaveCount(0);
+    await expect(page.locator(".stat-grid")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole("tab", { name: /^Contas/ })).toHaveAttribute("aria-selected", "true");
+    await expect(painelContas(page)).toBeVisible();
+
+    await abaDaGestao(page, "IA");
+    await expect(page).toHaveURL(/\?aba=ia$/);
+    await expect(page.getByRole("heading", { name: "Conexão com a DeepSeek" })).toBeVisible();
+    await semRolagemLateral(page);
+  });
+
+  test("menu ⋮ fica por cima do painel: na última linha ele aparece inteiro e nada o cobre", async () => {
+    await painelClientes(page).getByRole("button", { name: "Todos", exact: true }).click();
+    const botoes = painelClientes(page).getByRole("button", { name: /^Mais detalhes: / });
+    const ultimo = botoes.last();
+    await ultimo.scrollIntoViewIfNeeded();
+    await ultimo.click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    // Fora do painel (desenhado no body), então o overflow do painel não corta
+    expect(await menu.evaluate((el) => el.closest("article.panel") === null)).toBe(true);
+    const caixa = (await menu.boundingBox())!;
+    const tela = page.viewportSize()!;
+    expect(caixa.y).toBeGreaterThanOrEqual(0);
+    expect(caixa.y + caixa.height, "o menu não sai pela parte de baixo").toBeLessThanOrEqual(tela.height);
+    // O ponto do meio de cada item é o próprio item (nada por cima)
+    for (const item of await menu.getByRole("menuitem").all()) {
+      const b = (await item.boundingBox())!;
+      const noTopo = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[role=menuitem]")?.textContent ?? "", [b.x + b.width / 2, b.y + b.height / 2]);
+      expect(noTopo).toBe(await item.textContent());
+    }
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+  });
+
+  test("aba IA: conexão, modelo, as 3 funcionalidades com raciocínio e instruções, e limites (só leitura)", async () => {
+    await abaDaGestao(page, "IA");
+    for (const titulo of ["Conexão com a DeepSeek", "Modelo", "Funcionalidades", "Uso deste mês e limites"]) {
+      await expect(page.getByRole("heading", { level: 2, name: titulo, exact: true })).toBeVisible();
+    }
+    await expect(page.getByText("A chave fica guardada no servidor e nunca aparece na tela.")).toBeVisible();
+    const operacoes = page.locator(".config-ia-operacao");
+    await expect(operacoes.locator("h3")).toHaveText([/^Redigir o diário/, /^Explicar novidade do radar/, /^Adaptar POP/]);
+    await expect(operacoes.nth(0)).toContainText("Diário técnico › Registrar ação");
+    // Cada funcionalidade tem os 4 níveis de raciocínio, com um só marcado
+    for (const op of await operacoes.all()) {
+      const niveis = op.getByRole("radio");
+      await expect(niveis).toHaveText(["Sem raciocínio", "Baixo", "Alto", "Máximo"]);
+      await expect(op.locator('[role=radio][aria-checked="true"]')).toHaveCount(1);
+    }
+    // Instruções: abre, mostra o contador e a parte fixa que não muda
+    const diario = operacoes.nth(0);
+    await diario.getByText("Instruções para a IA").click();
+    await expect(diario.getByLabel("Instruções: Redigir o diário")).not.toHaveValue("");
+    await expect(diario.getByText(/de 4\.000 caracteres$/)).toBeVisible();
+    await expect(diario.getByText("O sistema acrescenta sempre (não muda):")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Salvar configuração da IA" })).toBeEnabled();
+    await semRolagemLateral(page);
+  });
+
   test("contas: filtros por papel, busca e vazio; titular e equipe têm menu ⋮, superadmin não", async () => {
+    await abaDaGestao(page, "Contas");
     const contas = painelContas(page);
     await expect(contas.locator(".filter-tabs button.active")).toHaveCount(1);
 

@@ -2,7 +2,9 @@
 // Só químicos. Cada chamada reserva cota antes (reservar_uso_ia) e registra tokens em ai_usage_log; falha não conta.
 // Operações: diario_redigir (anotação → registro formal), radar_explicar (novidade em linguagem simples + empresas
 // afetadas; fica guardada por pessoa) e pop_adaptar (modelo da biblioteca → POP da empresa, como rascunho).
-import { corpoDeepseek, lerResposta, montarMensagens, validarEntrada } from "../_shared/ia-diario.ts";
+// Modelo, raciocínio e instruções de cada operação vêm da configuração da gestão (ai_config + ai_operation_settings).
+import { lerResposta, montarMensagens, validarEntrada } from "../_shared/ia-diario.ts";
+import { corpoDeepseek, normalizarEsforco, operacaoIa } from "../_shared/ia-config.ts";
 import { lerExplicacao, montarMensagensRadar, textoDaPagina } from "../_shared/ia-radar.ts";
 import { lerPop, montarMensagensPop, popEmTexto, validarEntradaPop } from "../_shared/ia-pop.ts";
 import { admin, cors, ehQuimico, env, quemChama, respostaJson } from "../_shared/comum.ts";
@@ -21,7 +23,7 @@ type Preparo =
 
 type Db = ReturnType<typeof admin>;
 
-async function prepararRadar(db: Db, userId: string, tenantId: string, dados: Record<string, unknown>): Promise<Preparo> {
+async function prepararRadar(db: Db, userId: string, tenantId: string, dados: Record<string, unknown>, instrucoes: string | null): Promise<Preparo> {
   const itemId = typeof dados?.item_id === "string" ? dados.item_id : "";
   const { data: guardada } = await db.from("ai_radar_explanations").select("result").eq("user_id", userId).eq("item_id", itemId).maybeSingle();
   if (guardada) return { pronto: { ...guardada.result, guardada: true } };
@@ -41,8 +43,8 @@ async function prepararRadar(db: Db, userId: string, tenantId: string, dados: Re
   const fonte = (item.regulatory_sources as unknown as { name: string } | null)?.name ?? "órgão";
   const nomes = empresas.map((e) => e.nome);
   return {
-    mensagens: montarMensagensRadar({ fonte, titulo: item.title, resumo: item.summary, pagina }, empresas),
-    maxTokens: 900,
+    mensagens: montarMensagensRadar({ fonte, titulo: item.title, resumo: item.summary, pagina }, empresas, instrucoes),
+    maxTokens: operacaoIa("radar_explicar")!.maxTokens,
     ler: (c) => lerExplicacao(c, nomes),
     depois: async (resultado) => {
       await db.from("ai_radar_explanations").upsert({ user_id: userId, item_id: item.id, result: resultado });
@@ -51,7 +53,7 @@ async function prepararRadar(db: Db, userId: string, tenantId: string, dados: Re
   };
 }
 
-async function prepararPop(db: Db, tenantId: string, dados: unknown): Promise<Preparo> {
+async function prepararPop(db: Db, tenantId: string, dados: unknown, instrucoes: string | null): Promise<Preparo> {
   const v = validarEntradaPop(dados);
   if (!v.ok) return { erro: [400, v.erro] };
   const [{ data: modelo }, { data: rt }] = await Promise.all([
@@ -62,8 +64,8 @@ async function prepararPop(db: Db, tenantId: string, dados: unknown): Promise<Pr
   if (!modelo || (modelo.tenant_id && modelo.tenant_id !== tenantId)) return { erro: [404, "Modelo não encontrado."] };
   if (!rt || rt.tenant_id !== tenantId) return { erro: [404, "Empresa não encontrada."] };
   return {
-    mensagens: montarMensagensPop({ titulo: modelo.title, segmento: modelo.segment, conteudo: modelo.content }, { nome: rt.company_name, cnae: rt.company_cnae, atividade: rt.company_cnae_description }, v.detalhes),
-    maxTokens: 2500,
+    mensagens: montarMensagensPop({ titulo: modelo.title, segmento: modelo.segment, conteudo: modelo.content }, { nome: rt.company_name, cnae: rt.company_cnae, atividade: rt.company_cnae_description }, v.detalhes, instrucoes),
+    maxTokens: operacaoIa("pop_adaptar")!.maxTokens,
     ler: (c) => {
       const pop = lerPop(c);
       return pop && { titulo: pop.titulo, texto: popEmTexto(pop), pontos_a_confirmar: pop.pontos_a_confirmar };
@@ -71,10 +73,10 @@ async function prepararPop(db: Db, tenantId: string, dados: unknown): Promise<Pr
   };
 }
 
-function prepararDiario(dados: unknown): Preparo {
+function prepararDiario(dados: unknown, instrucoes: string | null): Preparo {
   const entrada = validarEntrada(dados);
   if (!entrada.ok) return { erro: [400, entrada.erro] };
-  return { mensagens: montarMensagens(entrada.entrada), maxTokens: 1200, ler: (c) => lerResposta(c, entrada.entrada.categoria) };
+  return { mensagens: montarMensagens(entrada.entrada, instrucoes), maxTokens: operacaoIa("diario_redigir")!.maxTokens, ler: (c) => lerResposta(c, entrada.entrada.categoria) };
 }
 
 Deno.serve(async (req) => {
@@ -87,10 +89,16 @@ Deno.serve(async (req) => {
   const { db, user, tenantId } = quem;
 
   const { operacao, dados } = await req.json().catch(() => ({}));
-  const preparo: Preparo = operacao === "diario_redigir" ? prepararDiario(dados)
-    : operacao === "radar_explicar" ? await prepararRadar(db, user.id, tenantId, dados)
-    : operacao === "pop_adaptar" ? await prepararPop(db, tenantId, dados)
-    : { erro: [400, "operação desconhecida"] };
+  if (!operacaoIa(String(operacao))) return respostaJson(400, { erro: "operação desconhecida" });
+  // Configuração da gestão: sem linha (ou sem instruções), vale o padrão do sistema, sem raciocínio
+  const [{ data: cfg }, { data: ajuste }] = await Promise.all([
+    db.from("ai_config").select("model").eq("id", 1).single(),
+    db.from("ai_operation_settings").select("effort, prompt").eq("operation", operacao).maybeSingle(),
+  ]);
+  const instrucoes = (ajuste?.prompt as string | null) ?? null;
+  const preparo: Preparo = operacao === "diario_redigir" ? prepararDiario(dados, instrucoes)
+    : operacao === "radar_explicar" ? await prepararRadar(db, user.id, tenantId, dados, instrucoes)
+    : await prepararPop(db, tenantId, dados, instrucoes);
   if ("erro" in preparo) return respostaJson(preparo.erro[0], { erro: preparo.erro[1] });
   if ("pronto" in preparo) return respostaJson(200, preparo.pronto);
 
@@ -104,14 +112,13 @@ Deno.serve(async (req) => {
     return respostaJson(status, { erro: mensagem, motivo: reserva.motivo });
   }
 
-  const { data: cfg } = await db.from("ai_config").select("model").eq("id", 1).single();
   try {
-    const corpo = { ...corpoDeepseek(cfg?.model ?? "deepseek-flash", preparo.mensagens), max_tokens: preparo.maxTokens };
+    const corpo = corpoDeepseek({ modelo: String(cfg?.model ?? ""), mensagens: preparo.mensagens, esforco: normalizarEsforco(ajuste?.effort), maxTokens: preparo.maxTokens });
     const r = await fetch(`${env("DEEPSEEK_URL", "https://api.deepseek.com")}/chat/completions`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${env("DEEPSEEK_API_KEY")}` },
       body: JSON.stringify(corpo),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(120000), // com raciocínio alto a resposta demora mais
     });
     if (!r.ok) throw new Error(`DeepSeek HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
     const json = await r.json();

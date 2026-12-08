@@ -1,0 +1,18 @@
+// Nome de cada tela como aparece no menu, para o botão "Abrir a tela …" da Central de ajuda.
+import type { Page } from "../../types";
+
+export const NOME_DA_PAGINA: Record<Page, string> = {
+  dashboard: "Dashboard",
+  rts: "RT",
+  alertas: "Alertas",
+  acoes: "Diário técnico",
+  checklist: "Conformidade",
+  pops: "Biblioteca de POPs",
+  financeiro: "Financeiro",
+  radar: "Radar regulatório",
+  assinatura: "Assinatura",
+  plataforma: "Clientes e contas",
+  equipe: "Equipe",
+  perfil: "Perfil e configurações",
+  ajuda: "Central de ajuda",
+};

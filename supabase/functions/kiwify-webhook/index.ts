@@ -47,12 +47,15 @@ Deno.serve(async (req) => {
   }
 
   // Escritório pausado pela gestão: só o pagamento aprovado tira a pausa (atraso ou cancelamento não reabrem o acesso)
+  // Cobrança manual (combinada direto com a gestão, ex.: plano Personalizado): o evento fica registrado e não muda nada
   let mudanca = aplicarEvento(evento);
+  let manual = false;
   if (tenantId && mudanca) {
-    const { data: atual } = await db.from("tenants").select("subscription_status").eq("id", tenantId).maybeSingle();
-    if (eventoMantemPausa(atual?.subscription_status, mudanca.status)) mudanca = null;
+    const { data: atual } = await db.from("tenants").select("subscription_status, manual_billing").eq("id", tenantId).maybeSingle();
+    manual = Boolean(atual?.manual_billing);
+    if (manual || eventoMantemPausa(atual?.subscription_status, mudanca.status)) mudanca = null;
   }
-  const status = !tenantId ? "sem_escritorio" : mudanca ? "aplicado" : "ignorado";
+  const status = !tenantId ? "sem_escritorio" : manual ? "cobranca_manual" : mudanca ? "aplicado" : "ignorado";
   if (tenantId && mudanca) {
     const { error } = await db.from("tenants").update({
       subscription_status: mudanca.status,

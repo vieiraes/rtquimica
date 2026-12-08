@@ -3,6 +3,10 @@ import { HistoriaDoRT } from "./historia/HistoriaDoRT";
 import { Brand, LinkInterno as Link } from "./primitives";
 import { SiteFooter } from "./site-footer";
 import { ROTA_CRIAR_CONTA, ROTA_ENTRAR } from "../lib/rotas";
+import { useEffect, useState } from "react";
+import { supabase } from "../lib/supabase";
+import { EMPRESA } from "../lib/legal";
+import { LIMITES_PADRAO, PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, type Limites } from "../../supabase/functions/_shared/planos";
 
 const RECURSOS = [
   { icon: Send, title: "Quadro do CRQ", text: "Comunicação de início e de baixa de cada RT num kanban. Só sai da coluna pendente com o protocolo." },
@@ -35,15 +39,33 @@ const TELAS = [
   { img: "busca", rotulo: "Busca geral", titulo: "CNPJ, empresa, CRQ ou POP: digitou, achou.", texto: "A busca do topo procura em tudo: RTs, razão social, CNPJ com ou sem pontuação, pessoas da equipe pelo CRQ, POPs, honorários e registros do diário. O resultado abre a página já filtrada.", itens: ["Resultados enquanto você digita", "Setas e Enter para abrir", "No celular, pela lupa"] },
 ];
 
-const DUVIDAS = [
+// Perguntas frequentes: as de limite usam os limites do plano à venda (configurados pela gestão, aba Planos)
+const duvidas = (l: Limites) => [
   { q: "Para quem é o RTQuímico?", a: "Para o profissional da Química que assina como responsável técnico por uma ou mais empresas e precisa controlar vigências, comunicações ao CRQ, registros e procedimentos." },
-  { q: "Quantas empresas posso acompanhar?", a: "Até seis responsabilidades técnicas em vigor ao mesmo tempo, por químico, no plano atual. O menu mostra quantas você já usa (por exemplo, \"RT 3/6\")." },
+  { q: "Quantas empresas posso acompanhar?", a: l.rts_por_quimico === null
+    ? "Quantas precisar: o plano não tem limite de responsabilidades técnicas em vigor. O menu mostra quantas você já usa."
+    : `Até ${l.rts_por_quimico === 1 ? "uma responsabilidade técnica" : `${l.rts_por_quimico} responsabilidades técnicas`} em vigor ao mesmo tempo, por químico. O menu mostra quantas você já usa (por exemplo, "RT 3/${l.rts_por_quimico}").` },
+  { q: "Posso ter uma equipe?", a: l.quimicos === null
+    ? "Sim. O titular convida os outros químicos do escritório, e a assinatura vale para a equipe toda."
+    : `Sim. O titular convida os outros químicos do escritório, até ${l.quimicos} ${l.quimicos === 1 ? "químico" : "químicos"} no total, e a assinatura vale para a equipe toda.` },
+  { q: "E se eu precisar de mais?", a: "O plano Personalizado aumenta os limites de RTs, de químicos e de pedidos à IA, combinados com você. Escreva para " + EMPRESA.contato + " contando o tamanho do seu escritório." },
   { q: "Os POPs são documentos oficiais?", a: "Não. São modelos de referência escritos a partir das normas citadas em cada um. Você adapta à empresa e confere a versão vigente de cada norma antes de assinar." },
   { q: "A IA escreve no meu lugar?", a: "Ela redige o rascunho a partir da sua anotação e aponta o que faltou. Nada vai para o diário ou para o POP sem a sua revisão: a responsabilidade técnica continua sendo sua." },
   { q: "Preciso de cartão para testar?", a: "Não. São 7 dias grátis com todos os recursos, sem cartão de crédito." },
   { q: "Meus dados ficam seguros?", a: "Cada conta só enxerga os próprios dados, com isolamento no banco de dados, e os documentos ficam em pasta privada." },
   { q: "Posso usar no celular?", a: "Sim. O painel funciona no navegador do celular, inclusive para registrar uma visita na hora, com foto." },
 ];
+
+/** Limites do plano à venda: o pré-render (sem banco) sai com o padrão e, no navegador, troca pelo que a gestão configurou. */
+function useLimitesDoSite() {
+  const [limites, setLimites] = useState<Limites>(LIMITES_PADRAO);
+  useEffect(() => {
+    if (!supabase) return;
+    void supabase.from("plan_limits").select("rts_per_chemist, ai_calls_month, chemists").eq("plan", PLANO_A_VENDA).maybeSingle()
+      .then(({ data }) => { if (data) setLimites({ rts_por_quimico: data.rts_per_chemist, ia_pedidos_mes: data.ai_calls_month, quimicos: data.chemists }); });
+  }, []);
+  return limites;
+}
 
 /** Captura de tela real numa moldura de navegador */
 function Tela({ img, alt, prioridade = false }: { img: string; alt: string; prioridade?: boolean }) {
@@ -56,6 +78,8 @@ function Tela({ img, alt, prioridade = false }: { img: string; alt: string; prio
 }
 
 export function Landing() {
+  const limites = useLimitesDoSite();
+  const rts = limites.rts_por_quimico;
   return (
     <div className="landing">
       <nav className="landing-nav" aria-label="Principal">
@@ -84,7 +108,7 @@ export function Landing() {
           </div>
           <div className="trust-row">
             <span><CheckCircle2 size={16} /> 7 dias grátis, sem cartão</span>
-            <span><CheckCircle2 size={16} /> Até 6 RTs ativas</span>
+            <span><CheckCircle2 size={16} /> {rts === null ? "RTs sem limite" : `Até ${rts} ${rts === 1 ? "RT ativa" : "RTs ativas"}`}</span>
             <span><CheckCircle2 size={16} /> Funciona no celular</span>
           </div>
         </div>
@@ -155,25 +179,40 @@ export function Landing() {
         </div>
       </section>
 
-      <section className="pricing" id="planos" aria-labelledby="plano-titulo">
+      <section className="pricing com-personalizado" id="planos" aria-labelledby="plano-titulo">
         <div className="pricing-copy">
           <span className="pill">Plano</span>
           <h2 id="plano-titulo">Um plano, sem surpresa.</h2>
           <p>Por escritório: quem assina é o titular e vale para a equipe toda. Feito para quem responde por várias empresas e não pode perder um prazo. Cancele quando quiser.</p>
         </div>
-        <div className="pricing-card">
-          <span>Profissional</span>
-          <p className="pricing-price">R$ 79,90<small>/mês</small></p>
-          <ul>
-            <li><CheckCircle2 size={17} /> Até 6 responsabilidades técnicas ativas</li>
-            <li><CheckCircle2 size={17} /> Quadro do CRQ e alertas de vigência na Google Agenda</li>
-            <li><CheckCircle2 size={17} /> Diário técnico com IA e anexos</li>
-            <li><CheckCircle2 size={17} /> 15 POPs com fonte normativa e conformidade por empresa</li>
-            <li><CheckCircle2 size={17} /> Radar regulatório com explicação por IA</li>
-            <li><CheckCircle2 size={17} /> Financeiro, carnê-leão e guia do IR em PDF</li>
-            <li><CheckCircle2 size={17} /> Equipe: convide outros químicos do escritório</li>
-          </ul>
-          <Link to={ROTA_CRIAR_CONTA} className="button primary full large">Começar 7 dias grátis</Link>
+        <div className="pricing-cards">
+          <div className="pricing-card" data-testid="plano-a-venda">
+            <span>{ROTULO_PLANO[PLANO_A_VENDA]}</span>
+            <p className="pricing-price">{PRECO_A_VENDA}<small>/mês</small></p>
+            <ul>
+              <li><CheckCircle2 size={17} /> {rts === null ? "Responsabilidades técnicas sem limite" : `Até ${rts} ${rts === 1 ? "responsabilidade técnica ativa" : "responsabilidades técnicas ativas"} por químico`}</li>
+              <li><CheckCircle2 size={17} /> Quadro do CRQ e alertas de vigência na Google Agenda</li>
+              <li><CheckCircle2 size={17} /> Diário técnico com IA e anexos</li>
+              <li><CheckCircle2 size={17} /> 15 POPs com fonte normativa e conformidade por empresa</li>
+              <li><CheckCircle2 size={17} /> Radar regulatório com explicação por IA</li>
+              <li><CheckCircle2 size={17} /> {limites.ia_pedidos_mes === null ? "IA sem limite de pedidos" : `${limites.ia_pedidos_mes} pedidos à IA por químico no mês`}</li>
+              <li><CheckCircle2 size={17} /> Financeiro, carnê-leão e guia do IR em PDF</li>
+              <li><CheckCircle2 size={17} /> {limites.quimicos === null ? "Equipe: convide outros químicos do escritório" : `Equipe: até ${limites.quimicos} ${limites.quimicos === 1 ? "químico" : "químicos"} no escritório`}</li>
+            </ul>
+            <Link to={ROTA_CRIAR_CONTA} className="button primary full large">Começar 7 dias grátis</Link>
+          </div>
+          <div className="pricing-card personalizado" data-testid="plano-personalizado">
+            <span>{ROTULO_PLANO.custom}</span>
+            <p className="pricing-price sob-consulta">Sob consulta</p>
+            <p className="pricing-sub">Para escritório maior ou com mais empresas por químico.</p>
+            <ul>
+              <li><CheckCircle2 size={17} /> Mais RTs em vigor por químico</li>
+              <li><CheckCircle2 size={17} /> Equipe maior</li>
+              <li><CheckCircle2 size={17} /> Mais pedidos à IA</li>
+              <li><CheckCircle2 size={17} /> Tudo o que vem no {ROTULO_PLANO[PLANO_A_VENDA]}</li>
+            </ul>
+            <a className="button secondary full large" href={`mailto:${EMPRESA.contato}?subject=${encodeURIComponent("Plano Personalizado do RTQuímico")}`}>Falar com a gente</a>
+          </div>
         </div>
       </section>
 
@@ -183,7 +222,7 @@ export function Landing() {
           <h2 id="duvidas-titulo">Perguntas frequentes</h2>
         </div>
         <div className="faq-list">
-          {DUVIDAS.map(({ q, a }) => (
+          {duvidas(limites).map(({ q, a }) => (
             <details key={q}>
               <summary>{q}</summary>
               <p>{a}</p>

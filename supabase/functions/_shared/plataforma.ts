@@ -1,5 +1,6 @@
 // Regras da gestão de clientes (superadmin), usadas pela Edge Function `plataforma` e pela tela Plataforma.
-// Sem dependências: roda no Deno, no navegador e nos testes (Vitest).
+// Sem dependências externas: roda no Deno, no navegador e nos testes (Vitest).
+import { normalizarCelular } from "./celular.ts";
 
 export const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -22,6 +23,8 @@ export interface NovoCliente {
   nome: string;
   email: string;
   emailCobranca: string | null;
+  /** Celular (WhatsApp) do titular, opcional: 55 + DDD + número */
+  celular: string | null;
 }
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; erro: string };
@@ -36,7 +39,9 @@ export function validarNovoCliente(corpo: Record<string, unknown>): Resultado<No
   if (!EMAIL_VALIDO.test(email)) return { ok: false, erro: "E-mail do titular inválido." };
   if (escritorio.length < 2) return { ok: false, erro: "Informe o nome do escritório." };
   if (emailCobranca && !EMAIL_VALIDO.test(emailCobranca)) return { ok: false, erro: "E-mail de cobrança inválido." };
-  return { ok: true, valor: { escritorio, nome, email, emailCobranca } };
+  const celular = normalizarCelular(corpo.celular);
+  if (!celular.ok) return celular;
+  return { ok: true, valor: { escritorio, nome, email, emailCobranca, celular: celular.valor } };
 }
 
 export interface EdicaoEscritorio {
@@ -72,6 +77,7 @@ export function validarEdicaoEscritorio(corpo: Record<string, unknown>): Resulta
 export interface EdicaoQuimico {
   nome: string;
   email: string;
+  celular: string | null;
 }
 
 export function validarEdicaoQuimico(corpo: Record<string, unknown>): Resultado<EdicaoQuimico> {
@@ -79,7 +85,9 @@ export function validarEdicaoQuimico(corpo: Record<string, unknown>): Resultado<
   const email = normalizarEmail(corpo.email);
   if (nome.length < 2) return { ok: false, erro: "Informe o nome." };
   if (!EMAIL_VALIDO.test(email)) return { ok: false, erro: "E-mail inválido." };
-  return { ok: true, valor: { nome, email } };
+  const celular = normalizarCelular(corpo.celular);
+  if (!celular.ok) return celular;
+  return { ok: true, valor: { nome, email, celular: celular.valor } };
 }
 
 /** Exclusão definitiva: só de escritório já arquivado, e com o nome digitado igual (sem diferença de maiúsculas e espaços). */

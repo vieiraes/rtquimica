@@ -73,6 +73,9 @@ values
 -- Financeiro (pessoal de cada químico): Mariana recebe no CPF (carnê-leão), Carla pela própria empresa
 update public.profiles set tax_regime = 'pf' where id = '22222222-2222-2222-2222-222222222222';
 update public.profiles set tax_regime = 'pj' where id = '44444444-4444-4444-4444-444444444444';
+-- Celular (WhatsApp) fictício: Mariana e Carla têm; João fica sem, para a tela mostrar os dois casos
+update public.profiles set phone = '5511900000001' where id = '22222222-2222-2222-2222-222222222222';
+update public.profiles set phone = '5511900000004' where id = '44444444-4444-4444-4444-444444444444';
 insert into public.financial_entries (tenant_id, user_id, kind, rt_id, payer_type, payer_name, payer_document, category, deductible, description, amount_cents, withheld_tax_cents, due_date, paid_on)
 values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'receita', 'd1111111-1111-1111-1111-111111111111', 'pj', 'BioLab Análises', '12.345.678/0001-90', null, false, 'Honorários de RT', 180000, 2700, current_date - 12, current_date - 12),

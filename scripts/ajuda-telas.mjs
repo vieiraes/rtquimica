@@ -1,0 +1,141 @@
+// Gera as capturas da Central de ajuda (public/ajuda/<tela>.webp) com os dados do seed local.
+// Uso: npm run ajuda:telas   (app local em http://localhost:5308, pelo portal da infraestrutura-local)
+// Só abre telas e janelas, sem salvar nada. Roda só contra o Supabase local. Depois de mudar uma tela, rode de novo.
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { chromium } from "@playwright/test";
+
+const RAIZ = path.resolve(import.meta.dirname, "..");
+const BASE = process.env.AJUDA_BASE_URL ?? "http://localhost:5308";
+const SENHA = "123456";
+const env = readFileSync(path.join(RAIZ, ".env.local"), "utf8");
+const urlSupabase = env.match(/^VITE_SUPABASE_URL=(.*)$/m)?.[1]?.trim() ?? "";
+if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(urlSupabase)) throw new Error(`Só roda no Supabase local (VITE_SUPABASE_URL=${urlSupabase})`);
+
+const SAIDA = path.join(RAIZ, "public/ajuda");
+const TEMP = path.join(tmpdir(), `ajuda-telas-${process.pid}`);
+mkdirSync(SAIDA, { recursive: true });
+mkdirSync(TEMP, { recursive: true });
+const so = process.argv.slice(2); // nomes de telas para gerar só algumas
+
+// --lang e LANG: sem eles o campo de data aparece no formato americano (12/08/2026) mesmo com locale pt-BR
+const browser = await chromium.launch({ args: ["--lang=pt-BR"], env: { ...process.env, LANG: "pt_BR.UTF-8", LANGUAGE: "pt_BR:pt" } });
+
+async function contexto(opcoes = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, locale: "pt-BR", ...opcoes });
+  await ctx.addInitScript(() => {
+    localStorage.setItem("rtq-aviso-cookies", "2:recusado");
+    for (const id of ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"]) localStorage.setItem(`rtq-primeira-vez-${id}`, "capturas");
+    // O número da versão muda a cada deploy: fica fora das imagens
+    document.addEventListener("DOMContentLoaded", () => {
+      const estilo = document.createElement("style");
+      estilo.textContent = ".versao-sistema { visibility: hidden !important; }";
+      document.head.appendChild(estilo);
+    });
+  });
+  return ctx;
+}
+
+async function entrar(ctx, email) {
+  const page = await ctx.newPage();
+  page.on("dialog", (d) => void d.dismiss());
+  await page.goto(`${BASE}/entrar`);
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(SENHA);
+  await page.locator("form").getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.locator(".app-shell").waitFor();
+  const aceite = page.getByRole("heading", { name: "Termos de Uso e Privacidade" });
+  if (await aceite.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
+    await page.locator(".modal input[type=checkbox]").check();
+    await page.getByRole("button", { name: /Aceitar e continuar/ }).click();
+    await aceite.waitFor({ state: "hidden" });
+  }
+  return page;
+}
+
+async function ir(page, caminho) {
+  await page.goto(`${BASE}${caminho}`);
+  await page.locator(".app-shell").waitFor();
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.locator(".loading-strip").waitFor({ state: "hidden" }).catch(() => {});
+  await page.waitForTimeout(700);
+}
+
+let feitas = 0;
+async function capturar(page, nome) {
+  if (so.length && !so.includes(nome)) return;
+  await page.waitForTimeout(500);
+  const png = path.join(TEMP, `${nome}.png`);
+  await page.screenshot({ path: png });
+  execFileSync("ffmpeg", ["-loglevel", "error", "-y", "-i", png, "-c:v", "libwebp", "-quality", "80", path.join(SAIDA, `${nome}.webp`)]);
+  feitas += 1;
+  console.log(`ok  ${nome}`);
+}
+
+try {
+  // Químico titular (Mariana, escritório com RTs, diário e financeiro)
+  const ctx = await contexto();
+  const page = await entrar(ctx, "mariana@rtquimico.local");
+
+  await ir(page, "/painel"); await capturar(page, "painel");
+  await page.getByRole("combobox", { name: "Buscar em tudo" }).fill("bio");
+  await page.waitForTimeout(900); await capturar(page, "busca");
+
+  await ir(page, "/responsabilidades"); await capturar(page, "rts-lista");
+  await page.getByRole("button", { name: /^Mais detalhes: / }).first().click(); await capturar(page, "rts-menu");
+  await ir(page, "/responsabilidades");
+  await page.getByRole("button", { name: "Nova RT" }).first().click(); await capturar(page, "nova-rt");
+  await ir(page, "/responsabilidades");
+  await page.getByRole("tab", { name: /Quadro do CRQ/ }).click(); await capturar(page, "rts-quadro");
+  await page.getByRole("button", { name: "Comunicar ao CRQ" }).first().click(); await capturar(page, "comunicar-crq");
+
+  await ir(page, "/alertas"); await capturar(page, "alertas");
+  await ir(page, "/diario"); await capturar(page, "diario");
+  await page.getByRole("button", { name: "Registrar ação" }).first().click(); await capturar(page, "registrar-acao");
+  await ir(page, "/conformidade"); await capturar(page, "conformidade");
+  await ir(page, "/pops"); await capturar(page, "pops");
+  await ir(page, "/radar"); await capturar(page, "radar");
+  await ir(page, "/financeiro"); await capturar(page, "financeiro");
+  await page.getByRole("button", { name: "Novo honorário" }).click(); await capturar(page, "financeiro-novo");
+  await ir(page, "/financeiro");
+  await page.getByRole("tab", { name: "Carnê-leão" }).click(); await capturar(page, "financeiro-ir");
+  await ir(page, "/configuracoes"); await capturar(page, "perfil");
+  await ir(page, "/equipe"); await capturar(page, "equipe");
+  await ir(page, "/assinatura"); await capturar(page, "assinatura");
+  await ctx.close();
+
+  // Celular
+  const ctxCel = await contexto({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  const cel = await entrar(ctxCel, "mariana@rtquimico.local");
+  await ir(cel, "/painel"); await capturar(cel, "celular");
+  await ctxCel.close();
+
+  // Gestão do produto
+  const ctxAdm = await contexto();
+  const adm = await entrar(ctxAdm, "superadmin@rtquimico.local");
+  await ir(adm, "/plataforma"); await capturar(adm, "plataforma");
+  await ir(adm, "/plataforma?aba=contas"); await capturar(adm, "plataforma-contas");
+  await ir(adm, "/plataforma?aba=ia");
+  await adm.locator(".config-ia-modelos [role=radio]").first().waitFor().catch(() => {});
+  await capturar(adm, "plataforma-ia");
+  const diario = adm.locator('.config-ia-operacao[data-operacao="diario_redigir"]');
+  await diario.getByText("Instruções para a IA").click();
+  await diario.scrollIntoViewIfNeeded();
+  await adm.evaluate(() => window.scrollBy(0, -90)); // o topo fixo não cobre o título
+  await capturar(adm, "plataforma-ia-instrucoes");
+  await ir(adm, "/plataforma?aba=planos");
+  await adm.locator(".plano-cartao").first().waitFor();
+  await capturar(adm, "plataforma-planos");
+  await ir(adm, "/plataforma?aba=clientes");
+  await adm.locator(".clientes-table > div", { hasText: "Assessoria Mariana Vieira" }).locator(".cliente-nome").click();
+  const fichaPlano = adm.locator(".ficha-plano");
+  await fichaPlano.scrollIntoViewIfNeeded();
+  await capturar(adm, "plataforma-ficha-plano");
+  await ctxAdm.close();
+} finally {
+  await browser.close();
+  rmSync(TEMP, { recursive: true, force: true });
+}
+console.log(`${feitas} capturas em public/ajuda/`);

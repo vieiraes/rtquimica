@@ -3,7 +3,7 @@ import { papelDe, ROTULO_PAPEL } from "./papeis";
 
 export interface ContaComRegistro { crq_number: string | null; crq_state: string | null }
 
-export const ROTULO_PLANO: Record<string, string> = { basic: "Básico", pro: "Profissional", enterprise: "Empresarial" };
+export { ROTULO_PLANO } from "../../supabase/functions/_shared/planos";
 
 export const iniciais = (nome: string) => nome.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase() || "?";
 export const dataCurta = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" });

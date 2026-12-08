@@ -1,0 +1,1002 @@
+// Central de Ajuda: rotina técnica (diário, conformidade, POPs, radar) e sua conta (perfil, equipe, assinatura, privacidade).
+// Fonte da verdade é o código: textos de tela e mensagens vêm de src/components e src/App.tsx.
+import type { Topico } from "./tipos";
+
+export const TOPICOS_ROTINA_CONTA: Topico[] = [
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "diario",
+    grupo: "rotina",
+    titulo: "Diário técnico: registrar o que você fez",
+    resumo:
+      "O diário é o seu livro de ocorrências digital: cada visita, coleta, análise, laudo ou orientação fica registrada com data e empresa. Use depois de cada atendimento.",
+    pagina: "acoes",
+    palavras: [
+      "livro de ocorrências",
+      "ocorrência",
+      "registro",
+      "visita",
+      "relatório",
+      "pdf",
+      "evidência",
+      "anexo",
+      "foto",
+      "ia",
+      "inteligência artificial",
+      "redigir",
+      "histórico",
+      "ação técnica",
+      "fiscalização",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "O **Diário técnico** guarda a prova de que você atuou na empresa: o que foi feito, quando e com que orientação. Em caso de fiscalização ou dúvida do cliente, é ele que mostra a sua diligência. Registre no mesmo dia, enquanto você ainda lembra dos detalhes.",
+      },
+      { tipo: "tela", imagem: "diario", legenda: "Linha do tempo do diário: cada cartão mostra a categoria, a data, a empresa e o texto. À direita, o botão para exportar o relatório e o contador dos últimos 30 dias." },
+      {
+        tipo: "passos",
+        titulo: "Como registrar uma ação",
+        passos: [
+          "No menu lateral, clique em **Diário técnico**.",
+          "No alto da tela, clique em **Registrar ação**. Abre a janela **Registrar ação técnica**.",
+          "Em **Empresa**, escolha a empresa atendida. A lista mostra as empresas das suas RTs. Se estiver vazia, cadastre uma RT primeiro (menu **RT**).",
+          "Em **Categoria**, escolha o tipo da ação (veja a tabela abaixo).",
+          "Em **Descrição da ação**, escreva o que foi realizado, as orientações dadas e as decisões tomadas. Pode ser em tópicos.",
+          "Se quiser, anexe fotos ou documentos clicando em **Adicionar fotos ou documentos**.",
+          "Releia tudo. Depois de salvo, não dá para mudar.",
+          "Clique em **Salvar no diário**. Aparece o aviso “Ação técnica registrada no diário.” e o registro entra no topo da linha do tempo.",
+        ],
+      },
+      { tipo: "tela", imagem: "registrar-acao", legenda: "Janela Registrar ação técnica: empresa, categoria, descrição, o botão Redigir com IA, a área de anexos e o aviso de que o registro é definitivo." },
+      {
+        tipo: "tabela",
+        titulo: "Campos da janela Registrar ação técnica",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Empresa", "A empresa em que você atuou. Vem da lista das suas RTs.", "BioLab Análises"],
+          ["Categoria", "Visita técnica, Coleta, Análise, Laudo, Orientação ou Outro. Escolha a que melhor descreve o que foi feito.", "Visita técnica"],
+          ["Descrição da ação", "O que foi feito, o que você orientou e o que ficou decidido. Seja objetivo: data, local, o que viu e o que pediu para a empresa fazer.", "Vistoria na sala de preparo de amostras. Constatada falta de etiqueta de validade em 3 reagentes. Orientei a identificar todos até sexta-feira."],
+          ["Adicionar fotos ou documentos", "Evidências da ação. Aceita PDF, JPG ou PNG, até 10 MB cada, no máximo 10 arquivos. Para tirar um arquivo antes de salvar, clique em **Remover** ao lado dele.", "foto-reagentes.jpg, laudo-agua-maio.pdf"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "A **data e a hora** do registro são colocadas pela plataforma na hora em que você salva. Você não digita a data. Por isso, registre no dia: o sistema não deixa lançar uma ação com data de outro dia.",
+      },
+      {
+        tipo: "tabela",
+        titulo: "Quando usar cada categoria",
+        colunas: ["Categoria", "Use quando", "Exemplo"],
+        linhas: [
+          ["Visita técnica", "Você foi até a empresa vistoriar ou acompanhar a operação.", "Visita mensal ao laboratório da BioLab Análises"],
+          ["Coleta", "Você coletou amostras ou orientou a coleta.", "Coleta de efluente na saída da ETE da Aqua Pura Ambiental"],
+          ["Análise", "Você analisou resultados ou conferiu laudos de terceiros.", "Conferência dos resultados de pH e cloro residual do mês"],
+          ["Laudo", "Você emitiu ou assinou um laudo ou parecer.", "Laudo de potabilidade da água do reservatório"],
+          ["Orientação", "Você orientou a equipe ou a diretoria da empresa.", "Treinamento da equipe sobre descarte de resíduos químicos"],
+          ["Outro", "Não se encaixa nas anteriores.", "Reunião com a diretoria sobre renovação de licença"],
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Registro preenchido pela Mariana Vieira",
+        texto:
+          "Empresa: Aqua Pura Ambiental. Categoria: Coleta. Descrição: “Coleta de amostra de água tratada no ponto de saída da ETA, às 9h. Medi pH 7,2 e cloro residual livre 1,1 mg/L, dentro do padrão. Orientei o operador a registrar a medição a cada 2 horas na planilha de controle.” Anexo: foto-ponto-coleta.jpg. Clique em Salvar no diário.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como usar o botão Redigir com IA",
+        passos: [
+          "Na janela **Registrar ação técnica**, escolha a empresa e a categoria.",
+          "Em **Descrição da ação**, escreva a sua anotação solta, do jeito que vier: frases curtas, tópicos, abreviações. Precisa ter pelo menos uma frase (10 caracteres).",
+          "Clique em **Redigir com IA**. O botão muda para “Redigindo...” por alguns segundos.",
+          "O texto da caixa é trocado por uma versão formal, e a categoria pode mudar para a que a IA achou mais adequada. Leia o aviso “Rascunho da IA: revise antes de salvar” e as observações que vierem abaixo dele.",
+          "Corrija o que for preciso na própria caixa. Se não gostou, clique em **Voltar ao meu texto** para recuperar o que você escreveu, ou em **Redigir de novo**.",
+          "Quando estiver correto, clique em **Salvar no diário**.",
+        ],
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "A IA só organiza o que você escreveu e pode errar. O registro é seu e vale como prova da sua atuação: confira se ela não acrescentou nada que você não fez nem constatou. Você responde pelo texto salvo.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Debaixo do botão aparece “N rascunhos restantes este mês”. O limite é por pessoa e vale para a IA do diário, dos POPs e do radar somados. Pedidos que dão erro não gastam o limite. Para a IA, vão apenas o texto que você escreveu, a categoria e o nome da empresa: o seu nome, e-mail e CPF não vão. Evite colocar CPF ou dados pessoais de terceiros no texto.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Depois de salvo, o registro do diário não pode ser alterado nem apagado: não existe botão de editar ou excluir. É assim de propósito. O diário vale como prova da sua atuação, e um registro que pudesse ser reescrito depois perderia esse valor. Se errou algo, faça um novo registro explicando a correção (por exemplo: “Corrigindo o registro de 10/12: a medição de pH foi 7,2, e não 7,0”).",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Registros automáticos.** Algumas coisas a plataforma anota no diário sozinha, na categoria **Outro**, para você não precisar lembrar: (1) quando você marca uma comunicação ao CRQ como feita, entra “Comunicação de início da responsabilidade técnica (TRT número) enviada ao CRQ-IV, protocolo ...”, ou o mesmo para o encerramento; (2) quando você muda dados de uma RT cuja comunicação de início já foi feita (empresa, CNPJ, tipo ou número do documento, regional, datas), entra um registro com o valor antes e depois; mudar só as observações não entra; (3) quando você desfaz o encerramento de uma RT, entra o registro de que ela foi encerrada por engano. Esses registros também não podem ser apagados.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como achar registros antigos e gerar o relatório em PDF",
+        passos: [
+          "Em **Diário técnico**, use o campo **Buscar no diário...** para procurar por empresa, categoria ou palavra do texto.",
+          "Em **Período**, escolha **Últimos 30 dias**, **Últimos 90 dias**, **Últimos 12 meses** ou **Todo o histórico**.",
+          "No cartão à direita (**Seu histórico técnico é sua proteção**), clique em **Exportar relatório (PDF)**. O botão fica desativado se não houver registros no filtro.",
+          "Abre uma nova aba com a janela de impressão. Em **Destino**, escolha **Salvar como PDF** (ou a sua impressora).",
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "O relatório sai com o seu nome e o número do CRQ, o período, a quantidade de registros e a data de emissão. Depois vêm os registros, um por um, com data, empresa, categoria, texto e o nome dos arquivos anexados. As imagens e os PDFs anexados não vão dentro do relatório: só os nomes. Para ver um anexo, clique no nome do arquivo no cartão do registro (ele abre em outra aba).",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Antes de exportar, preencha o seu número do CRQ em **Perfil e configurações**. Sem ele, o cabeçalho do relatório sai sem o CRQ. O contador “ações registradas nos últimos 30 dias” mostra a sua constância de registro.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Registrei uma ação com erro. Como corrijo?",
+        resposta:
+          "Não dá para editar nem apagar um registro salvo. Crie um novo registro na mesma empresa explicando a correção, citando a data do registro anterior. Os dois ficam no histórico, e isso mostra transparência.",
+      },
+      {
+        pergunta: "Posso registrar uma visita que fiz ontem?",
+        resposta:
+          "O registro sai com a data e a hora em que você clica em Salvar no diário. Para algo que aconteceu antes, escreva a data real da ação no início do texto, por exemplo: “Visita realizada em 09/12:”.",
+      },
+      {
+        pergunta: "A janela diz “Cadastre uma RT primeiro”. O que faço?",
+        resposta:
+          "O diário sempre se liga a uma empresa. Abra o menu **RT**, clique em **Nova RT** e cadastre a empresa. Depois volte ao diário.",
+      },
+      {
+        pergunta: "Apareceu “Você usou todos os pedidos à IA deste mês” ou “Muitos pedidos seguidos”. E agora?",
+        resposta:
+          "Você pode escrever o registro à mão normalmente: a IA é opcional. Se for o limite por minuto, espere um minuto e tente de novo. O limite mensal volta no mês seguinte.",
+      },
+      {
+        pergunta: "Colegas da equipe veem os meus registros?",
+        resposta:
+          "O diário é do escritório: quem faz parte da equipe vê os registros das empresas do escritório. A tela não mostra quem escreveu cada registro, então, se vocês dividem as empresas, vale iniciar o texto com o nome de quem atendeu.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "conformidade",
+    grupo: "rotina",
+    titulo: "Conformidade: revisar cada empresa",
+    resumo:
+      "Uma lista de verificação por empresa para conferir se documentos, POPs e comunicações estão em dia. O percentual salvo aparece na lista de RTs e no Dashboard.",
+    pagina: "checklist",
+    palavras: [
+      "checklist",
+      "lista de verificação",
+      "revisão",
+      "auditoria",
+      "porcentagem",
+      "percentual",
+      "conforme",
+      "pendência",
+      "item próprio",
+      "fiscalização",
+      "FISPQ",
+      "alvará",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "A tela **Conformidade** é a sua revisão periódica de cada empresa. Você marca o que está em dia, acrescenta exigências próprias e salva. O resultado vira um percentual que mostra, de relance, quais empresas precisam de atenção.",
+      },
+      { tipo: "tela", imagem: "conformidade", legenda: "Página Conformidade: o seletor de empresa, o anel com o percentual, a lista de itens com a caixa de marcar e o campo para acrescentar item." },
+      {
+        tipo: "passos",
+        titulo: "Como fazer a revisão de uma empresa",
+        passos: [
+          "No menu lateral, clique em **Conformidade**.",
+          "No topo, em **EMPRESA**, escolha a empresa que vai revisar. Só aparecem empresas com RT em vigor (RT encerrada não entra).",
+          "Em **Itens da revisão**, marque a caixa de cada item que está em dia. Os que não estão marcados ficam com a etiqueta **Pendente**.",
+          "Se a empresa tem uma exigência própria, escreva no campo **Acrescentar item (ex.: Licença da CETESB)** e clique em **Acrescentar** (ou aperte Enter). O item novo entra desmarcado, com a marca “item seu”.",
+          "Clique em **Salvar revisão**. Aparece o aviso “Revisão da (empresa) salva: N% conforme.”",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Itens que já vêm na revisão",
+        colunas: ["Item", "O que conferir", "Exemplo"],
+        linhas: [
+          ["Documento de RT (TRT, ART ou CRT) vigente e assinado", "O documento está dentro da vigência e assinado por você e pela empresa.", "TRT-2026-0182 válida até 30/04/2027"],
+          ["Comunicação ao CRQ protocolada", "Você comunicou o início ao CRQ e guardou o protocolo.", "Protocolo 2026/123456 no CRQ-IV"],
+          ["Documentos cadastrais da empresa (CNPJ, alvará e licenças)", "Cartão CNPJ, alvará de funcionamento e licenças ambientais ou sanitárias em dia.", "Alvará e licença de operação da Aqua Pura Ambiental"],
+          ["FISPQs dos produtos disponíveis para a equipe", "Cada produto químico tem a ficha de segurança acessível a quem manuseia.", "Pasta de FISPQs no laboratório da BioLab Análises"],
+          ["POPs disponíveis e revisados", "Os procedimentos operacionais existem, estão ao alcance da equipe e revisados.", "POP de descarte de resíduos, revisado em novembro"],
+          ["Livro de ocorrências ou diário técnico atualizado", "Os atendimentos recentes estão registrados no Diário técnico.", "Último registro há menos de 30 dias"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**O percentual.** É a quantidade de itens marcados dividida pelo total, arredondada. Acima do anel aparece a leitura: “Tudo em dia” (100%), “Ótimo andamento” (80% ou mais) ou “Precisa de atenção” (abaixo de 80%). Embaixo, a data da última revisão salva, ou “Esta empresa ainda não tem revisão salva.”",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "Quando você clica em **Salvar revisão**, o percentual passa a aparecer na lista do menu **RT**, na coluna **Conformidade** da empresa (antes da primeira revisão ela mostra “Sem revisão”), e no **Dashboard**, no cartão **Conformidade média**. Cada empresa tem a sua revisão própria, e o escritório todo vê a mesma.",
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Revisão da BioLab Análises",
+        texto:
+          "A Mariana Vieira abre Conformidade e escolhe BioLab Análises. Marca o TRT vigente, a comunicação ao CRQ e os documentos da empresa (3 de 6 itens). Acrescenta o item “Certificado de calibração das balanças” e marca como em dia (4 de 7). Clica em Salvar revisão: “Revisão da BioLab Análises salva: 57% conforme.” O anel mostra 57% e a leitura “Precisa de atenção”. Na semana seguinte ela marca FISPQs e POPs, salva de novo e chega a 86%, “Ótimo andamento”.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "As marcações só valem depois de **Salvar revisão**. Se você trocar de empresa no seletor ou sair da tela antes de salvar, o que marcou se perde. Um item acrescentado também não tem botão para remover: pense bem no nome antes de acrescentar.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "No cartão **Como revisar**, à direita, aparece quantos itens faltam na empresa. Use uma revisão por mês e aproveite para registrar no Diário técnico o que você corrigiu.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Por que a minha empresa não aparece na lista?",
+        resposta:
+          "Só aparecem empresas com RT em vigor. Se a RT foi encerrada, a empresa sai da lista. Se você ainda não cadastrou, abra o menu **RT** e clique em **Nova RT**.",
+      },
+      {
+        pergunta: "Posso tirar um dos itens padrão que não se aplica à empresa?",
+        resposta:
+          "Não. Os itens não podem ser removidos. O item que não se aplica fica sem marcar, e o percentual reflete isso. Use as Observações da RT para explicar o motivo, se precisar.",
+      },
+      {
+        pergunta: "O percentual não mudou na lista de RTs.",
+        resposta:
+          "Confira se clicou em **Salvar revisão** e viu o aviso verde com o percentual. Só a revisão salva atualiza a lista de RTs e o Dashboard.",
+      },
+      {
+        pergunta: "Posso acrescentar o mesmo item duas vezes?",
+        resposta:
+          "Não. Se o nome já existe na lista, o botão **Acrescentar** não faz nada. O limite é de 140 caracteres por item.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "pops",
+    grupo: "rotina",
+    titulo: "Biblioteca de POPs: procedimentos prontos para adaptar",
+    resumo:
+      "Modelos de procedimentos operacionais padrão, escritos a partir das normas oficiais, que você adapta à empresa (à mão ou com IA) e guarda no seu escritório.",
+    pagina: "pops",
+    palavras: [
+      "POP",
+      "procedimento",
+      "procedimento operacional padrão",
+      "SOP",
+      "modelo",
+      "rascunho",
+      "norma",
+      "biblioteca",
+      "ia",
+      "inteligência artificial",
+      "gerar",
+      "documento",
+      "segmento",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "Um POP (procedimento operacional padrão) diz como uma tarefa deve ser feita na empresa, passo a passo. A **Biblioteca de POPs** traz modelos prontos por assunto, com as normas em que cada um se baseia. Você parte do modelo, adapta para a empresa e salva a versão final no seu escritório.",
+      },
+      { tipo: "tela", imagem: "pops", legenda: "Biblioteca de POPs: seções à esquerda (Todas, Laboratório, Resíduos... e Do meu escritório), campo de busca e os POPs empilhados, cada um com tempo de leitura e fontes oficiais." },
+      {
+        tipo: "passos",
+        titulo: "Como achar e ler um modelo",
+        passos: [
+          "No menu lateral, clique em **Biblioteca de POPs**.",
+          "À esquerda, escolha a seção (por exemplo **Laboratório**, **Resíduos** ou **Segurança**). **Todas** mostra tudo. O número ao lado de cada seção é a quantidade de POPs.",
+          "Se preferir, digite no campo **Buscar POP por nome, assunto ou norma...**.",
+          "Clique no POP. Ele se abre ali mesmo, com o procedimento inteiro, o tempo de leitura e, no fim, as **Fontes de referência** (as normas oficiais em que o modelo se baseia).",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Como usar um modelo para a sua empresa",
+        passos: [
+          "Com o POP aberto, clique em **Usar este modelo**. Abre a janela **Personalizar POP**.",
+          "Em **Empresa**, escolha a empresa para a qual o POP será adaptado.",
+          "Em **Detalhes da operação (opcional)**, descreva como a empresa trabalha (equipamentos, frequência, setores). Quanto mais concreto, melhor o rascunho.",
+          "Clique em **Gerar rascunho com IA**. Em alguns segundos, o **Título** e o **Conteúdo** são trocados por uma versão adaptada à empresa.",
+          "Leia o aviso “Rascunho da IA: revise antes de salvar” e os pontos listados em “Confira estes pontos”. Eles mostram o que você precisa confirmar com a empresa.",
+          "Edite o texto direto no campo **Conteúdo**. Para voltar ao modelo original, clique em **Voltar ao modelo**; para outra tentativa, **Gerar de novo**.",
+          "Clique em **Salvar na biblioteca**. Aparece o aviso “POP salvo em Do meu escritório.”",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Campos da janela Personalizar POP",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Empresa", "A empresa que vai usar o POP. A IA usa o nome e a atividade (CNAE) dela.", "BioLab Análises"],
+          ["Detalhes da operação (opcional)", "Particularidades da rotina da empresa. Até 3000 caracteres.", "pHmetro de bancada, coleta 2 vezes por semana, 4 analistas"],
+          ["Título", "Nome do POP. Pode mudar para incluir a empresa.", "POP de calibração de pHmetro - BioLab Análises"],
+          ["Conteúdo", "O texto do procedimento. Edite à vontade: troque passos, acrescente setores, cite os equipamentos.", "1. Lavar o eletrodo com água destilada. 2. Calibrar com tampões pH 4 e 7..."],
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "POP de descarte de resíduos para a Aqua Pura Ambiental",
+        texto:
+          "A Mariana abre a seção Resíduos, lê o modelo de descarte de resíduos químicos e clica em Usar este modelo. Escolhe Aqua Pura Ambiental e escreve em Detalhes: “Resíduo gerado no laboratório da ETA: reagentes de cloro e ácido; coleta por empresa licenciada a cada 30 dias.” Clica em Gerar rascunho com IA, confere os pontos pedidos (por exemplo, o nome da empresa coletora), ajusta o texto e salva. O POP passa a aparecer na seção Do meu escritório.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**POPs do escritório.** Tudo o que você salva fica na seção **Do meu escritório**, separado dos modelos. Para ajustar um POP já salvo, abra-o e clique em **Abrir e editar**: a janela **POP do escritório** não tem IA, é só editar título e conteúdo e clicar em **Salvar na biblioteca**. A edição substitui o texto anterior (não há histórico de versões).",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Os modelos são do RTQuímico, escritos a partir das normas citadas, e **não são documentos oficiais**. Confira a versão vigente de cada norma e adapte à empresa antes de assinar. O POP salvo vai com a sua responsabilidade técnica.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Cada vez que você clica em **Usar este modelo** e salva, nasce uma nova cópia em **Do meu escritório**. Para ajustar uma cópia que já existe, use **Abrir e editar** nela, em vez de começar do modelo de novo. Também não há botão para excluir um POP salvo.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "A IA do POP e a do diário dividem o mesmo limite mensal por pessoa. Para a IA vão o texto do modelo, os seus detalhes e o nome e a atividade da empresa. Nada de CPF ou dados pessoais nos detalhes.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Dá para imprimir ou exportar um POP em PDF?",
+        resposta:
+          "Hoje a biblioteca não tem botão de imprimir nem de exportar. Abra o POP com **Abrir e editar**, copie o texto do campo **Conteúdo** e cole no seu editor de texto para formatar, assinar e imprimir.",
+      },
+      {
+        pergunta: "Posso usar a biblioteca sem a IA?",
+        resposta:
+          "Sim. Clique em **Usar este modelo** e edite o texto à mão no campo **Conteúdo**, depois salve em **Salvar na biblioteca**. O botão da IA é opcional.",
+      },
+      {
+        pergunta: "O botão Gerar rascunho com IA está desativado.",
+        resposta:
+          "Ele só funciona com uma empresa escolhida em **Empresa**. Se a lista mostra “Cadastre uma RT primeiro”, cadastre a RT no menu **RT**. Se a IA estiver sem limite no mês, aparece uma mensagem vermelha: edite o texto à mão.",
+      },
+      {
+        pergunta: "Os POPs que eu salvei aparecem para os colegas da equipe?",
+        resposta:
+          "A seção **Do meu escritório** é do escritório: quem faz parte da equipe a vê junto com você.",
+      },
+      {
+        pergunta: "Onde vejo as normas em que o modelo se baseia?",
+        resposta:
+          "No fim de cada POP aberto, em **Fontes de referência**. O número de fontes também aparece no cartão fechado (“N fontes oficiais”).",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "radar",
+    grupo: "rotina",
+    titulo: "Radar regulatório: novidades dos órgãos",
+    resumo:
+      "As novidades publicadas por CFQ, CRQ, CONAMA, MMA e Ibama num lugar só, com marcação de lidas e um botão que explica, com IA, se a norma afeta as suas empresas.",
+    pagina: "radar",
+    palavras: [
+      "novidades",
+      "norma",
+      "resolução",
+      "CFQ",
+      "CONAMA",
+      "Ibama",
+      "MMA",
+      "legislação",
+      "notícias",
+      "marcar como lido",
+      "explicar",
+      "ia",
+      "regulatório",
+      "novidades para ler",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "O **Radar regulatório** junta num lugar só o que os órgãos publicam e interessa a um químico: resoluções, notícias e pautas. Em vez de visitar cada site, você abre o radar, lê os títulos e marca o que já viu.",
+      },
+      { tipo: "tela", imagem: "radar", legenda: "Radar regulatório: filtro por fonte, a caixa Só as não lidas, os botões Marcar todas como lidas e Buscar novidades, e a lista com a etiqueta Nova e o botão Explicar com IA." },
+      {
+        tipo: "texto",
+        texto:
+          "**O contador no menu.** No alto do menu lateral há um cartão **Radar regulatório** com a legenda “Leitura do dia”. Embaixo dele aparece “N novidades para ler” (ou “1 novidade para ler”, ou “99+” se forem muitas) e um ponto de destaque. Quando você leu tudo, aparece “Tudo lido por hoje”. Esse contador é seu: o que você marca como lido não muda o da sua equipe.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como usar o radar no dia a dia",
+        passos: [
+          "No menu lateral, clique no cartão **Radar regulatório**. Ao abrir, a plataforma busca em segundo plano o que for novo.",
+          "Veja a lista. Cada item mostra a fonte, a data, a etiqueta **Nova** (se você ainda não leu) e o título.",
+          "Clique no título para abrir o texto oficial em outra aba. Ao clicar, o item já fica marcado como lido.",
+          "Se quiser marcar sem abrir, clique em **Marcar como lida** no item.",
+          "Para filtrar, use a caixa **Fonte** (escolha uma fonte específica) e a opção **Só as não lidas (N)**.",
+          "Para zerar o que está na tela, clique em **Marcar todas como lidas**. Vale só para os itens que estão visíveis com o filtro atual.",
+          "Para forçar uma nova busca, clique em **Buscar novidades**.",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Fontes acompanhadas",
+        colunas: ["Fonte na lista", "O que traz", "Exemplo"],
+        linhas: [
+          ["CFQ · notícias", "Notícias do Conselho Federal de Química.", "Nota sobre atribuições profissionais"],
+          ["CFQ · documentos", "Documentos publicados pelo CFQ.", "Ofício circular aos regionais"],
+          ["CFQ · resoluções", "Resoluções do CFQ, lidas da página pública de resoluções.", "Resolução normativa sobre ART"],
+          ["CRQ-IV (SP) · notícias", "Notícias do conselho regional de São Paulo.", "Prazo para a anuidade"],
+          ["CONAMA em pauta", "Pauta e atos do Conselho Nacional do Meio Ambiente.", "Reunião sobre padrões de efluentes"],
+          ["Ministério do Meio Ambiente", "Notícias do MMA.", "Novo programa de logística reversa"],
+          ["Ibama · notícias", "Notícias do Ibama.", "Mudança no cadastro técnico federal"],
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Como pedir a explicação com IA",
+        passos: [
+          "No item que interessa, clique em **Explicar com IA**. O botão muda para “Analisando...”.",
+          "Quando termina, abre uma caixa com um selo de relevância: **Afeta suas empresas**, **Pode afetar**, **Informativa** ou **Sem relação com suas empresas**.",
+          "Leia o resumo em linguagem simples. Se a norma afeta alguma das suas empresas, elas aparecem listadas com o motivo (a IA compara com a atividade de cada uma).",
+          "Veja o **Próximo passo** sugerido, quando houver.",
+          "Para esconder a caixa, clique em **Esconder explicação**; para ler de novo, **Ver explicação**. A explicação fica guardada e não gasta de novo o seu limite.",
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Uma novidade que afeta a Aqua Pura Ambiental",
+        texto:
+          "Aparece “CONAMA em pauta · Proposta de revisão dos padrões de lançamento de efluentes”. A Mariana Vieira clica em Explicar com IA. O selo mostra Afeta suas empresas, o resumo explica a proposta e a lista aponta: “Aqua Pura Ambiental: a ETE lança efluente tratado em corpo d’água”. O Próximo passo sugere acompanhar a votação e revisar o POP de monitoramento do efluente. Ela abre o texto oficial pelo título para confirmar e registra a orientação no Diário técnico.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "O texto que vale é sempre o oficial, no link do título. A explicação da IA é só um apoio e pode errar: confira no texto oficial antes de agir. O radar ainda não traz o Diário Oficial da União.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "O número do menu conta as novidades dos últimos 30 dias que você não leu. A página do radar mostra os últimos 90 dias, então o número ao lado de **Só as não lidas** pode ser maior que o do menu. Se uma fonte estiver fora do ar, aparece embaixo da lista a frase “Fora do ar na última busca”: tente de novo mais tarde.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "O número do menu não zera. Por quê?",
+        resposta:
+          "O número conta o que você não leu. Abra o radar e clique em **Marcar todas como lidas** (com **Todas as fontes** e sem filtro, para valer para tudo) ou leia item por item. O contador atualiza em seguida.",
+      },
+      {
+        pergunta: "A busca de novidades não trouxe nada.",
+        resposta:
+          "Clique em **Buscar novidades**. Se a mensagem “Não consegui buscar as novidades agora” aparecer, tente de novo em alguns minutos. Pode ser que o site do órgão esteja fora do ar: a frase “Fora do ar na última busca” diz qual.",
+      },
+      {
+        pergunta: "Por que o radar não mostra a minha regional do CRQ?",
+        resposta:
+          "Hoje o radar acompanha as notícias do CRQ-IV (São Paulo), além do CFQ, CONAMA, MMA e Ibama. Para as demais regionais, consulte o site do seu conselho.",
+      },
+      {
+        pergunta: "Marcar como lida afeta os meus colegas?",
+        resposta:
+          "Não. A marcação é pessoal, e o contador do menu de cada pessoa é só dela.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "perfil",
+    grupo: "conta",
+    titulo: "Perfil e configurações: seus dados profissionais",
+    resumo:
+      "Nome, número do CRQ, estado, foto e como você recebe pela RT. Esses dados vão na comunicação ao CRQ, no relatório do diário e nos cálculos do Financeiro.",
+    pagina: "perfil",
+    palavras: [
+      "WhatsApp",
+      "celular",
+      "perfil",
+      "configurações",
+      "CRQ",
+      "número do CRQ",
+      "UF",
+      "estado",
+      "foto",
+      "avatar",
+      "senha",
+      "trocar senha",
+      "esqueci a senha",
+      "alterar senha",
+      "CPF",
+      "CNPJ",
+      "pessoa física",
+      "pessoa jurídica",
+      "regime",
+      "sair",
+      "conta",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "A tela **Perfil e configurações** guarda os seus dados como profissional. Ela não fica no menu lateral: clique no **seu nome**, no canto superior direito, e escolha **Perfil e configurações**. No celular, o nome também fica no canto superior direito.",
+      },
+      { tipo: "tela", imagem: "perfil", legenda: "Perfil e configurações: o cartão com a foto e o CRQ, o formulário Dados profissionais e, mais abaixo, a Google Agenda e Privacidade e dados." },
+      {
+        tipo: "passos",
+        titulo: "Como preencher seus dados",
+        passos: [
+          "Clique no seu nome, no canto superior direito, e em **Perfil e configurações**.",
+          "No formulário **Dados profissionais**, confira o **Nome completo**.",
+          "Em **Número CRQ**, digite o número da sua carteira no conselho.",
+          "Em **Estado do registro**, digite a sigla do estado do seu CRQ, com 2 letras.",
+          "Em **Como você recebe pela RT**, escolha a opção que vale para você (veja a tabela abaixo).",
+          "Clique em **Salvar alterações**. Aparece o aviso “Alterações salvas.”",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Campos de Dados profissionais",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Nome completo", "Seu nome como está no registro do CRQ. Aparece nos documentos e relatórios.", "Mariana Vieira"],
+          ["E-mail", "É o e-mail do seu login. Fica bloqueado: não dá para trocar por aqui.", "mariana@exemplo.com.br"],
+          ["Celular (WhatsApp)", "Seu celular com DDD, do jeito que quiser digitar. A gestão do RTQuímico e o titular do seu escritório usam para falar com você pelo WhatsApp. Opcional: vazio apaga.", "(11) 98765-4321"],
+          ["Número CRQ", "O número da sua carteira profissional.", "04123456"],
+          ["Estado do registro", "A sigla do estado do seu conselho regional, 2 letras.", "SP"],
+          ["Como você recebe pela RT", "**No meu CPF (autônomo, pessoa física)**, **Pela minha empresa (CNPJ, pessoa jurídica)** ou **Ainda não informei**.", "No meu CPF (autônomo, pessoa física)"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Por que o número do CRQ e o estado importam.** O número vai no texto pronto da comunicação ao CRQ (início e encerramento da RT), no cabeçalho do relatório do Diário técnico e nos documentos do Financeiro. Sem ele, esses documentos saem incompletos. Enquanto estiver vazio, aparece uma faixa no topo das telas: “Falta o seu número do CRQ... Informar agora”. Uma observação: quem criou a conta pelo cadastro com e-mail começa com o estado SP preenchido. Se o seu CRQ é de outro estado, corrija.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Como você recebe pela RT.** Serve ao Financeiro. Se você recebe como autônomo, no CPF, o Financeiro calcula o carnê-leão. Se recebe pela sua empresa, o carnê-leão não se aplica (os impostos saem na empresa) e o Financeiro mostra o aviso correspondente. Se deixar “Ainda não informei”, o Financeiro pede que você informe aqui.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como colocar, trocar ou tirar a foto",
+        passos: [
+          "No cartão da esquerda, clique em **Adicionar foto** (se já tem uma, o botão se chama **Trocar foto**).",
+          "Escolha uma imagem JPG, PNG ou WebP, de até 15 MB. A foto é cortada em quadrado, pelo centro: escolha uma em que o rosto esteja no meio.",
+          "Aguarde o botão deixar de mostrar “Enviando...”. Aparece o aviso “Foto do perfil atualizada.”",
+          "Para tirar, clique em **Remover foto**. Aparece “Foto removida.”",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Como trocar a senha",
+        passos: [
+          "Esta tela não tem campo de senha. A troca é feita pelo e-mail: clique em **Sair da conta** no menu do seu nome.",
+          "Na tela de entrada, digite o seu e-mail no campo de e-mail.",
+          "Clique em **Esqueci minha senha**. Aparece o aviso de que, se o e-mail tiver conta, chega uma mensagem com o link.",
+          "Abra o e-mail e clique no link. Em **Nova senha** e **Repita a senha**, digite a senha nova (mínimo de 6 caracteres) e clique em **Salvar senha e entrar**.",
+        ],
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Quem entrou com o Google não tem senha no RTQuímico: o acesso é pela conta do Google. Para trocar, use a segurança da própria conta Google.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**O que mais há nesta tela.** Abaixo dos dados profissionais, para quem é químico, fica o cartão **Google Agenda**, que leva os vencimentos para a sua agenda do Google (veja o tópico da Agenda na Central de Ajuda). No fim da página fica **Privacidade e dados**, com o download dos seus dados, o pedido de exclusão da conta e o aceite dos termos (veja o tópico **Privacidade e seus dados**). Para sair, use **Sair da conta** no mesmo menu do seu nome.",
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Primeiro acesso da Mariana Vieira",
+        texto:
+          "A Mariana vê a faixa “Falta o seu número do CRQ”. Clica em Informar agora, digita 04123456 em Número CRQ, confere SP em Estado do registro, escolhe No meu CPF (autônomo, pessoa física) e clica em Salvar alterações. A faixa some e o cartão da esquerda passa a mostrar “CRQ 04123456”. Em seguida, clica em Adicionar foto e escolhe uma imagem do computador.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Quero trocar o e-mail do meu login. Dá?",
+        resposta:
+          "Não por esta tela: o campo **E-mail** fica bloqueado. Fale com o suporte pelo e-mail contato@appleads.com.br.",
+      },
+      {
+        pergunta: "Esqueci a senha e não consigo entrar. O que faço?",
+        resposta:
+          "Na tela de entrada, digite o e-mail e clique em **Esqueci minha senha**. Chega um e-mail com o link para criar outra. Se não chegou, olhe o spam.",
+      },
+      {
+        pergunta: "Meu CRQ não é de São Paulo. Preciso mudar algo?",
+        resposta:
+          "Sim, confira o **Estado do registro** e corrija a sigla. O número do CRQ também precisa estar certo, pois vai na comunicação ao CRQ e nos relatórios.",
+      },
+      {
+        pergunta: "A foto ficou cortada. Posso escolher o corte?",
+        resposta:
+          "Não. A plataforma corta em quadrado, pelo centro. Prepare a imagem antes, deixando o rosto no meio, e envie de novo em **Trocar foto**.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "equipe",
+    grupo: "conta",
+    titulo: "Equipe: convidar outros químicos para o escritório",
+    resumo:
+      "O titular da conta convida químicos para trabalhar no mesmo escritório, e pode desativar o acesso de quem sair. A equipe está incluída no plano.",
+    pagina: "equipe",
+    papeis: ["tenant_admin"],
+    palavras: [
+      "WhatsApp",
+      "celular",
+      "equipe",
+      "convidar",
+      "convite",
+      "colega",
+      "usuário",
+      "membro",
+      "adicionar",
+      "remover",
+      "desativar",
+      "acesso",
+      "titular",
+      "permissão",
+      "papel",
+      "escritório",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "Se você divide o trabalho com outros químicos, cada um entra com o próprio e-mail e senha, e todos usam o mesmo escritório. A tela **Equipe** é só do **titular** (quem criou a conta). Para chegar nela, clique no seu nome, no canto superior direito, e em **Equipe**.",
+      },
+      { tipo: "tela", imagem: "equipe", legenda: "Equipe: a lista de pessoas do escritório, o botão Convidar químico no alto e o menu de três pontos de cada pessoa da equipe." },
+      {
+        tipo: "passos",
+        titulo: "Como convidar um químico",
+        passos: [
+          "Clique no seu nome, no canto superior direito, e em **Equipe**.",
+          "Clique em **Convidar químico**. Abre a janela com a explicação “A pessoa recebe um e-mail para criar a senha e já entra no seu escritório.”",
+          "Em **Nome completo**, digite o nome da pessoa.",
+          "Em **E-mail**, digite o e-mail dela.",
+          "Clique em **Enviar convite**. Aparece o aviso “Convite enviado para (e-mail).” e a pessoa surge na lista.",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Campos da janela Convidar químico",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Nome completo", "Nome da pessoa, com pelo menos 2 letras.", "Carla Souza"],
+          ["E-mail", "O e-mail em que ela vai receber o convite. Não pode já ter conta no RTQuímico.", "carla.souza@exemplo.com.br"],
+          ["Celular (WhatsApp, opcional)", "Celular da pessoa com DDD. Com ele, o número aparece na lista da Equipe como link para abrir a conversa no WhatsApp.", "(11) 97654-3210"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**O que o convidado recebe.** Um e-mail com o link para criar a senha. Ao clicar, ele escolhe a senha (mínimo de 6 caracteres) e já entra no seu escritório, como **Responsável técnico · equipe**. No primeiro acesso ele ainda precisa ler e aceitar os Termos de Uso e a Política de Privacidade (botão **Aceitar e continuar**). Depois, deve preencher o próprio número do CRQ em **Perfil e configurações**.",
+      },
+      {
+        tipo: "tabela",
+        titulo: "O que cada um vê",
+        colunas: ["Tela ou dado", "Titular", "Químico da equipe"],
+        linhas: [
+          ["Dashboard, RT, Alertas, Diário técnico, Conformidade, Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
+          ["Financeiro (honorários, carnê-leão)", "Só o dele", "Só o dele: o financeiro de cada um é pessoal"],
+          ["Perfil e configurações, Google Agenda", "Os próprios", "Os próprios"],
+          ["Assinatura", "Vê a situação e paga", "Só vê a situação; para pagar, fala com o titular"],
+          ["Equipe (convidar, desativar)", "Sim", "Não aparece"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "O limite de **RTs em vigor** do plano vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece ao lado do menu **RT** (por exemplo, 3/6). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Falar com alguém da equipe pelo WhatsApp",
+        passos: [
+          "Em **Equipe**, quem tem celular mostra o número em verde embaixo do e-mail. Clique nele: abre o WhatsApp (Web no computador, aplicativo no celular) com “Olá, Carla!” escrito.",
+          "Para cadastrar ou corrigir o número de alguém da equipe, abra o menu de três pontinhos (**Mais detalhes**) da linha e clique em **Cadastrar celular** (ou **Editar celular**). Digite e clique em **Salvar**. Vazio apaga o número.",
+          "O seu próprio celular você muda em **Perfil e configurações**.",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Como desativar o acesso de alguém",
+        passos: [
+          "Em **Equipe**, ache a pessoa na lista.",
+          "Na linha dela, clique no menu de três pontinhos em pé (**Mais detalhes**).",
+          "Clique em **Desativar acesso** e confirme na pergunta “Desativar o acesso de (nome)? Os registros dela ficam guardados.”",
+          "A linha passa a mostrar a etiqueta **Acesso desativado** e a pessoa não consegue mais entrar. Para voltar atrás, use o mesmo menu e clique em **Reativar acesso**.",
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "A Mariana convida a Carla Souza",
+        texto:
+          "A Mariana Vieira, titular, abre Equipe, clica em Convidar químico e digita Carla Souza e carla.souza@exemplo.com.br. Clica em Enviar convite. A Carla recebe o e-mail, cria a senha, aceita os termos e entra. Ela vê as empresas BioLab Análises e Aqua Pura Ambiental, pode registrar ações no diário e fazer a revisão de conformidade. Quando a Carla deixa o escritório, a Mariana abre o menu de três pontos da linha dela e clica em Desativar acesso. Os registros que a Carla fez continuam no diário.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Desativar não apaga a pessoa nem os registros dela: o acesso é cortado e tudo o que ela fez fica guardado. Não existe, nesta tela, a opção de excluir a pessoa. Você não pode desativar o seu próprio acesso nem o de outro titular.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Se aparecer “Acesso criado, mas o e-mail não saiu”, peça para a pessoa clicar em **Esqueci minha senha** na tela de entrada, usando o e-mail do convite. Isso envia o link para criar a senha. Se o e-mail já tem conta no RTQuímico, o convite é recusado com a mensagem “Esse e-mail já tem conta no RTQuímico.”",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Posso convidar alguém como titular, com os mesmos poderes que eu?",
+        resposta:
+          "Não. Quem você convida entra sempre como químico da equipe. O titular é quem criou a conta.",
+      },
+      {
+        pergunta: "A pessoa convidada não recebeu o e-mail.",
+        resposta:
+          "Peça para olhar o spam. Se não estiver lá, ela clica em **Esqueci minha senha** na tela de entrada, com o e-mail do convite, e recebe o link para criar a senha.",
+      },
+      {
+        pergunta: "Cada pessoa da equipe paga uma assinatura?",
+        resposta:
+          "Não. O plano é por escritório e a equipe está incluída, segundo os Termos de Uso. Quem paga é o titular, em **Assinatura**.",
+      },
+      {
+        pergunta: "Como tiro uma pessoa que saiu do escritório?",
+        resposta:
+          "Use o menu de três pontinhos da linha dela, em **Equipe**, e clique em **Desativar acesso**. Os registros dela continuam guardados.",
+      },
+      {
+        pergunta: "A equipe vê o meu financeiro?",
+        resposta:
+          "Não. O Financeiro é pessoal: cada químico vê só os próprios honorários e despesas.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "assinatura",
+    grupo: "conta",
+    titulo: "Assinatura: teste grátis, pagamento e bloqueio",
+    resumo:
+      "Entenda a situação da conta (teste grátis, ativa, pagamento atrasado, pausada ou cancelada), o que fica bloqueado quando não há pagamento e como pagar.",
+    pagina: "assinatura",
+    palavras: [
+      "assinatura",
+      "pagamento",
+      "pagar",
+      "plano",
+      "preço",
+      "mensalidade",
+      "teste grátis",
+      "trial",
+      "cancelar",
+      "cancelamento",
+      "atrasado",
+      "bloqueado",
+      "Kiwify",
+      "boleto",
+      "Pix",
+      "cartão",
+      "R$ 79,90",
+      "reativar",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, IA no diário, nos POPs e no radar e Google Agenda, com limites de RTs por químico, de químicos na equipe e de pedidos à IA. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
+      },
+      { tipo: "tela", imagem: "assinatura", legenda: "Assinatura: o cartão Situação do escritório (situação, teste grátis até ou pago até) e o cartão do plano com o preço e o que está incluído." },
+      {
+        tipo: "tabela",
+        titulo: "As situações da conta",
+        colunas: ["Situação", "O que significa", "Exemplo"],
+        linhas: [
+          ["Teste grátis", "Você está nos 7 dias de teste. Tudo liberado. A tela mostra “Teste grátis até” a data do fim. No alto das telas aparece uma faixa com os dias que faltam.", "“Teste grátis: faltam 3 dias.”"],
+          ["Assinatura ativa", "O pagamento está em dia. A tela mostra “Pago até” a data. Tudo liberado.", "Pago até 05/01/2027"],
+          ["Pagamento pendente (com tolerância)", "O último pagamento não passou. Você tem **5 dias de tolerância** depois da data de “Pago até” para regularizar sem perder o acesso. Aparece uma faixa avisando.", "“O último pagamento não passou. Atualize o pagamento para não perder o acesso.”"],
+          ["Pagamento vencido ou pendente (sem tolerância)", "Passou a tolerância e o pagamento não foi confirmado. O acesso é bloqueado.", "“A assinatura está com pagamento pendente.”"],
+          ["Teste encerrado", "Os 7 dias acabaram e não há assinatura. O acesso é bloqueado.", "“O teste grátis terminou.”"],
+          ["Pausada", "A gestão do RTQuímico pausou a assinatura do escritório. O acesso fica bloqueado até um novo pagamento aprovado ou até a gestão reativar.", "“A assinatura do escritório está pausada. Assine ou regularize o pagamento para voltar a usar.”"],
+          ["Cancelada", "A assinatura foi cancelada. O acesso é bloqueado.", "“A assinatura foi cancelada.”"],
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**O que fica bloqueado.** Quando o acesso está bloqueado, o menu mostra só duas telas: **Assinatura** e **Perfil e configurações**. Qualquer outro endereço do painel leva você de volta para **Assinatura**. Você não consegue abrir RTs, diário, conformidade, POPs, radar nem financeiro até regularizar.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "**Seus dados ficam guardados.** O bloqueio não apaga nada: RTs, diário, checklists, POPs e financeiro continuam no escritório. Assim que o pagamento é confirmado, o acesso volta inteiro. Enquanto bloqueado, você ainda pode baixar uma cópia dos seus dados em **Perfil e configurações**.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como pagar (titular)",
+        passos: [
+          "Clique no seu nome, no canto superior direito, e em **Assinatura**. Ou clique em **Assinar agora**, na faixa do alto das telas.",
+          "Clique no botão **Assinar por R$ 79,90/mês**. O checkout da Kiwify abre em outra aba, com o seu e-mail já preenchido.",
+          "Pague por cartão, Pix ou boleto. O pagamento é feito no site da Kiwify, e o RTQuímico não guarda os dados do seu cartão.",
+          "Volte à aba do RTQuímico. A confirmação chega sozinha em alguns minutos.",
+          "Clique em **Já paguei, atualizar**. Aparece o aviso “Situação atualizada.” e a situação passa para **Assinatura ativa**, com a data de “Pago até”.",
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Teste que termina no escritório da Mariana",
+        texto:
+          "A Mariana Vieira criou a conta há 5 dias: a faixa do alto diz “Teste grátis: faltam 2 dias.” Ela clica em Assinar agora, paga com Pix na Kiwify e volta ao painel. Passados 3 minutos, clica em Já paguei, atualizar e a tela mostra Assinatura ativa e Pago até com a data do mês seguinte. A colega Carla Souza, da equipe, não precisou fazer nada: o plano cobre o escritório todo.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Quem não é o titular.** Um químico da equipe vê a situação do escritório, mas não vê o botão de pagar: aparece o aviso “Quem assina é o titular do escritório. Se o acesso estiver bloqueado, fale com ele.” A faixa do alto traz “Fale com o titular”. Para cancelar ou mudar a forma de pagamento, use a Kiwify (a área de compras que ela mostra no e-mail da compra).",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Se a assinatura estiver **pausada** e não aparecer o botão de assinar, fale com o suporte pelo e-mail contato@appleads.com.br. Se o seu pagamento atrasou, pague antes do fim dos 5 dias de tolerância para não ter interrupção.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Paguei e a tela continua bloqueada. O que faço?",
+        resposta:
+          "Espere alguns minutos: a confirmação da Kiwify chega sozinha. Depois clique em **Já paguei, atualizar**. Se passar de meia hora, escreva para contato@appleads.com.br com o e-mail usado no pagamento.",
+      },
+      {
+        pergunta: "Perco meus dados se a assinatura vencer?",
+        resposta:
+          "Não. O acesso fica limitado às telas Assinatura e Perfil e configurações, mas todos os dados continuam guardados. Ao regularizar, tudo volta.",
+      },
+      {
+        pergunta: "Cada químico da equipe precisa assinar?",
+        resposta:
+          "Não. O plano é por escritório e inclui a equipe. Só o titular assina.",
+      },
+      {
+        pergunta: "Como cancelo?",
+        resposta:
+          "O cancelamento é feito pela Kiwify, onde a compra foi feita. Depois que a Kiwify avisa o RTQuímico, a situação passa para Cancelada e o acesso é bloqueado. Baixe uma cópia dos seus dados antes, em **Perfil e configurações**.",
+      },
+      {
+        pergunta: "A faixa de aviso no alto das telas atrapalha. Posso tirar?",
+        resposta:
+          "Ela some quando a assinatura fica ativa. Enquanto durar o teste grátis ou o pagamento estiver pendente, a faixa permanece para você não perder o prazo.",
+      },
+    ],
+  },
+
+  // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "privacidade",
+    grupo: "conta",
+    titulo: "Privacidade e seus dados (LGPD)",
+    resumo:
+      "Baixe uma cópia de tudo o que está guardado, peça a exclusão da conta e consulte os termos que você aceitou. Fica no fim da tela Perfil e configurações.",
+    pagina: "perfil",
+    palavras: [
+      "LGPD",
+      "privacidade",
+      "meus dados",
+      "baixar dados",
+      "exportar",
+      "backup",
+      "excluir conta",
+      "apagar conta",
+      "exclusão",
+      "termos de uso",
+      "política de privacidade",
+      "cookies",
+      "aceite",
+      "JSON",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "Pela LGPD, você tem direito de ver, levar e apagar os seus dados. No RTQuímico, tudo isso fica no cartão **Privacidade e dados**, no fim da tela **Perfil e configurações** (clique no seu nome, no canto superior direito, e em **Perfil e configurações**; depois role até o fim da página).",
+      },
+      { tipo: "tela", imagem: "perfil", legenda: "Role a página Perfil e configurações até o fim: o cartão Privacidade e dados traz Baixar meus dados, Pedir exclusão da conta e os links dos termos." },
+      {
+        tipo: "passos",
+        titulo: "Como baixar uma cópia dos seus dados",
+        passos: [
+          "Abra **Perfil e configurações** e role até o cartão **Privacidade e dados**.",
+          "Em **Baixar meus dados**, clique no botão **Baixar meus dados**. Ele mostra “Montando...” por alguns segundos.",
+          "O navegador baixa um arquivo chamado rtquimico-meus-dados-AAAA-MM-DD.json e aparece o aviso “Cópia dos seus dados baixada.”",
+          "Guarde o arquivo. Ele pode ser aberto em qualquer editor de texto.",
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "A cópia traz tudo o que o escritório tem na plataforma: perfis, RTs, documentos, diário, checklists, POPs, financeiro, alertas, ligação com a Google Agenda (só o e-mail e datas, sem senha ou chave), o uso da IA e o que você marcou como lido no radar. Fotos e anexos aparecem como o caminho do arquivo: para ter o arquivo em si, baixe cada um pelo painel (no Diário técnico, clique no nome do anexo).",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como pedir a exclusão da conta",
+        passos: [
+          "Se quiser, baixe antes a cópia dos seus dados (passos acima).",
+          "No cartão **Privacidade e dados**, em **Excluir a conta**, clique em **Pedir exclusão da conta**.",
+          "O seu programa de e-mail abre com uma mensagem pronta para contato@appleads.com.br, com o seu e-mail e o código do escritório. Envie a mensagem.",
+          "A exclusão é feita em até 30 dias e você recebe a confirmação por e-mail.",
+        ],
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "A exclusão da conta não tem volta. Se você é o **titular** do escritório, os dados da equipe e das RTs do escritório também serão apagados: avise os colegas antes e peça que cada um baixe os seus dados. Se você só quer parar de pagar, cancele a assinatura pela Kiwify: isso não precisa apagar a conta.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Termos e cookies.** No fim do cartão aparece a data em que você aceitou os termos (“Você aceitou os termos em dd/mm/aaaa.”) e os links para a **Política de Privacidade**, os **Termos de Uso** e **Cookies**. O botão **Preferências de cookies** reabre as suas escolhas sobre cookies. Quando os termos mudam, ao entrar você vê uma janela **Termos de Uso e Privacidade**: leia os links, marque **Li e aceito os Termos de Uso e a Política de Privacidade.** e clique em **Aceitar e continuar**. Sem aceitar, a única saída é **Sair**.",
+      },
+      {
+        tipo: "exemplo",
+        titulo: "A Mariana encerra o contrato com a BioLab Análises",
+        texto:
+          "A Mariana Vieira precisa entregar à BioLab Análises o histórico do que registrou. Ela exporta o relatório do diário em PDF (no Diário técnico) e, por segurança, também baixa a cópia dos dados em Privacidade e dados. Guarda os dois arquivos. Como continua atendendo a Aqua Pura Ambiental, não pede exclusão da conta: apenas encerra a RT da BioLab no menu RT.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Para a IA (diário, POPs e radar), a plataforma envia apenas o texto, o nome, a atividade e a cidade da empresa. O seu nome, e-mail e CPF não vão. O processamento acontece em servidores fora do Brasil, como descreve a Política de Privacidade.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "O arquivo .json abriu cheio de códigos. Como leio?",
+        resposta:
+          "O arquivo foi feito para guardar tudo de forma organizada, e não para leitura rápida. Abra num editor de texto ou peça ajuda a quem entende de planilhas. Para um relatório de leitura fácil, use **Exportar relatório (PDF)** no Diário técnico.",
+      },
+      {
+        pergunta: "Quanto tempo leva para excluírem a minha conta?",
+        resposta:
+          "Até 30 dias depois do seu pedido, com confirmação por e-mail. O pedido é feito pelo botão **Pedir exclusão da conta**.",
+      },
+      {
+        pergunta: "Posso excluir só uma empresa ou um registro do diário?",
+        resposta:
+          "Os registros do diário não podem ser apagados. Uma RT pode ser encerrada no menu **RT**, mas ela e o histórico continuam guardados. A exclusão é pedida para a conta toda.",
+      },
+      {
+        pergunta: "Cliquei em Pedir exclusão e nada abriu.",
+        resposta:
+          "O botão abre o seu programa de e-mail. Se não houver um configurado no computador, escreva você mesmo para contato@appleads.com.br, pedindo a exclusão e informando o e-mail da conta.",
+      },
+    ],
+  },
+];

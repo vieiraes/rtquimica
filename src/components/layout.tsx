@@ -16,13 +16,15 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, MessageSquareText } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, LifeBuoy, MessageSquareText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Brand, VersaoSistema } from "./primitives";
 import { ehQuimico, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
 import type { Alert, Page, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
-import { LIMITE_RTS } from "../lib/limites";
+import { contador } from "../../supabase/functions/_shared/planos";
+import { topicoDaPagina } from "../lib/ajuda/busca";
+import { TOPICOS } from "../lib/ajuda";
 
 const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "plataforma", label: "Clientes e contas", icon: UsersRound },
@@ -55,6 +57,7 @@ const pageTitles: Record<Page, { eyebrow: string; title: string; description: st
   plataforma: { eyebrow: "", title: "Clientes e contas", description: "Seus clientes (escritórios e químicos independentes), assinaturas e logins." },
   equipe: { eyebrow: "", title: "Equipe", description: "Pessoas com acesso ao workspace do escritório." },
   perfil: { eyebrow: "", title: "Perfil e configurações", description: "Seus dados e preferências." },
+  ajuda: { eyebrow: "", title: "Central de ajuda", description: "Passo a passo de cada tela, com exemplos. Comece por \"Primeiros passos\" se é a sua primeira vez." },
 };
 
 function saudacao(nome: string) {
@@ -74,6 +77,7 @@ export function Sidebar({
   onNavigate,
   onClose,
   rtsAtivas,
+  limiteRts = null,
   atrasados,
   radarNovas,
   papel,
@@ -85,6 +89,8 @@ export function Sidebar({
   onClose: () => void;
   /** RTs em vigor: "3/6" ao lado de RT (limite do plano) */
   rtsAtivas: number;
+  /** Limite de RTs em vigor do plano; null = sem limite (o contador mostra só o número) */
+  limiteRts?: number | null;
   atrasados: number;
   radarNovas: number;
   papel: Papel | null;
@@ -96,7 +102,7 @@ export function Sidebar({
     <button key={id} className={page === id ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
       <span>{label}</span>
-      {id === "rts" && <b className="nav-uso" title={`RTs em vigor: ${rtsAtivas} de ${LIMITE_RTS} do seu plano`}>{rtsAtivas}/{LIMITE_RTS}</b>}
+      {id === "rts" && <b className="nav-uso" title={limiteRts === null ? `RTs em vigor: ${rtsAtivas} (seu plano não tem limite)` : `RTs em vigor: ${rtsAtivas} de ${limiteRts} do seu plano`}>{contador(rtsAtivas, limiteRts)}</b>}
       {id === "financeiro" && atrasados > 0 && <b className="nav-badge" title="Honorários em atraso">{atrasados}</b>}
     </button>
   );
@@ -119,6 +125,11 @@ export function Sidebar({
           <small>{GRUPO[papel ?? "tenant_member"]}</small>
           {nav.filter((n) => permitidas.includes(n.id)).map(item)}
         </nav>
+        {permitidas.includes("ajuda") && (
+          <nav className="nav-list nav-ajuda" aria-label="Ajuda">
+            <button className={page === "ajuda" ? "active" : ""} onClick={() => onNavigate("ajuda")}><LifeBuoy size={19} /><span>Central de ajuda</span></button>
+          </nav>
+        )}
         <VersaoSistema className="no-menu" />
       </aside>
     </>
@@ -138,6 +149,7 @@ export function Header({
   alerts,
   onMarkRead,
   onAlerts,
+  onAjuda,
   name,
   subtitle,
   initials,
@@ -156,6 +168,8 @@ export function Header({
   alerts: Alert[];
   onMarkRead: (ids?: Array<string | number>) => Promise<void>;
   onAlerts: () => void;
+  /** Abre a Central de ajuda no assunto da tela atual */
+  onAjuda: () => void;
   name: string;
   subtitle: string;
   initials: string;
@@ -170,6 +184,7 @@ export function Header({
       <button className="icon-button menu-button" onClick={onMenu} aria-label="Abrir menu"><Menu size={21} /></button>
       <BuscaGeral papel={papel} tenantId={tenantId} rts={rts} actions={actions} alerts={alerts} onAbrir={onBuscaAbrir} />
       <div className="topbar-actions">
+        {permitidas.includes("ajuda") && <button className="icon-button botao-ajuda" onClick={onAjuda} aria-label="Ajuda" title="Ajuda: como usar esta tela"><CircleHelp size={19} /></button>}
         {quimico && <SinoAlertas alerts={alerts} onMarkRead={onMarkRead} onVerTodos={onAlerts} />}
         <MenuConta name={name} subtitle={subtitle} email={email} initials={initials} foto={foto} itens={itensConta} onNavigate={onNavigate} onLogout={onLogout} />
       </div>
@@ -177,7 +192,7 @@ export function Header({
   );
 }
 
-const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório" };
+const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório", ajuda: "Central de ajuda" };
 const rotuloDa = (page: Page) => [...nav, ...navConta].find((n) => n.id === page)?.label ?? ROTULO[page] ?? pageTitles[page].title;
 
 /** Início › seção › página. "Início" leva à página inicial do papel (Dashboard ou Clientes e contas). */
@@ -195,14 +210,15 @@ function Breadcrumb({ page, papel, onNavigate }: { page: Page; papel: Papel | nu
   );
 }
 
-export function PageHeading({ page, name, papel, onNavigate, onPrimary }: { page: Page; name: string; papel: Papel | null; onNavigate: (page: Page) => void; onPrimary: () => void }) {
+export function PageHeading({ page, name, papel, onNavigate, onPrimary, onAjuda }: { page: Page; name: string; papel: Papel | null; onNavigate: (page: Page) => void; onPrimary: () => void; onAjuda?: (topico: string) => void }) {
   const meta = page === "dashboard"
     ? { ...pageTitles.dashboard, eyebrow: hoje(), title: saudacao(name) }
     : pageTitles[page];
   const hasPrimary = page === "rts" || page === "acoes";
+  const topicoAjuda = paginasDoPapel(papel).includes("ajuda") ? topicoDaPagina(TOPICOS, page, papel) : null;
   return (
     <div className="page-heading">
-      <div><Breadcrumb page={page} papel={papel} onNavigate={onNavigate} />{page === "dashboard" && <span className="eyebrow">{meta.eyebrow}</span>}<h1>{meta.title}</h1><p>{meta.description}</p></div>
+      <div><Breadcrumb page={page} papel={papel} onNavigate={onNavigate} />{page === "dashboard" && <span className="eyebrow">{meta.eyebrow}</span>}<h1>{meta.title}</h1><p>{meta.description}</p>{onAjuda && topicoAjuda && <button className="como-usar-tela" onClick={() => onAjuda(topicoAjuda)}><CircleHelp size={16} /> Como usar esta tela</button>}</div>
       {hasPrimary && <button className="button primary" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Nova RT"}</button>}
     </div>
   );

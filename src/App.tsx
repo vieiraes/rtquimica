@@ -1,4 +1,4 @@
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, LifeBuoy } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initialActions, initialAlerts, initialRts } from "./data/mock";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -12,6 +12,10 @@ import { ComunicacaoModal, NewActionModal, NewRtModal } from "./components/modal
 import type { TipoComunicacao } from "./lib/comunicacao-crq";
 import { Pops } from "./components/pops";
 import { Header, PageHeading, Sidebar, VoltarAoTopo } from "./components/layout";
+import { Ajuda } from "./components/ajuda";
+import { TOPICOS } from "./lib/ajuda";
+import { topicoDaPagina } from "./lib/ajuda/busca";
+import { NOME_DA_PAGINA } from "./lib/ajuda/nomes";
 import { Landing } from "./components/landing";
 import { AceiteTermos, PaginaLegal } from "./components/legal";
 import { AvisoCookies } from "./components/aviso-cookies";
@@ -28,11 +32,13 @@ import { Financeiro } from "./components/financeiro";
 import { GoogleAgenda } from "./components/google-agenda";
 import { Radar } from "./components/radar";
 import { Assinatura } from "./components/assinatura";
+import { LIMITES_INICIAIS, lerMeusLimites, type MeusLimites } from "./lib/limites";
 import { acessoBloqueado, cobrancaAtiva, situacao, type Assinatura as DadosAssinatura } from "./lib/assinatura";
 import { atualizarAgendaEmSegundoPlano } from "./lib/agenda";
-import { Equipe, GestaoIa } from "./components/gestao";
+import { Equipe } from "./components/gestao";
 import { Plataforma } from "./components/plataforma";
 import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel, ROTULO_PAPEL } from "./lib/papeis";
+import { normalizarCelular } from "../supabase/functions/_shared/celular";
 import type { ActionInsertPayload, Alert, AuthPayload, Page, RT, RtInsertPayload, TechnicalAction } from "./types";
 import type { Session } from "@supabase/supabase-js";
 
@@ -44,6 +50,8 @@ interface Profile {
   name: string;
   crq_number: string | null;
   crq_state: string | null;
+  /** Celular (WhatsApp): 55 + DDD + número */
+  phone: string | null;
   tax_regime: "pf" | "pj" | null;
   avatar_url: string | null;
   terms_version: string | null;
@@ -84,6 +92,7 @@ function App() {
   const [honorariosAtrasados, setHonorariosAtrasados] = useState(isSupabaseConfigured ? 0 : 1);
   const [radarNovas, setRadarNovas] = useState(isSupabaseConfigured ? 0 : 3);
   const [assinatura, setAssinatura] = useState<DadosAssinatura | null>(null);
+  const [limites, setLimites] = useState<MeusLimites>(LIMITES_INICIAIS);
 
   // Objeto estável: o Financeiro recarrega quando o perfil muda, não a cada render do App
   const perfilFinanceiro = useMemo(
@@ -168,10 +177,15 @@ function App() {
   }, [session, showToast]);
 
   // Assinatura do escritório (Kiwify): situação, fim do teste e até quando está pago
+  // e os limites do plano (contador de RTs, Equipe, Assinatura)
   async function carregarAssinatura(tenantId: string) {
     if (!supabase) return;
-    const { data } = await supabase.from("tenants").select("subscription_status, trial_ends_at, paid_until").eq("id", tenantId).maybeSingle();
+    const [{ data }, { data: meus }] = await Promise.all([
+      supabase.from("tenants").select("subscription_status, trial_ends_at, paid_until").eq("id", tenantId).maybeSingle(),
+      supabase.rpc("meus_limites").maybeSingle<MeusLimites>(),
+    ]);
     if (data) setAssinatura({ status: data.subscription_status, trialEndsAt: data.trial_ends_at, paidUntil: data.paid_until });
+    setLimites(lerMeusLimites(meus));
   }
 
   // Honorários vencidos e não recebidos: badge no menu Financeiro
@@ -209,6 +223,22 @@ function App() {
     ir(next);
     setSidebarOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // Central de ajuda num assunto (/ajuda?topico=…); o popstate avisa a página de ajuda se ela já estiver aberta
+  const abrirAjuda = (topico?: string) => {
+    goTo("ajuda");
+    window.history.replaceState(null, "", topico ? `${ROTAS.ajuda}?topico=${encodeURIComponent(topico)}` : ROTAS.ajuda);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  };
+
+  // Aviso "Primeira vez aqui?" no Dashboard até a pessoa abrir o guia ou dispensar (guardado por login, neste aparelho)
+  const chavePrimeiraVez = `rtq-primeira-vez-${session?.user.id ?? "demo"}`;
+  const [primeiraVezDispensada, setPrimeiraVezDispensada] = useState<string | null>(null);
+  const mostrarPrimeiraVez = primeiraVezDispensada !== chavePrimeiraVez && (() => { try { return !localStorage.getItem(chavePrimeiraVez); } catch { return false; } })();
+  const dispensarPrimeiraVez = () => {
+    try { localStorage.setItem(chavePrimeiraVez, new Date().toISOString()); } catch { /* sem armazenamento: some só nesta sessão */ }
+    setPrimeiraVezDispensada(chavePrimeiraVez);
   };
 
 
@@ -447,10 +477,12 @@ function App() {
   };
 
   const saveProfile = async (dados: PerfilEditavel) => {
+    const celular = normalizarCelular(dados.celular);
+    if (!celular.ok) { showToast(celular.erro); return; }
     if (supabase && profile) {
       const { data, error } = await supabase
         .from("profiles")
-        .update({ name: dados.name, crq_number: dados.crq, crq_state: dados.crqState?.toUpperCase() ?? null, tax_regime: dados.regime })
+        .update({ name: dados.name, phone: celular.valor, crq_number: dados.crq, crq_state: dados.crqState?.toUpperCase() ?? null, tax_regime: dados.regime })
         .eq("id", profile.id)
         .select()
         .single();
@@ -679,6 +711,7 @@ function App() {
         onNavigate={goTo}
         onClose={() => setSidebarOpen(false)}
         rtsAtivas={minhasRtsAtivas}
+        limiteRts={limites.rts_por_quimico}
         atrasados={honorariosAtrasados}
         radarNovas={radarNovas}
         restringir={bloqueado ? PAGINAS_SEM_ASSINATURA : undefined}
@@ -698,6 +731,7 @@ function App() {
           alerts={alerts}
           onMarkRead={markAlertsRead}
           onAlerts={() => goTo("alertas")}
+          onAjuda={() => abrirAjuda(topicoDaPagina(TOPICOS, page, papel) ?? undefined)}
           name={displayName}
           subtitle={subtitulo}
           initials={initials}
@@ -713,8 +747,18 @@ function App() {
             <button className="faixa-assinatura faixa-crq" onClick={() => goTo("perfil")}>Falta o seu número do CRQ: ele vai na comunicação ao CRQ, no diário e nos relatórios. Informar agora</button>
           )}
           <InstalarApp />
-          <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => setModal(page === "acoes" ? "action" : "rt")} />
-          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} />}
+          <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => setModal(page === "acoes" ? "action" : "rt")} onAjuda={abrirAjuda} />
+          {page === "dashboard" && quimico && mostrarPrimeiraVez && (
+            <div className="primeira-vez" role="note">
+              <LifeBuoy size={26} aria-hidden />
+              <p><b>Primeira vez aqui?</b> Em poucos minutos o guia mostra o que a plataforma faz e o roteiro do primeiro dia: perfil, primeira RT, comunicação ao CRQ, diário e honorários.</p>
+              <div className="acoes">
+                <button className="button primary" onClick={() => { dispensarPrimeiraVez(); abrirAjuda("primeiros-passos"); }}>Ver os primeiros passos</button>
+                <button className="button secondary" onClick={dispensarPrimeiraVez}>Agora não</button>
+              </div>
+            </div>
+          )}
+          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} limiteRts={limites.rts_por_quimico} />}
           {page === "rts" && <Responsibilities rts={rts} onNew={() => setModal("rt")} acoes={{ onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }), onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir), onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo), onEditar: setEditandoRt, onReabrir: (rt) => void reabrirRt(rt), onAviso: showToast }} />}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
           {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
@@ -722,12 +766,13 @@ function App() {
           {page === "pops" && <Pops rts={rts} tenantId={profile?.tenant_id} showToast={showToast} />}
           {page === "financeiro" && <Financeiro rts={rts} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
           {page === "radar" && <Radar userId={session?.user.id} showToast={showToast} onMudou={() => session && void contarRadar(session.user.id)} />}
-          {page === "assinatura" && <Assinatura assinatura={assinatura} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Situação atualizada.")); }} />}
-          {page === "plataforma" && <><Plataforma showToast={showToast} /><GestaoIa showToast={showToast} /></>}
-          {page === "equipe" && <Equipe tenantId={profile?.tenant_id} euId={profile?.id} showToast={showToast} />}
+          {page === "assinatura" && <Assinatura assinatura={assinatura} limites={limites} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Situação atualizada.")); }} />}
+          {page === "plataforma" && <Plataforma showToast={showToast} />}
+          {page === "ajuda" && <Ajuda topicos={TOPICOS} papel={papel} onNavigate={goTo} nomeDaPagina={(p) => NOME_DA_PAGINA[p]} />}
+          {page === "equipe" && <Equipe tenantId={profile?.tenant_id} euId={profile?.id} limiteQuimicos={limites.quimicos} showToast={showToast} />}
           {page === "perfil" && (
             <Profile
-              dados={{ name: displayName, email: profile?.email ?? session?.user.email ?? "", crq, crqState: profile?.crq_state ?? null, papel: papel ? ROTULO_PAPEL[papel] : "Responsável técnico", quimico, regime: profile?.tax_regime ?? null, foto: profile?.avatar_url ?? null }}
+              dados={{ name: displayName, email: profile?.email ?? session?.user.email ?? "", crq, crqState: profile?.crq_state ?? null, celular: profile?.phone ?? null, papel: papel ? ROTULO_PAPEL[papel] : "Responsável técnico", quimico, regime: profile?.tax_regime ?? null, foto: profile?.avatar_url ?? null }}
               onSave={saveProfile}
               onFoto={trocarFoto}
             />

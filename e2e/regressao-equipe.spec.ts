@@ -7,7 +7,7 @@
 // Equipe, depois volta. Por fim o titular desativa o acesso (o login é recusado) e reativa. O escritório, a pessoa
 // convidada e a RT de apoio são apagados no fim (afterAll), mesmo se algum teste parar no meio.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
+import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 const marca = Date.now().toString(36);
@@ -106,6 +106,7 @@ test("convidar de novo um e-mail que já tem conta é recusado com aviso", async
 
 test("a pessoa convidada recebe uma senha temporária da gestão, troca no primeiro login e entra no escritório certo", async ({ browser }) => {
   await gestao.reload();
+  await abaDaGestao(gestao, "Contas");
   await gestao.getByLabel("Buscar usuário").fill(convidado.email);
   await expect(linhaDa(gestao, convidado.nome)).toContainText(esc.escritorio);
   await acaoDoMenu(gestao, convidado.nome, "Gerar senha temporária");
@@ -193,6 +194,7 @@ test("o titular não muda papéis; a gestão do produto torna a pessoa titular (
   const { error } = await dbTitular.functions.invoke("equipe", { body: { acao: "mudar_papel", user_id: alvo!.id, papel: "tenant_admin" } });
   expect((error as { context?: Response } | null)?.context?.status).toBe(403);
 
+  await abaDaGestao(gestao, "Contas");
   await gestao.getByLabel("Buscar usuário").fill(convidado.email);
   await acaoDoMenu(gestao, convidado.nome, "Tornar titular do escritório");
   await expect(aviso(gestao)).toContainText(`${convidado.nome} agora é titular.`);

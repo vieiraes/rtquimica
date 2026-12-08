@@ -14,6 +14,12 @@ export interface Escritorio {
   paused_at?: string | null;
   archived_at?: string | null;
   created_at?: string;
+  /** Limites próprios, só no plano Personalizado (custom); null = sem limite */
+  limit_rts_per_chemist?: number | null;
+  limit_ai_calls_month?: number | null;
+  limit_chemists?: number | null;
+  /** Cobrança combinada direto com a gestão: a Kiwify não altera o escritório */
+  manual_billing?: boolean | null;
 }
 
 const data = (iso: string) => new Date(iso).toLocaleDateString("pt-BR");

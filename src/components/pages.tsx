@@ -1,13 +1,14 @@
 import { Activity, AlertTriangle, Bell, CalendarClock, Camera, Check, CheckCircle2, ClipboardCheck, FileText, MessageSquareText, Paperclip, Plus, Search, Send, ShieldCheck } from "lucide-react";
+import { LIMITES_PADRAO } from "../../supabase/functions/_shared/planos";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Avatar, Empty, Field, MenuAcoes, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
 import { termoDaUrl } from "../lib/rotas";
 import { MONTHS_PT, daysUntil, parseBrDate } from "../lib/format";
 import { checklistItems } from "../data/mock";
-import { LIMITE_RTS } from "../lib/limites";
 import { diasSemComunicar, ETAPAS_CRQ, etapaCrq, transicaoCrq, type EtapaCrq, type TipoComunicacao } from "../lib/comunicacao-crq";
 import type { Alert, Page, RT, TechnicalAction } from "../types";
+import { formatarCelular } from "../../supabase/functions/_shared/celular";
 
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -45,7 +46,7 @@ function useResumoFinanceiro() {
 }
 
 /** Só informação: as ações ficam em cada menu (RT, Diário, Financeiro...). */
-export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number }) {
+export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = LIMITES_PADRAO.rts_por_quimico }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number; limiteRts?: number | null }) {
   const financeiro = useResumoFinanceiro();
   const contar = (status: RT["status"]) => rts.filter((rt) => rt.status === status).length;
   const active = contar("Ativa");
@@ -53,7 +54,7 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; a
   const expired = contar("Vencida");
   // O limite do plano é por químico: no escritório com equipe, conta só as RTs de quem está logado
   const minhas = minhasAtivas ?? active;
-  const vagas = Math.max(0, LIMITE_RTS - minhas);
+  const vagas = limiteRts === null ? null : Math.max(0, limiteRts - minhas);
   const vigentes = rts.filter((rt) => rt.status === "Ativa" || rt.status === "Pendente");
   const expiringSoon = vigentes.filter((rt) => {
     const days = daysUntil(rt.vigencia);
@@ -84,7 +85,7 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; a
   const ultimo = [...actions].sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""))[0];
 
   // Fatias reais do gráfico: ativas, pendentes, vencidas e vagas livres
-  const fatias = [[active, "var(--green)"], [pending, "var(--amber)"], [expired, "var(--red)"], [vagas, "#dce5eb"]] as const;
+  const fatias = [[active, "var(--green)"], [pending, "var(--amber)"], [expired, "var(--red)"], [vagas ?? 0, "#dce5eb"]] as const; // sem limite: sem fatia de vagas
   const total = fatias.reduce((s, [n]) => s + n, 0) || 1;
   let acumulado = 0;
   const gradiente = fatias.map(([n, cor]) => {
@@ -94,7 +95,7 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; a
   }).join(", ");
 
   const stats = [
-    { label: "RTs ativas", value: `${minhas} de ${LIMITE_RTS}`, detail: vagas ? `Você ainda pode assumir ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do plano atingido", icon: ShieldCheck, tone: "blue" },
+    { label: "RTs ativas", value: limiteRts === null ? `${minhas}` : `${minhas} de ${limiteRts}`, detail: vagas === null ? "Seu plano não tem limite de RTs" : vagas ? `Você ainda pode assumir ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do plano atingido", icon: ShieldCheck, tone: "blue" },
     { label: "Vencem em 30 dias", value: expiringSoon, detail: expired ? `${expired} ${expired === 1 ? "já vencida" : "já vencidas"}` : "Nenhuma vencida", icon: CalendarClock, tone: "amber" },
     { label: "Alertas pendentes", value: pendentes.length, detail: priorityAlerts ? `${priorityAlerts} ${priorityAlerts === 1 ? "urgente" : "urgentes"}` : "Nada urgente", icon: Bell, tone: "red" },
     { label: "Conformidade média", value: avgCompliance === null ? "—" : `${avgCompliance}%`, detail: avgCompliance === null ? "Nenhuma RT revisada ainda" : semRevisao ? `${semRevisao} ${semRevisao === 1 ? "RT sem revisão" : "RTs sem revisão"}` : "Todas as RTs revisadas", icon: ClipboardCheck, tone: "green" },
@@ -116,7 +117,7 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas }: { rts: RT[]; a
               <div><i className="dot active" /><span>Ativas</span><b>{active}</b></div>
               <div><i className="dot pending" /><span>Pendentes</span><b>{pending}</b></div>
               <div><i className="dot expired" /><span>Vencidas</span><b>{expired}</b></div>
-              <div><i className="dot available" /><span>Vagas livres</span><b>{vagas}</b></div>
+              {vagas !== null && <div><i className="dot available" /><span>Vagas livres</span><b>{vagas}</b></div>}
             </div>
           </div>
         </article>
@@ -545,6 +546,8 @@ export interface DadosPerfil {
   email: string;
   crq: string | null;
   crqState: string | null;
+  /** Celular (WhatsApp) guardado: 55 + DDD + número */
+  celular: string | null;
   papel: string;
   quimico: boolean;
   regime: "pf" | "pj" | null;
@@ -553,6 +556,8 @@ export interface DadosPerfil {
 
 export interface PerfilEditavel {
   name: string;
+  /** Como a pessoa digitou; o App valida e guarda só os dígitos */
+  celular: string;
   crq: string | null;
   crqState: string | null;
   regime: "pf" | "pj" | null;
@@ -572,7 +577,7 @@ export function Profile({ dados, onSave, onFoto }: { dados: DadosPerfil; onSave:
     const texto = (campo: string) => String(form.get(campo) ?? "").trim() || null;
     setSalvando(true);
     try {
-      await onSave({ name: texto("name") ?? dados.name, crq: dados.quimico ? texto("crq") : dados.crq, crqState: dados.quimico ? texto("crqState") : dados.crqState, regime: dados.quimico ? (texto("regime") as "pf" | "pj" | null) : dados.regime });
+      await onSave({ name: texto("name") ?? dados.name, celular: String(form.get("celular") ?? ""), crq: dados.quimico ? texto("crq") : dados.crq, crqState: dados.quimico ? texto("crqState") : dados.crqState, regime: dados.quimico ? (texto("regime") as "pf" | "pj" | null) : dados.regime });
     } finally {
       setSalvando(false);
     }
@@ -597,6 +602,7 @@ export function Profile({ dados, onSave, onFoto }: { dados: DadosPerfil; onSave:
         <div className="form-grid">
           <Field label="Nome completo"><input name="name" defaultValue={dados.name} required /></Field>
           <Field label="E-mail"><input defaultValue={dados.email} disabled /></Field>
+          <Field label="Celular (WhatsApp)"><input name="celular" type="tel" inputMode="tel" autoComplete="tel-national" defaultValue={formatarCelular(dados.celular)} placeholder="(11) 98765-4321" /></Field>
           {dados.quimico && <Field label="Número CRQ"><input name="crq" defaultValue={dados.crq ?? ""} /></Field>}
           {dados.quimico && <Field label="Estado do registro"><input name="crqState" defaultValue={dados.crqState ?? ""} maxLength={2} placeholder="SP" /></Field>}
           {dados.quimico && (

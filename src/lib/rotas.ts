@@ -16,6 +16,7 @@ export const ROTAS: Record<Page, string> = {
   plataforma: "/plataforma",
   equipe: "/equipe",
   perfil: "/configuracoes",
+  ajuda: "/ajuda",
 };
 
 /** Páginas públicas de acesso (fora do painel). */
