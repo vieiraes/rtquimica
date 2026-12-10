@@ -2,6 +2,8 @@
 // Sem dependências: roda no Deno (função plataforma), no navegador e no Vitest.
 // Os limites de cada plano ficam em plan_limits; o cliente no Personalizado (custom) tem os próprios em tenants.
 // Em todo lugar, null = sem limite. As faixas abaixo são as mesmas dos checks do banco (20261209110100).
+// Desde 10/12/2026 o plano não limita RT: o número de empresas com RT em vigor é regra do CRQ, igual para todos
+// (platform_settings.crq_max_active_rts, migration 20261210090100), separada do plano.
 
 export type Plano = "basic" | "pro" | "enterprise" | "custom";
 export const PLANOS: Plano[] = ["basic", "pro", "enterprise", "custom"];
@@ -14,21 +16,26 @@ export const PLANO_A_VENDA: Plano = "pro";
 export const PRECO_A_VENDA = "R$ 79,90";
 
 export interface Limites {
-  rts_por_quimico: number | null;
   ia_pedidos_mes: number | null;
   quimicos: number | null;
 }
 export type CampoLimite = keyof Limites;
-export const CAMPOS_LIMITE: CampoLimite[] = ["rts_por_quimico", "ia_pedidos_mes", "quimicos"];
+export const CAMPOS_LIMITE: CampoLimite[] = ["ia_pedidos_mes", "quimicos"];
 
 export const FAIXA: Record<CampoLimite, { rotulo: string; min: number; max: number }> = {
-  rts_por_quimico: { rotulo: "RTs em vigor por químico", min: 1, max: 999 },
   ia_pedidos_mes: { rotulo: "Pedidos à IA por químico no mês", min: 0, max: 99999 },
   quimicos: { rotulo: "Químicos no escritório", min: 1, max: 999 },
 };
 
 /** Padrão de partida (o que valia antes de ser configurável). */
-export const LIMITES_PADRAO: Limites = { rts_por_quimico: 6, ia_pedidos_mes: 60, quimicos: null };
+export const LIMITES_PADRAO: Limites = { ia_pedidos_mes: 60, quimicos: null };
+
+/** Regra do CRQ (informada pelo químico validador): RT de até 6 empresas ao mesmo tempo. A gestão ajusta. */
+export const CRQ_EMPRESAS_PADRAO = 6;
+export const CRQ_FAIXA = { min: 1, max: 99 };
+
+/** "Até 6 empresas com RT em vigor (regra do CRQ)" */
+export const textoCrq = (n: number) => `Até ${n} ${n === 1 ? "empresa" : "empresas"} com RT em vigor (regra do CRQ)`;
 
 type Resultado<T> = { ok: true; valor: T } | { ok: false; erro: string };
 
@@ -79,24 +86,22 @@ export function validarPlanoDoCliente(corpo: Record<string, unknown>): Resultado
   const plano = String(corpo.plano ?? "") as Plano;
   if (!PLANOS.includes(plano)) return { ok: false, erro: "Plano inválido." };
   const cobranca_manual = corpo.cobranca_manual === true;
-  if (plano !== "custom") return { ok: true, valor: { plano, limites: { rts_por_quimico: null, ia_pedidos_mes: null, quimicos: null }, cobranca_manual } };
+  if (plano !== "custom") return { ok: true, valor: { plano, limites: { ia_pedidos_mes: null, quimicos: null }, cobranca_manual } };
   const r = validarLimites(corpo.limites);
   if (!r.ok) return r;
   return { ok: true, valor: { plano, limites: r.valor, cobranca_manual } };
 }
 
 const unidade: Record<CampoLimite, [string, string]> = {
-  rts_por_quimico: ["RT em vigor por químico", "RTs em vigor por químico"],
   ia_pedidos_mes: ["pedido à IA por químico no mês", "pedidos à IA por químico no mês"],
   quimicos: ["químico no escritório", "químicos no escritório"],
 };
 const semLimite: Record<CampoLimite, string> = {
-  rts_por_quimico: "RTs em vigor sem limite",
   ia_pedidos_mes: "Pedidos à IA sem limite",
   quimicos: "Equipe sem limite de químicos",
 };
 
-/** "6 RTs em vigor por químico" / "RTs em vigor sem limite". */
+/** "60 pedidos à IA por químico no mês" / "Pedidos à IA sem limite". */
 export function textoLimite(campo: CampoLimite, valor: number | null): string {
   if (valor === null) return semLimite[campo];
   return `${valor.toLocaleString("pt-BR")} ${unidade[campo][valor === 1 ? 0 : 1]}`;

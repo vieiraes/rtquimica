@@ -715,7 +715,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "O limite de **RTs em vigor** do plano vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece ao lado do menu **RT** (por exemplo, 3/6). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
+          "A regra do CRQ (até 6 empresas com RT em vigor) vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece ao lado do menu **RT** (por exemplo, 3/6). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
       },
       {
         tipo: "passos",
@@ -814,7 +814,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, IA no diário, nos POPs e no radar e Google Agenda, com limites de RTs por químico, de químicos na equipe e de pedidos à IA. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
+          "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, clientes com ficha própria, projetos avulsos com etapas (licença, AFE, parecer, FDS), IA no diário, nos POPs, no radar e em cada cliente, e Google Agenda, com limites de químicos na equipe e de pedidos à IA. O máximo de empresas com RT por químico é o do CRQ (6) em qualquer plano. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
       },
       { tipo: "tela", imagem: "assinatura", legenda: "Assinatura: o cartão Situação do escritório (situação, teste grátis até ou pago até) e o cartão do plano com o preço e o que está incluído." },
       {

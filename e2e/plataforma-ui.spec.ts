@@ -196,7 +196,7 @@ test.describe("desktop", () => {
 
   test("abas: Clientes abre primeiro; cada aba mostra só a sua parte, vai para o endereço e volta ao recarregar", async () => {
     const abas = page.getByRole("tablist", { name: "Seções da gestão" }).getByRole("tab");
-    await expect(abas).toHaveText([/^\s*Clientes\s*\d+$/, /^\s*Contas\s*\d+$/, /^\s*Planos$/, /^\s*IA$/]);
+    await expect(abas).toHaveText([/^\s*Clientes\s*\d+$/, /^\s*Contas\s*\d+$/, /^\s*Planos$/, /^\s*Serviços$/, /^\s*IA$/]);
     await expect(abas.first()).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-labelledby", "aba-clientes");
     await expect(painelContas(page)).toHaveCount(0);
@@ -240,14 +240,14 @@ test.describe("desktop", () => {
     await expect(menu).toHaveCount(0);
   });
 
-  test("aba IA: conexão, modelo, as 3 funcionalidades com raciocínio e instruções, e limites (só leitura)", async () => {
+  test("aba IA: conexão, modelo, as 5 funcionalidades com raciocínio e instruções, e limites (só leitura)", async () => {
     await abaDaGestao(page, "IA");
     for (const titulo of ["Conexão com a DeepSeek", "Modelo", "Funcionalidades", "Uso deste mês e limites"]) {
       await expect(page.getByRole("heading", { level: 2, name: titulo, exact: true })).toBeVisible();
     }
     await expect(page.getByText("A chave fica guardada no servidor e nunca aparece na tela.")).toBeVisible();
     const operacoes = page.locator(".config-ia-operacao");
-    await expect(operacoes.locator("h3")).toHaveText([/^Redigir o diário/, /^Explicar novidade do radar/, /^Adaptar POP/]);
+    await expect(operacoes.locator("h3")).toHaveText([/^Redigir o diário/, /^Explicar novidade do radar/, /^Adaptar POP/, /^IA do cliente/, /^IA da carteira/]);
     await expect(operacoes.nth(0)).toContainText("Diário técnico › Registrar ação");
     // Cada funcionalidade tem os 4 níveis de raciocínio, com um só marcado
     for (const op of await operacoes.all()) {

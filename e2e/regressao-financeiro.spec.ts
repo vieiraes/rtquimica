@@ -1,6 +1,6 @@
 // Regressão do Financeiro pela tela, num escritório descartável (criarEscritorioE2E) com uma RT ativa criada pelo banco.
-// Honorários: modal fecha sem gravar, valor obrigatório, lançamento ligado à RT (com IR retido), pagador sem RT
-// (pessoa física) vencido que vira "Em atraso" (card, alerta nas outras abas e badge do menu), honorário já recebido,
+// Honorários: modal fecha sem gravar, valor obrigatório, lançamento ligado ao cliente e à RT (com IR retido), pagador
+// sem cadastro (pessoa física) vencido que vira "Em atraso" (card, alerta nas outras abas e badge do menu), honorário já recebido,
 // marcar como recebido e os 4 totais batendo com os lançamentos. Despesas: com comprovante (vai para o storage e abre
 // por link assinado), dedutível × não dedutível e os totais. Carnê-leão do mês e resumo do IR (planilha CSV e guia em
 // PDF baixam). Excluir pede confirmação: cancelar não apaga; confirmar apaga do banco e o comprovante do storage.
@@ -45,9 +45,9 @@ async function novoHonorario(campos: { empresa?: string; pagador?: string; quemP
   await page.getByRole("button", { name: "Novo honorário" }).click();
   const d = dialogo(page);
   await expect(d.getByRole("heading", { name: "Novo honorário" })).toBeVisible();
-  if (campos.empresa) await d.getByRole("combobox", { name: /^Empresa/ }).selectOption({ label: campos.empresa });
+  if (campos.empresa) await d.getByRole("combobox", { name: /^Cliente/ }).selectOption({ label: campos.empresa });
   if (campos.pagador) {
-    await d.getByRole("combobox", { name: /^Empresa/ }).selectOption("outro");
+    await d.getByRole("combobox", { name: /^Cliente/ }).selectOption("outro");
     await d.getByLabel("Nome do pagador").fill(campos.pagador);
   }
   if (campos.quemPaga) await d.getByRole("combobox", { name: /^Quem paga/ }).selectOption(campos.quemPaga);
@@ -118,7 +118,9 @@ test("o modal de honorário fecha com Esc, Cancelar, Fechar e clique fora sem gr
   ];
   for (const fechar of fechamentos) {
     await page.getByRole("button", { name: "Novo honorário" }).click();
-    await expect(dialogo(page).getByRole("combobox", { name: /^Empresa/ })).toHaveValue(rtId); // a RT vem escolhida
+    // O cliente da RT vem escolhido, e o honorário já vem como referente à RT dele
+    await expect(dialogo(page).getByRole("combobox", { name: /^Cliente/ }).locator("option:checked")).toHaveText(ALFA);
+    await expect(dialogo(page).getByRole("combobox", { name: /^Referente a/ })).toHaveValue(`rt:${rtId}`);
     await dialogo(page).getByLabel("Valor (R$)").fill("999,00");
     await fechar();
     await expect(dialogo(page)).toHaveCount(0);
@@ -151,8 +153,9 @@ test("lança honorário ligado à RT, em aberto, com IR retido: aparece na lista
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("0,00"));
 
   const [salvo] = await lancamentos();
+  const { data: rt } = await db.from("technical_responsibilities").select("client_id").eq("id", rtId).single();
   expect(salvo).toMatchObject({
-    kind: "receita", rt_id: rtId, payer_type: "pj", payer_name: ALFA, payer_document: CNPJ_ALFA,
+    kind: "receita", rt_id: rtId, client_id: rt!.client_id, project_id: null, payer_type: "pj", payer_name: ALFA, payer_document: CNPJ_ALFA,
     amount_cents: 150000, withheld_tax_cents: 2250, due_date: vencimento, paid_on: null, user_id: esc.userId,
   });
 });
@@ -176,7 +179,7 @@ test("honorário vencido de pessoa física sem RT fica Em atraso: card, alerta n
   await expect(aba(page, "Honorários")).toHaveAttribute("aria-selected", "true");
 
   const sitio = (await lancamentos()).find((x) => x.payer_name === SITIO);
-  expect(sitio).toMatchObject({ rt_id: null, payer_type: "pf", payer_document: "123.456.789-09", amount_cents: 80000, withheld_tax_cents: 0, paid_on: null, description: "Honorários de RT" });
+  expect(sitio).toMatchObject({ rt_id: null, payer_type: "pf", payer_document: "123.456.789-09", amount_cents: 80000, withheld_tax_cents: 0, paid_on: null, description: "Serviço avulso", client_id: null });
 });
 
 test("honorário já recebido entra como Recebido no mês e no ano, com a data do recebimento", async () => {

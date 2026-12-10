@@ -1,12 +1,15 @@
 // IA do RTQuímico (DeepSeek). O navegador manda a operação e os dados; prompt, modelo e limites ficam aqui.
 // Só químicos. Cada chamada reserva cota antes (reservar_uso_ia) e registra tokens em ai_usage_log; falha não conta.
 // Operações: diario_redigir (anotação → registro formal), radar_explicar (novidade em linguagem simples + empresas
-// afetadas; fica guardada por pessoa) e pop_adaptar (modelo da biblioteca → POP da empresa, como rascunho).
+// afetadas; fica guardada por pessoa), pop_adaptar (modelo da biblioteca → POP da empresa, como rascunho) e as conversas
+// cliente_conversar / carteira_conversar (a IA que conhece o cliente ou a carteira; perguntas e respostas ficam em
+// ai_messages, por químico).
 // Modelo, raciocínio e instruções de cada operação vêm da configuração da gestão (ai_config + ai_operation_settings).
 import { lerResposta, montarMensagens, validarEntrada } from "../_shared/ia-diario.ts";
 import { corpoDeepseek, normalizarEsforco, operacaoIa } from "../_shared/ia-config.ts";
 import { lerExplicacao, montarMensagensRadar, textoDaPagina } from "../_shared/ia-radar.ts";
 import { lerPop, montarMensagensPop, popEmTexto, validarEntradaPop } from "../_shared/ia-pop.ts";
+import { contextoDaCarteira, contextoDoCliente, lerConversa, montarMensagensConversa, validarConversa, type LinhaProjeto, type MensagemAnterior } from "../_shared/ia-cliente.ts";
 import { admin, cors, ehQuimico, env, quemChama, respostaJson } from "../_shared/comum.ts";
 
 const MOTIVOS: Record<string, [number, string]> = {
@@ -73,6 +76,60 @@ async function prepararPop(db: Db, tenantId: string, dados: unknown, instrucoes:
   };
 }
 
+const hojeIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+
+/** Projetos do escritório com o nome do serviço e as etapas, no formato do contexto da IA. */
+async function lerProjetos(db: Db, tenantId: string, clienteId?: string): Promise<LinhaProjeto[]> {
+  let consulta = db.from("projects").select("id, client_id, title, status, price_cents, billing_note, start_date, due_date, done_at, notes, service_types(name), project_stages(position, name, status, due_date, blocked_reason, blocked_at, done_at, notes)").eq("tenant_id", tenantId);
+  if (clienteId) consulta = consulta.eq("client_id", clienteId);
+  const { data } = await consulta.order("created_at", { ascending: false }).limit(200);
+  return (data ?? []).map((p) => ({ ...p, servico: (p.service_types as unknown as { name: string } | null)?.name ?? "Serviço" })) as LinhaProjeto[];
+}
+
+async function prepararConversa(db: Db, userId: string, tenantId: string, operacao: "cliente_conversar" | "carteira_conversar", dados: unknown, instrucoes: string | null): Promise<Preparo> {
+  const v = validarConversa(dados, operacao === "cliente_conversar");
+  if (!v.ok) return { erro: [400, v.erro] };
+  const { pergunta, clienteId } = v.entrada;
+  const hoje = hojeIso();
+  let contexto: string;
+  if (clienteId) {
+    const { data: cliente } = await db.from("clients").select("*").eq("id", clienteId).maybeSingle();
+    // Só cliente do próprio escritório
+    if (!cliente || cliente.tenant_id !== tenantId) return { erro: [404, "Cliente não encontrado."] };
+    const [rts, projetos, acoes, documentos, financeiro] = await Promise.all([
+      db.from("technical_responsibilities").select("company_name, document_type, document_number, status, start_date, end_date, crq_region, monthly_fee_cents, crq_start_communicated_at, client_id").eq("client_id", clienteId),
+      lerProjetos(db, tenantId, clienteId),
+      db.from("technical_actions").select("action_date, category, description, project_id, rt_id").eq("client_id", clienteId).order("action_date", { ascending: false }).limit(40),
+      db.from("documents").select("name, uploaded_at, project_id").eq("client_id", clienteId).order("uploaded_at", { ascending: false }).limit(60),
+      // Financeiro é pessoal: só os lançamentos de quem pergunta
+      db.from("financial_entries").select("description, amount_cents, due_date, paid_on, project_id").eq("client_id", clienteId).eq("user_id", userId).eq("kind", "receita").order("due_date", { ascending: false }).limit(30),
+    ]);
+    contexto = contextoDoCliente({ cliente, rts: rts.data ?? [], projetos, acoes: acoes.data ?? [], documentos: documentos.data ?? [], financeiro: financeiro.data ?? [], hoje });
+  } else {
+    const [clientes, rts, projetos] = await Promise.all([
+      db.from("clients").select("id, name, trade_name, cnae_description, city, state, active").eq("tenant_id", tenantId).order("name").limit(300),
+      db.from("technical_responsibilities").select("company_name, document_type, document_number, status, start_date, end_date, crq_region, monthly_fee_cents, client_id").eq("tenant_id", tenantId),
+      lerProjetos(db, tenantId),
+    ]);
+    contexto = contextoDaCarteira({ clientes: clientes.data ?? [], rts: rts.data ?? [], projetos, hoje });
+  }
+  const consultaAnteriores = db.from("ai_messages").select("role, content").eq("user_id", userId).order("created_at", { ascending: false }).limit(8);
+  const { data: anteriores } = clienteId ? await consultaAnteriores.eq("client_id", clienteId) : await consultaAnteriores.is("client_id", null);
+  return {
+    mensagens: montarMensagensConversa(operacao, contexto.slice(0, 60000), ((anteriores ?? []) as MensagemAnterior[]).reverse(), pergunta, instrucoes),
+    maxTokens: operacaoIa(operacao)!.maxTokens,
+    ler: (c) => lerConversa(c),
+    depois: async (resultado) => {
+      const { resposta } = resultado as { resposta: string };
+      await db.from("ai_messages").insert([
+        { tenant_id: tenantId, user_id: userId, client_id: clienteId, role: "user", content: pergunta },
+        { tenant_id: tenantId, user_id: userId, client_id: clienteId, role: "assistant", content: resposta },
+      ]);
+      return resultado;
+    },
+  };
+}
+
 function prepararDiario(dados: unknown, instrucoes: string | null): Preparo {
   const entrada = validarEntrada(dados);
   if (!entrada.ok) return { erro: [400, entrada.erro] };
@@ -98,6 +155,7 @@ Deno.serve(async (req) => {
   const instrucoes = (ajuste?.prompt as string | null) ?? null;
   const preparo: Preparo = operacao === "diario_redigir" ? prepararDiario(dados, instrucoes)
     : operacao === "radar_explicar" ? await prepararRadar(db, user.id, tenantId, dados, instrucoes)
+    : operacao === "cliente_conversar" || operacao === "carteira_conversar" ? await prepararConversa(db, user.id, tenantId, operacao, dados, instrucoes)
     : await prepararPop(db, tenantId, dados, instrucoes);
   if ("erro" in preparo) return respostaJson(preparo.erro[0], { erro: preparo.erro[1] });
   if ("pronto" in preparo) return respostaJson(200, preparo.pronto);

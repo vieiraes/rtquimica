@@ -5,12 +5,16 @@ import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
 import { calcularCarneLeao, DESCONTO_SIMPLIFICADO, vencimentoDarf } from "../lib/impostos";
 import { lancamentosDemo } from "../data/mock";
-import type { RT } from "../types";
+import { formatarDocumento, nomeCliente } from "../lib/portal";
+import type { Cliente, Projeto, RT } from "../types";
 
 export interface Lancamento {
   id: string;
   kind: "receita" | "despesa";
   rtId: string | null;
+  /** Cliente e projeto do honorário (com RT: renda fixa; com projeto: renda variável) */
+  clienteId?: string | null;
+  projetoId?: string | null;
   payerType: "pf" | "pj" | null;
   payerName: string | null;
   payerDocument: string | null;
@@ -28,6 +32,8 @@ interface Linha {
   id: string;
   kind: string;
   rt_id: string | null;
+  client_id: string | null;
+  project_id: string | null;
   payer_type: "pf" | "pj" | null;
   payer_name: string | null;
   payer_document: string | null;
@@ -42,7 +48,7 @@ interface Linha {
 }
 
 const daLinha = (l: Linha): Lancamento => ({
-  id: l.id, kind: l.kind as Lancamento["kind"], rtId: l.rt_id, payerType: l.payer_type, payerName: l.payer_name, payerDocument: l.payer_document,
+  id: l.id, kind: l.kind as Lancamento["kind"], rtId: l.rt_id, clienteId: l.client_id, projetoId: l.project_id, payerType: l.payer_type, payerName: l.payer_name, payerDocument: l.payer_document,
   category: l.category, deductible: l.deductible, description: l.description, valor: l.amount_cents / 100, retido: l.withheld_tax_cents / 100,
   vencimento: l.due_date, pagoEm: l.paid_on, comprovante: l.receipt_path,
 });
@@ -68,10 +74,20 @@ type Situacao = "recebido" | "aberto" | "atrasado";
 const situacao = (l: Lancamento): Situacao => (l.pagoEm ? "recebido" : l.vencimento < hojeIso() ? "atrasado" : "aberto");
 const ROTULO_SITUACAO: Record<Situacao, string> = { recebido: "Recebido", aberto: "Em aberto", atrasado: "Em atraso" };
 
-function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind"]; rts: RT[]; onClose: () => void; onSave: (l: Omit<Lancamento, "id" | "comprovante">, arquivo: File | null) => Promise<void> }) {
+/** A que o honorário se refere, para o cliente escolhido: a RT (renda fixa), um projeto (renda variável) ou outro serviço. */
+const referenciaPadrao = (clienteId: string, rts: RT[], projetos: Projeto[]) => {
+  const rt = rts.find((r) => r.clienteId === clienteId && (r.status === "Ativa" || r.status === "Pendente")) ?? rts.find((r) => r.clienteId === clienteId);
+  if (rt) return `rt:${rt.id}`;
+  const p = projetos.find((x) => x.clienteId === clienteId && x.status === "active") ?? projetos.find((x) => x.clienteId === clienteId);
+  return p ? `projeto:${p.id}` : "avulso";
+};
+
+function NovoLancamento({ kind, rts, clientes, projetos, onClose, onSave }: { kind: Lancamento["kind"]; rts: RT[]; clientes: Cliente[]; projetos: Projeto[]; onClose: () => void; onSave: (l: Omit<Lancamento, "id" | "comprovante">, arquivo: File | null) => Promise<void> }) {
   const receita = kind === "receita";
-  const [rtId, setRtId] = useState<string>(rts[0] ? String(rts[0].id) : "outro");
-  const [payerType, setPayerType] = useState<"pf" | "pj">(rts[0] ? "pj" : "pf");
+  const ativos = useMemo(() => [...clientes].filter((c) => c.ativo).sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b), "pt-BR")), [clientes]);
+  const [clienteId, setClienteId] = useState<string>(ativos[0]?.id ?? "outro");
+  const [referente, setReferente] = useState<string>(() => (ativos[0] ? referenciaPadrao(ativos[0].id, rts, projetos) : "avulso"));
+  const [payerType, setPayerType] = useState<"pf" | "pj">(ativos[0]?.tipoDocumento === "cpf" ? "pf" : ativos[0] ? "pj" : "pf");
   const [categoria, setCategoria] = useState("anuidade_crq");
   const [dedutivel, setDedutivel] = useState(true);
   const [salvando, setSalvando] = useState(false);
@@ -99,7 +115,17 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
       setOcr({ lendo: false, mensagem: "Não consegui ler a foto agora (a leitura precisa de internet na primeira vez). Preencha à mão." });
     }
   };
-  const rt = rts.find((r) => String(r.id) === rtId);
+  const cliente = ativos.find((c) => c.id === clienteId);
+  const rtsDoCliente = cliente ? rts.filter((r) => r.clienteId === cliente.id) : [];
+  const projetosDoCliente = cliente ? [...projetos.filter((p) => p.clienteId === cliente.id)].sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active")) : [];
+  const rt = referente.startsWith("rt:") ? rtsDoCliente.find((r) => `rt:${r.id}` === referente) : undefined;
+  const projeto = referente.startsWith("projeto:") ? projetosDoCliente.find((p) => `projeto:${p.id}` === referente) : undefined;
+  const trocarCliente = (id: string) => {
+    setClienteId(id);
+    const c = ativos.find((x) => x.id === id);
+    if (c) { setPayerType(c.tipoDocumento === "cpf" ? "pf" : "pj"); setReferente(referenciaPadrao(id, rts, projetos)); }
+  };
+  const descricaoPadrao = rt ? "Honorários de RT" : projeto ? `Projeto: ${projeto.titulo}` : "Serviço avulso";
 
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -120,12 +146,14 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
       await onSave({
         kind,
         rtId: receita && rt ? String(rt.id) : null,
+        clienteId: receita && cliente ? cliente.id : null,
+        projetoId: receita && projeto ? projeto.id : null,
         payerType: receita ? payerType : null,
-        payerName: receita ? (rt ? rt.empresa : texto("pagador") || null) : null,
-        payerDocument: receita ? (rt ? rt.cnpj : texto("documento") || null) : null,
+        payerName: receita ? (cliente ? cliente.nome : texto("pagador") || null) : null,
+        payerDocument: receita ? (cliente ? (cliente.documento ? formatarDocumento(cliente.documento) : null) : texto("documento") || null) : null,
         category: receita ? null : categoria,
         deductible: receita ? false : dedutivel,
-        description: texto("descricao") || (receita ? "Honorários de RT" : CATEGORIAS[categoria].rotulo),
+        description: texto("descricao") || (receita ? descricaoPadrao : CATEGORIAS[categoria].rotulo),
         valor,
         retido: retido.valor,
         vencimento: data,
@@ -137,27 +165,36 @@ function NovoLancamento({ kind, rts, onClose, onSave }: { kind: Lancamento["kind
   };
 
   return (
-    <Modal title={receita ? "Novo honorário" : "Nova despesa"} subtitle={receita ? "O que uma empresa paga (ou vai pagar) pela sua RT" : "Gasto da atividade, com o comprovante para o livro-caixa"} onClose={onClose}>
+    <Modal title={receita ? "Novo honorário" : "Nova despesa"} subtitle={receita ? "O que um cliente paga (ou vai pagar): a RT de todo mês ou um projeto" : "Gasto da atividade, com o comprovante para o livro-caixa"} onClose={onClose}>
       <form ref={formRef} onSubmit={enviar}>
         <div className="form-grid">
           {receita ? (
             <>
-              <Field label="Empresa">
-                <select value={rtId} onChange={(e) => { setRtId(e.target.value); if (e.target.value !== "outro") setPayerType("pj"); }}>
-                  {rts.map((r) => <option key={r.id} value={String(r.id)}>{r.empresa}</option>)}
-                  <option value="outro">Outro pagador (sem RT cadastrada)</option>
+              <Field label="Cliente">
+                <select value={clienteId} onChange={(e) => trocarCliente(e.target.value)}>
+                  {ativos.map((c) => <option key={c.id} value={c.id}>{nomeCliente(c)}</option>)}
+                  <option value="outro">Outro pagador (sem cadastro)</option>
                 </select>
               </Field>
+              {cliente && (
+                <Field label="Referente a">
+                  <select value={referente} onChange={(e) => setReferente(e.target.value)}>
+                    {rtsDoCliente.map((r) => <option key={r.id} value={`rt:${r.id}`}>RT {r.numero.toUpperCase().startsWith(r.documento) ? r.numero : `${r.documento} ${r.numero}`} (renda fixa)</option>)}
+                    {projetosDoCliente.map((p) => <option key={p.id} value={`projeto:${p.id}`}>Projeto: {p.titulo}{p.status === "active" ? "" : p.status === "done" ? " (concluído)" : " (cancelado)"}</option>)}
+                    <option value="avulso">Outro serviço deste cliente</option>
+                  </select>
+                </Field>
+              )}
               <Field label="Quem paga">
                 <select value={payerType} onChange={(e) => setPayerType(e.target.value as "pf" | "pj")}>
                   <option value="pj">Empresa (CNPJ)</option>
                   <option value="pf">Pessoa física (CPF)</option>
                 </select>
               </Field>
-              {!rt && <Field label="Nome do pagador"><input name="pagador" required placeholder="Ex.: Sítio Boa Água" /></Field>}
-              {!rt && <Field label={payerType === "pj" ? "CNPJ" : "CPF"}><input name="documento" inputMode="numeric" /></Field>}
-              <Field label="Descrição"><input name="descricao" placeholder="Honorários de RT" /></Field>
-              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="1.500,00" aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
+              {!cliente && <Field label="Nome do pagador"><input name="pagador" required placeholder="Ex.: Sítio Boa Água" /></Field>}
+              {!cliente && <Field label={payerType === "pj" ? "CNPJ" : "CPF"}><input name="documento" inputMode="numeric" /></Field>}
+              <Field label="Descrição"><input name="descricao" placeholder={descricaoPadrao} /></Field>
+              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder={rt?.honorarioMensal ? (rt.honorarioMensal / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : projeto?.valor ? (projeto.valor / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "1.500,00"} aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
               <Field label="Vencimento"><input name="data" type="date" required defaultValue={hojeIso()} /></Field>
               {payerType === "pj" && <Field label="IR retido pela empresa (R$)"><input name="retido" inputMode="decimal" placeholder="0,00" aria-invalid={Boolean(erros.retido)} aria-describedby={erros.retido ? "erro-retido" : undefined} onInput={() => erros.retido && setErros((e) => ({ ...e, retido: undefined }))} />{erros.retido && <small className="campo-erro" role="alert" id="erro-retido">{erros.retido}</small>}</Field>}
               <label className="check-row"><input type="checkbox" name="recebido" /> Já recebi este valor</label>
@@ -198,7 +235,7 @@ type Aba = "honorarios" | "despesas" | "carne" | "ir";
 const ABAS: Array<[Aba, string]> = [["honorarios", "Honorários"], ["despesas", "Despesas"], ["carne", "Carnê-leão"], ["ir", "Imposto de renda"]];
 
 /** Finanças pessoais do químico: só quem lançou vê (RLS por user_id). */
-export function Financeiro({ rts, perfil, quimico, showToast, onMudou }: { rts: RT[]; perfil: { id: string; tenantId: string; regime: "pf" | "pj" | null } | null; quimico: { nome: string; crq: string | null }; showToast: (m: string) => void; onMudou?: () => void }) {
+export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico, showToast, onMudou }: { rts: RT[]; clientes?: Cliente[]; projetos?: Projeto[]; perfil: { id: string; tenantId: string; regime: "pf" | "pj" | null } | null; quimico: { nome: string; crq: string | null }; showToast: (m: string) => void; onMudou?: () => void }) {
   const [lancamentos, setLancamentos] = useState<Lancamento[]>(supabase ? [] : lancamentosDemo);
   const [carregando, setCarregando] = useState(Boolean(supabase && perfil));
   const [aba, setAba] = useState<Aba>("honorarios");
@@ -219,7 +256,13 @@ export function Financeiro({ rts, perfil, quimico, showToast, onMudou }: { rts: 
 
   useEffect(() => { void carregar(); }, [carregar]);
 
-  const empresaDe = (l: Lancamento) => l.payerName ?? rts.find((r) => String(r.id) === l.rtId)?.empresa ?? "—";
+  const empresaDe = (l: Lancamento) => {
+    const c = l.clienteId ? clientes.find((x) => x.id === l.clienteId) : undefined;
+    return c ? nomeCliente(c) : l.payerName ?? rts.find((r) => String(r.id) === l.rtId)?.empresa ?? "—";
+  };
+  /** Renda fixa (RT), variável (projeto) ou avulsa */
+  const origem = (l: Lancamento): "fixa" | "variavel" | "avulsa" => (l.projetoId ? "variavel" : l.rtId ? "fixa" : "avulsa");
+  const tituloProjeto = (l: Lancamento) => (l.projetoId ? projetos.find((p) => p.id === l.projetoId)?.titulo ?? "Projeto" : null);
 
   const salvar = async (novo: Omit<Lancamento, "id" | "comprovante">, arquivo: File | null) => {
     if (!supabase || !perfil) {
@@ -232,7 +275,7 @@ export function Financeiro({ rts, perfil, quimico, showToast, onMudou }: { rts: 
         if (envio.error) { console.error(envio.error); showToast("Não consegui enviar o comprovante."); return; }
       }
       const { error } = await supabase.from("financial_entries").insert({
-        tenant_id: perfil.tenantId, kind: novo.kind, rt_id: novo.rtId, payer_type: novo.payerType, payer_name: novo.payerName, payer_document: novo.payerDocument,
+        tenant_id: perfil.tenantId, kind: novo.kind, rt_id: novo.rtId, client_id: novo.clienteId ?? null, project_id: novo.projetoId ?? null, payer_type: novo.payerType, payer_name: novo.payerName, payer_document: novo.payerDocument,
         category: novo.category, deductible: novo.deductible, description: novo.description, amount_cents: Math.round(novo.valor * 100),
         withheld_tax_cents: Math.round(novo.retido * 100), due_date: novo.vencimento, paid_on: novo.pagoEm, receipt_path: caminho,
       });
@@ -374,14 +417,23 @@ export function Financeiro({ rts, perfil, quimico, showToast, onMudou }: { rts: 
             <article className="stat-card"><div className="stat-icon green"><Receipt size={21} /></div><span>Recebido no ano</span><strong>{reais(soma(receitas.filter((l) => noAno(l.pagoEm, Number(mesAtual().slice(0, 4))))))}</strong><small>de janeiro até hoje</small></article>
           </section>
           <article className="panel table-panel">
-            <PanelHeader title="Honorários por empresa" subtitle="O que cada empresa paga pela RT, com vencimento e situação" />
+            <PanelHeader title="Honorários por cliente" subtitle="RT (renda fixa) e projetos (renda variável), com vencimento e situação" />
+            {receitas.length > 0 && (() => {
+              const doAno = receitas.filter((l) => noAno(l.pagoEm, Number(mesAtual().slice(0, 4))));
+              const de = (o: ReturnType<typeof origem>) => soma(doAno.filter((l) => origem(l) === o));
+              return (
+                <p className="fin-origem" data-testid="fin-origem">
+                  Recebido no ano: <b>{reais(de("fixa"))}</b> de RT (renda fixa) · <b>{reais(de("variavel"))}</b> de projetos (renda variável){de("avulsa") > 0 ? <> · <b>{reais(de("avulsa"))}</b> de outros serviços</> : null}
+                </p>
+              );
+            })()}
             {receitas.length === 0 ? <p className="table-empty">Nenhum honorário lançado ainda.</p> : (
               <div className="fin-table">
                 {receitas.map((l) => {
                   const s = situacao(l);
                   return (
                     <div key={l.id}>
-                      <span><b>{empresaDe(l)}</b><small>{l.description}{l.payerType === "pf" ? " · pessoa física" : ""}</small></span>
+                      <span><b>{empresaDe(l)}</b><small>{tituloProjeto(l) ? `Projeto: ${tituloProjeto(l)}` : l.description}{l.payerType === "pf" ? " · pessoa física" : ""}</small></span>
                       <span><b>{dataBr(l.vencimento)}</b><small>{l.pagoEm ? `recebido em ${dataBr(l.pagoEm)}` : "vencimento"}</small></span>
                       <span className="fin-valor">{reais(l.valor)}</span>
                       <span className={`status ${s}`}>{ROTULO_SITUACAO[s]}</span>
@@ -487,7 +539,7 @@ export function Financeiro({ rts, perfil, quimico, showToast, onMudou }: { rts: 
         </>
       )}
 
-      {modal && <NovoLancamento kind={modal} rts={rts} onClose={() => setModal(null)} onSave={salvar} />}
+      {modal && <NovoLancamento kind={modal} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={salvar} />}
     </div>
   );
 }

@@ -4,7 +4,7 @@
 > **Autor:** Product Owner Sênior — RTQuímico
 > **Público:** Diretoria / Comitê de Produto / Stakeholders / Investidores
 > **Status:** Draft
-> **Data:** 12/07/2026
+> **Data:** 12/07/2026 (última atualização: 10/12/2026)
 >
 > _Documento executivo, autossuficiente para a diretoria compreender o produto sem consultar outros artefatos. Todas as regras de negócio são derivadas de evidência real no código (migrations em `supabase/` e lógica em `src/`)._
 
@@ -18,7 +18,7 @@ O **problema de negócio** é de compliance com impacto financeiro e reputaciona
 
 O **diferencial** do RTQuímico é ser um **motor de prazos + trilha de auditoria específico do domínio do CRQ**, e não um repositório passivo de arquivos. O produto age proativamente: monitora vigências, dispara alertas antecipados (30 e 7 dias) e **gera automaticamente o alerta de comunicação obrigatória ao CRQ** ao iniciar ou encerrar uma RT. Toda atuação técnica é registrada em um **diário auditável** que protege o profissional em fiscalizações.
 
-A base técnica já está construída e validada: arquitetura **multi-tenant com isolamento rígido por RLS**, provisionamento automático de workspace no cadastro, limite regulatório de **6 RTs ativas** aplicado no banco, storage privado por tenant e um painel funcional com nove telas.
+A base técnica já está construída e validada: arquitetura **multi-tenant com isolamento rígido por RLS**, provisionamento automático de workspace no cadastro, a **regra do CRQ (até 6 empresas com RT em vigor por químico, em todos os planos)** aplicada no banco, storage privado por tenant e um painel funcional. Desde 10/12/2026 o produto deixou de ser só um sistema de RT e passou a ser o **portal do químico consultor**: além da RT (renda fixa), o químico controla **clientes e projetos avulsos com etapas** (renda variável: licença, AFE, parecer, FDS etc.) e conversa com uma **IA que conhece cada cliente** (ver §13.8 a §13.10 e RN-015 a RN-021).
 
 **Pedido à liderança:** aprovar a priorização do núcleo (gestão de RT + alertas automáticos + diário auditável) como **MVP comercializável** e liberar investimento na camada de **notificações externas (e-mail/push)** e na **geração de evidências em PDF** — os dois vetores que convertem a proposta de valor "à prova de esquecimento" em receita recorrente.
 
@@ -146,7 +146,12 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 
 ### Dentro do Escopo
 - Cadastro e gestão de Responsabilidades Técnicas (empresa, CNPJ, documento, vigência, regional).
-- Limite de 6 RTs ativas por workspace, exposto na UI.
+- Regra do CRQ: até 6 empresas com RT em vigor por químico (número ajustável só pelo superadmin), igual em todos os planos, exposta na UI como "x de 6".
+- Clientes (empresas ou pessoas atendidas) com ficha única: RT, projetos, histórico, documentos e IA do cliente.
+- Projetos avulsos (renda variável) com etapas montadas pelo químico, trava com motivo, % concluído e modelo de etapas por serviço.
+- IA do cliente e da carteira (conversa salva por químico, contexto montado no servidor).
+- Honorários: mensal da RT (renda fixa) e valor dos projetos (renda variável), com visão fixa × variável no Dashboard e no Financeiro.
+- Limites do plano: apenas químicos no escritório e pedidos à IA por mês; clientes e projetos sem limite.
 - Alertas automáticos: comunicação ao CRQ (criação/cancelamento) e vencimento (30 e 7 dias).
 - Diário técnico auditável com evidências (anexos).
 - Checklist de conformidade por empresa (0–100%).
@@ -158,7 +163,9 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 ### Fora do Escopo (nesta fase)
 - Integração direta com sistemas do CRQ / envio automatizado da comunicação.
 - Assinatura digital de documentos.
-- Emissão de notas fiscais / gestão financeira do profissional.
+- Emissão de notas fiscais e cobrança automática (o Financeiro registra honorários e recebimentos, mas não emite nota nem cobra).
+- Etapas prontas de serviços regulados (AFE, licença etc.): a plataforma não afirma etapas regulatórias; quem monta é o químico (ver RN-016 e RN-019).
+- ~~Aba de gestão para o superadmin cadastrar o catálogo de serviços e os modelos padrão de etapas~~ (entregue em 10/12/2026: Gestão → Serviços).
 - Aplicativo mobile nativo (a app é web responsiva).
 - Camada de notificações externas (e-mail/push/SMS) — **planejada como investimento** (ver §21/§23), hoje há apenas alertas in-app.
 
@@ -166,7 +173,8 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 
 ## 10. Premissas
 
-- O limite de 6 RTs ativas reflete a regra prática do CRQ aplicável ao público-alvo.
+- O limite de 6 empresas com RT por químico é regra do CRQ, informada pela validação com um químico consultor do mercado, e vale igual para todos; ainda falta confirmar se é idêntica em todos os CRQs regionais (ver §19). O número fica em configuração do produto, não no plano.
+- O químico consultor tem duas frentes de renda (RT recorrente e projetos avulsos) e hoje controla os projetos fora de qualquer sistema; o diferencial é concentrá-los com etapas e IA.
 - A comunicação ao CRQ tem prazo de ~24h e é responsabilidade do profissional; o sistema gera o alerta, mas não substitui o envio.
 - Os profissionais têm disposição a pagar por uma ferramenta que reduza risco de multa.
 - Decisão de produto (12/07/2026): adotar o **Supabase remoto (Cloud)** como ambiente de referência e abandonar o modo local via CLI. **Pendente:** o projeto remoto ainda não foi criado/linkado — até a conclusão de `supabase link`/`db push` (RTQ-4), não há ambiente operacional validado ponta a ponta.
@@ -204,7 +212,7 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 - **Problema Resolvido:** dispersão em planilhas e perda de controle sobre vigências.
 - **Fluxo de Alto Nível:** cadastrar RT (empresa, CNPJ, documento, vigência, regional) → status inicial → acompanhamento na carteira.
 - **Valor de Negócio:** visão única e confiável da capacidade e das obrigações.
-- **Diferencial:** limite regulatório de 6 RTs ativas aplicado no banco e exposto como "X de 6".
+- **Diferencial:** regra do CRQ (até 6 empresas com RT por químico) aplicada no banco e exposta como "X de 6" (ver RN-001).
 
 ### 13.2 Alertas Automáticos
 - **Objetivo:** impedir que prazos e comunicações sejam esquecidos.
@@ -252,6 +260,27 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 - **Diferencial:** não é um relatório em PDF genérico — é um pacote estruturado combinando três fontes de evidência já existentes no produto (diário, documentos, comunicações), pensado especificamente para o momento de defesa perante o CRQ. É um refinamento mais afiado do investimento em "geração de relatório em PDF" já previsto em §21/§23.
 - **Pendência crítica:** o formato do kit precisa de validação com um especialista do CRQ antes de ser posicionado como "prova" com valor jurídico real — sem essa validação, o risco é entregar um PDF bem formatado mas sem força probatória de fato (ver §19).
 
+### 13.8 Clientes e Projetos (renda variável)
+- **Objetivo:** dar ao químico consultor um lugar só para tudo o que faz por cada empresa: RT (renda fixa) e serviços avulsos (renda variável).
+- **Problema Resolvido:** os projetos avulsos (licença sanitária, AFE Anvisa, parecer técnico, FDS, água de poço, piscina) são os mais difíceis de controlar: andam por etapas, travam em alguma e hoje ficam em anotações soltas.
+- **Fluxo de Alto Nível:** cadastrar o cliente → criar o projeto escolhendo o serviço → montar as etapas (ou partir do modelo salvo) → marcar o que foi feito, travar com motivo quando parar → concluir quando todas as etapas estiverem feitas. O Dashboard mostra projetos travados e etapas da semana.
+- **Valor de Negócio:** o consultor vê onde cada projeto parou e por quê, e quanto da renda é fixa e quanto é variável; sem limite de clientes nem de projetos em nenhum plano.
+- **Diferencial:** as etapas são do químico (a plataforma não inventa etapas regulatórias) e viram modelo reutilizável do serviço (RN-015 a RN-019).
+
+### 13.9 IA do Cliente e da Carteira
+- **Objetivo:** substituir o "agente de IA genérico por empresa" por uma IA que já conhece o cliente.
+- **Problema Resolvido:** hoje o químico alimenta manualmente um agente por cliente para perguntar "em que etapa está?" e "o que falta?".
+- **Fluxo de Alto Nível:** abrir a ficha do cliente (aba IA do cliente) ou a lista de Projetos (IA da carteira) → perguntar → o servidor monta o contexto com os dados do escritório → resposta salva na conversa do químico.
+- **Valor de Negócio:** economiza tempo de consulta e reforça a retenção (a IA melhora quanto mais o químico usa o portal).
+- **Diferencial:** o contexto vem do próprio portal (RTs, projetos, etapas e bloqueios, histórico, documentos, financeiro), não de texto colado (RN-020).
+
+### 13.10 Honorários: renda fixa × variável
+- **Objetivo:** mostrar quanto do faturamento vem da RT e quanto vem de projetos.
+- **Problema Resolvido:** o consultor não enxerga a composição da própria renda.
+- **Fluxo de Alto Nível:** informar o honorário mensal na RT e o valor combinado no projeto → lançar receitas ligadas ao cliente e à RT ou ao projeto → ver o resumo no Dashboard e em "Recebido no ano" no Financeiro.
+- **Valor de Negócio:** apoio à decisão de qual frente crescer.
+- **Diferencial:** a separação nasce do vínculo (RT = fixa, projeto = variável), sem classificação manual (RN-021).
+
 ---
 
 ## 14. Jornada de Alto Nível
@@ -260,7 +289,9 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 Cliente (Químico)  →  Ação                          →  Processamento (Sistema)                          →  Resultado
 ─────────────────    ───────────────────────────      ─────────────────────────────────────────────      ──────────────────────────────
 Novo usuário       →  Cria conta (nome, CRQ, e-mail) →  Provisiona workspace + perfil admin (trigger)     →  Workspace pronto, sem fricção
-Químico            →  Cadastra RT                     →  Valida limite de 6 ativas + gera alerta ao CRQ   →  RT na carteira + comunicação pendente
+Químico            →  Cadastra RT                     →  Valida a regra do CRQ (até 6 empresas) + liga ao cliente + gera alerta ao CRQ → RT na carteira + comunicação pendente
+Químico            →  Cria projeto e monta as etapas  →  Calcula % concluído; trava exige motivo; conclusão exige etapas feitas →  Projeto andando, travas visíveis no Dashboard
+Químico            →  Pergunta à IA do cliente        →  Monta o contexto no servidor e responde só com dados do escritório →  Resposta salva na conversa
 Sistema            →  Monitora vigência               →  Emite alertas de 30 e 7 dias                      →  Prazo antecipado, risco evitado
 Químico            →  Registra ação técnica           →  Grava no diário com anexos                        →  Evidência auditável acumulada
 Químico            →  Preenche checklist              →  Calcula progresso 0–100%                          →  Conformidade visível por empresa
@@ -271,22 +302,22 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ## 15. Regras de Negócio
 
-> Catálogo derivado de evidência real. As triggers, constraints e enums estão em `supabase/migrations/20260610085000_rtquimica_schema.sql`; a lógica de severidade e categorias em `src/lib/mappers.ts` e `src/`.
+> Catálogo derivado de evidência real. As triggers, constraints e enums estão em `supabase/migrations/` (base em `20260610085000_rtquimica_schema.sql`; portal do químico em `20261210090000` a `20261210090300`); a lógica de severidade, categorias e projetos em `src/lib/mappers.ts`, `src/lib/portal.ts` e `src/`.
 
-### RN-001 — Limite de 6 RTs em vigor por químico
-- **Objetivo:** limite do plano de assinatura (decisão do owner em 08/12/2026: é limitação de produto, não regra confirmada do CRQ; planos com outros limites virão depois).
-- **Descrição:** cada químico (não o escritório) pode ter no máximo 6 RTs em vigor, ou seja, com status `active` ou `pending`. A RT cadastrada pela tela nasce `pending` (falta comunicar o início ao CRQ), mas o vínculo já é do químico e conta.
-- **Gatilho:** inserção de RT, mudança de status ou troca de responsável (`user_id`).
-- **Entradas:** `user_id`, `status`.
-- **Condições:** o químico já tem 6 RTs `active`/`pending`.
-- **Processamento:** a trigger `enforce_active_rt_limit` conta as RTs em vigor do químico e bloqueia a 7ª (migration `20261208090000`, desde 08/12/2026; antes contava só `active` por escritório, e a 7ª cadastrada pela tela passava).
-- **Saídas:** exceção "Limite de 6 RTs em vigor por químico atingido (limite do plano). Encerre uma RT para cadastrar outra.", mostrada no aviso da tela; o Dashboard ("Limite do plano atingido") e o menu mostram "X de 6" contando ativas e pendentes.
-- **Exceções:** RTs `expired` ou `canceled` e RT sem responsável (`user_id` nulo) não contam.
+### RN-001 — Regra do CRQ: até 6 empresas com RT em vigor por químico
+- **Objetivo:** impedir que um químico assuma mais empresas com RT do que o CRQ permite. É regra regulatória, igual para todos os planos (decisão do owner em 10/12/2026; antes, desde 08/12/2026, era tratada como limite do plano).
+- **Descrição:** cada químico (não o escritório) pode ter RT em vigor, ou seja, com status `active` ou `pending`, em no máximo **N empresas distintas** (clientes distintos). Duas RTs da mesma empresa contam uma vez. N vale **6** (informado pela validação com um químico consultor do mercado), fica em configuração do produto (`platform_settings`, chave `crq_max_active_rts`, mínimo 1) e **só o superadmin altera**, no painel "Regra do CRQ" de Gestão › Planos. A RT cadastrada pela tela nasce `pending` (falta comunicar o início ao CRQ), mas o vínculo já é do químico e conta.
+- **Gatilho:** inserção de RT, ou mudança de status, responsável (`user_id`) ou cliente (`client_id`).
+- **Entradas:** `user_id`, `status`, `client_id`, valor de `crq_max_active_rts`.
+- **Condições:** a RT passa a contar para o químico (nova em vigor, reaberta, trocada de responsável ou de cliente) e ele já tem RT em vigor em N outras empresas.
+- **Processamento:** a trigger `rt_crq_limit` (função `enforce_crq_rt_limit`, migration `20261210090100_regra_crq.sql`) conta os clientes distintos com RT em vigor do químico, exceto o da RT em edição, e bloqueia a empresa seguinte. Roda depois da `link_rt_client` (RN-015), que define o cliente. A função `meus_limites()` devolve N para a tela mostrar "x de N" no menu, no Dashboard, na Equipe e na Assinatura.
+- **Saídas:** exceção "O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.", mostrada no aviso da tela; o Dashboard ("Empresas com RT x de N") e o menu mostram o uso.
+- **Exceções:** RTs `expired` ou `canceled` e RT sem responsável (`user_id` nulo) não contam. Baixar N não apaga nada nem trava a edição das RTs existentes (editar sem mudar status, responsável ou cliente não é conferido): só barra RT nova ou troca de empresa/responsável.
 - **Criticidade:** Alta.
-- **Impacto Financeiro:** evita exposição a irregularidade por excesso de RTs.
-- **Impacto Operacional:** define a capacidade máxima do profissional.
-- **Impacto Regulatório:** aderência à regra do CRQ.
-- **Evidência:** `enforce_active_rt_limit` / trigger `enforce_rt_limit`.
+- **Impacto Financeiro:** evita exposição a irregularidade por excesso de RTs; como não depende do plano, não é motivo de upgrade.
+- **Impacto Operacional:** define a capacidade máxima do profissional em empresas simultâneas.
+- **Impacto Regulatório:** aderência à regra do CRQ (a confirmação de que vale igual em todos os CRQs regionais está em aberto, §19).
+- **Evidência:** `supabase/migrations/20261210090100_regra_crq.sql` (trigger `rt_crq_limit`, tabela `platform_settings`, funções `crq_max_active_rts()` e `meus_limites()`); `src/lib/portal.ts` (`empresasComRt`); `src/components/gestao-planos.tsx` (painel Regra do CRQ). **Histórico:** a trigger `enforce_active_rt_limit` (migration `20261208090000`) contava RTs por químico com o número vindo do plano (`plan_limits.rts_per_chemist`); foi removida e o campo saiu de `plan_limits` e `tenants`.
 
 ### RN-002 — Alerta automático de comunicação ao CRQ
 - **Objetivo:** garantir a comunicação obrigatória ao CRQ ao iniciar/encerrar RT.
@@ -354,9 +385,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Gatilho:** criação/atualização da RT.
 - **Entradas:** `status`.
 - **Condições:** valor pertencente ao enum `rt_status`.
-- **Processamento:** `active` e `pending` contam para o limite (RN-001). Desde 08/12/2026 o status segue a comunicação do início ao CRQ (gatilho `a_sincronizar_status_rt`, migration `20261208090000`): início comunicado = `active`, não comunicado = `pending`. Comunicar deixa Ativa; desfazer a comunicação volta para Pendente. O cadastro tem a opção "O início desta RT já foi comunicado ao CRQ" (RT em andamento): nasce Ativa e sem o alerta de 24 h da RN-002.
+- **Processamento:** `active` e `pending` contam para a regra do CRQ (RN-001). Desde 08/12/2026 o status segue a comunicação do início ao CRQ (gatilho `a_sincronizar_status_rt`, migration `20261208090000`): início comunicado = `active`, não comunicado = `pending`. Comunicar deixa Ativa; desfazer a comunicação volta para Pendente. O cadastro tem a opção "O início desta RT já foi comunicado ao CRQ" (RT em andamento): nasce Ativa e sem o alerta de 24 h da RN-002.
 - **Editar RT** (menu ⋮ "Editar RT", regras em `src/lib/edicao-rt.ts`): antes da comunicação, tudo livre e sem registro; depois, observações livres e os demais campos com registro automático no diário (antes → depois); empresa, CNPJ e regional pedem a confirmação "O CRQ foi comunicado com os dados antigos"; mudar a data de início mostra aviso. RT encerrada só muda observações. Editar não muda status nem responsável.
-- **Desfazer encerramento** (menu ⋮ ou arrastar no quadro do CRQ): só enquanto o encerramento não foi comunicado ao CRQ; respeita o limite (RN-001), volta Ativa ou Pendente conforme o início, fecha o alerta do encerramento e registra no diário. Encerramento já comunicado não volta: cadastra-se nova RT.
+- **Desfazer encerramento** (menu ⋮ ou arrastar no quadro do CRQ): só enquanto o encerramento não foi comunicado ao CRQ; respeita a regra do CRQ (RN-001), volta Ativa ou Pendente conforme o início, fecha o alerta do encerramento e registra no diário. Encerramento já comunicado não volta: cadastra-se nova RT.
 - **CNPJ:** inválido barra o cadastro; o CNPJ alfanumérico da Receita (julho/2026) é aceito. Consulta à Receita fora do ar ou "não achado" não barra.
 - **Saídas:** status mapeado para a UI (Ativa/Pendente/Vencida/Cancelada).
 - **Exceções:** vigência antes do início é recusada (formulário e check `technical_responsibilities_vigencia_apos_inicio`).
@@ -443,18 +474,18 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-012 — Planos e trial
 - **Objetivo:** monetizar via assinatura com conversão de baixo atrito.
-- **Descrição:** planos `basic`, `pro`, `enterprise`; novos workspaces iniciam em `basic`; trial de 7 dias sem cartão.
-- **Gatilho:** criação/atualização do tenant.
-- **Entradas:** `plan`.
+- **Descrição:** planos `basic`, `pro`, `enterprise` e `custom` (personalizado, sob consulta); novos workspaces iniciam em `basic`; trial de 7 dias sem cartão. **O limite do plano é só de dois itens:** químicos no escritório e pedidos à IA por químico no mês (nulo = sem limite). **Clientes e projetos não têm limite em nenhum plano, e o número de empresas com RT não é do plano (é a regra do CRQ, RN-001).** Os limites de cada plano ficam em `plan_limits`, editáveis pela gestão (aba Planos); o `custom` guarda os seus em `tenants`.
+- **Gatilho:** criação/atualização do tenant; edição dos limites na gestão.
+- **Entradas:** `plan`, limites de químicos e de pedidos à IA.
 - **Condições:** valor pertencente ao enum `plan_type`.
-- **Processamento:** default `basic` no provisionamento; trial gerido no go-to-market.
+- **Processamento:** default `basic` no provisionamento; trial gerido no go-to-market; `limites_do_escritorio()` e `meus_limites()` devolvem plano, pedidos à IA, químicos, cobrança manual e N da regra do CRQ (migration `20261210090100_regra_crq.sql`).
 - **Saídas:** tenant com plano associado.
 - **Exceções:** nenhuma.
 - **Criticidade:** Média.
 - **Impacto Financeiro:** direto (receita recorrente).
 - **Impacto Operacional:** define pacotes de valor.
 - **Impacto Regulatório:** nenhum.
-- **Evidência:** enum `plan_type`; default `'basic'` em `tenants`/`handle_new_user`; trial em `docs/HANDOFF_FRONTEND.md`. **Nota:** a duração do trial (7 dias) é regra comercial documentada, ainda não codificada no schema.
+- **Evidência:** enum `plan_type` (+ `custom`, migration `20261209110000`); tabela `plan_limits` (migration `20261209110100`, campo de RTs removido em `20261210090100`); default `'basic'` em `tenants`/`handle_new_user`; trial em `docs/HANDOFF_FRONTEND.md`. **Nota:** a duração do trial (7 dias) é regra comercial documentada, ainda não codificada no schema.
 
 ### RN-013 — Provisionamento automático de workspace
 - **Objetivo:** onboarding sem fricção.
@@ -486,11 +517,116 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Regulatório:** sigilo e segregação de acesso.
 - **Evidência:** enum `app_role`; policies por papel; visibilidade condicional descrita em `docs/CONHECIMENTO.md` e `docs/HANDOFF_FRONTEND.md`.
 
+### RN-015 — Cliente como centro do cadastro
+- **Objetivo:** organizar tudo o que o químico faz por empresa ou pessoa atendida e ligar a RT ao cadastro correto.
+- **Descrição:** cliente é a empresa (CNPJ, inclusive o alfanumérico) ou a pessoa (CPF) que o químico atende; também existe cliente sem documento (RT antiga sem documento aproveitável). RT, projetos, histórico (diário técnico), documentos e lançamentos financeiros penduram no cliente. O documento é único por escritório. **Não há limite de clientes em nenhum plano.**
+- **Gatilho:** cadastro de cliente; cadastro ou edição de RT; registro de diário, documento ou lançamento financeiro.
+- **Entradas:** documento (só letras e dígitos, em maiúsculas), nome, dados de contato e atividade; `client_id` ou CNPJ da RT.
+- **Condições:** o cliente tem de ser do mesmo escritório; com documento, `document_kind` é `cnpj` ou `cpf`; sem documento, `none`.
+- **Processamento:** a trigger `link_rt_client` liga a RT ao cliente: com `client_id`, copia nome e documento do cliente para a RT (as colunas `company_*` da RT continuam existindo como cópia); só com o CNPJ, acha o cliente pelo documento ou cria um novo, e ao editar o CNPJ religa. A `fill_client_from_rt` completa o cliente do diário, dos documentos e dos lançamentos pela RT ou pelo projeto e barra cliente de outro escritório.
+- **Saídas:** ficha do cliente com as abas Resumo, RT, Projetos, Histórico, Documentos e IA do cliente; busca geral acha clientes.
+- **Exceções:** erro "Cliente não encontrado neste escritório." ou "O projeto é de outro cliente."; cliente com RT não pode ser excluído (`on delete restrict`); excluir cliente sem RT apaga seus projetos, histórico e documentos (`on delete cascade`).
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** base da visão de renda por cliente (RN-021).
+- **Impacto Operacional:** elimina o texto digitado da empresa em cada RT e mantém um cadastro único.
+- **Impacto Regulatório:** a empresa do cliente é a unidade de contagem da regra do CRQ (RN-001).
+- **Evidência:** `supabase/migrations/20261210090000_clientes.sql` (tabela `clients`, `normalize_document`, `link_rt_client`, `fill_client_from_rt`); `src/components/clientes.tsx`.
+
+### RN-016 — Projeto avulso (renda variável) e % concluído
+- **Objetivo:** controlar os serviços avulsos do químico consultor (licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço, piscina e outros) por cliente.
+- **Descrição:** projeto é um serviço do catálogo, da plataforma ou do próprio escritório, para um cliente, com responsável, título, valor combinado e observação de cobrança (opcionais), início e prazo. Status `active`, `done` ou `canceled`. A RT não é um tipo de projeto: tem regras próprias (RN-001, RN-002, RN-006). **Não há limite de projetos em nenhum plano.** O **% concluído** é calculado (etapas concluídas ÷ total, arredondado; sem etapas = 0%; todas as etapas pesam igual) e a situação exibida é Em andamento, Travado, Atrasado (prazo vencido), Concluído ou Cancelado. Nada disso é digitado.
+- **Gatilho:** criação ou edição de projeto ou de etapa.
+- **Entradas:** cliente, serviço, título, etapas, datas e valor.
+- **Condições:** cliente do mesmo escritório; serviço da plataforma ou do mesmo escritório.
+- **Processamento:** a trigger `check_project` valida cliente e serviço, marca `done_at` e `canceled_at`; o cálculo de % e situação está em `src/lib/portal.ts`.
+- **Saídas:** lista de projetos por situação e serviço, ficha com etapas, histórico e documentos do projeto; Dashboard com renda variável em andamento, projetos travados e etapas da semana (prazos até 7 dias e vencidos).
+- **Exceções:** "Cliente não encontrado neste escritório."; "Serviço não encontrado no catálogo."; cancelar é sempre possível e a data fica registrada; projeto concluído ou cancelado pode ser reaberto.
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** projetos são a renda variável do consultor (RN-021).
+- **Impacto Operacional:** substitui o controle por anotações soltas.
+- **Impacto Regulatório:** nenhum; a plataforma não afirma etapas regulatórias.
+- **Evidência:** `supabase/migrations/20261210090200_projetos.sql` (tabelas `service_types`, `projects`, gatilho `check_project`; catálogo inicial da plataforma de sete serviços); `src/lib/portal.ts`; `src/components/projetos.tsx`; `src/components/pages.tsx` (Dashboard).
+
+### RN-017 — Etapas montadas pelo químico e trava com motivo
+- **Objetivo:** mostrar onde cada projeto parou e por quê, sem a plataforma inventar o roteiro do serviço.
+- **Descrição:** as etapas de cada projeto são montadas **pelo químico** (a plataforma não traz etapas prontas de AFE, licença ou outro serviço). Cada etapa tem posição, nome, prazo opcional e status `todo`, `doing`, `blocked` ou `done`. **Travar uma etapa exige informar o motivo.** O projeto é "travado" quando tem uma etapa travada; a tela mostra em que etapa parou, o motivo e desde quando, e o motivo alimenta a IA do cliente.
+- **Gatilho:** criação ou edição de etapa (marcar, travar, destravar, renomear, reordenar).
+- **Entradas:** nome, status, prazo, motivo da trava.
+- **Condições:** etapa com status `blocked` precisa de motivo preenchido.
+- **Processamento:** a constraint `project_stages_travada_tem_motivo` impede trava sem motivo; a trigger `check_project_stage` confere que a etapa é do escritório do projeto, grava `blocked_at` e `done_at` e limpa motivo e data ao destravar.
+- **Saídas:** etapa travada visível na lista de projetos, na ficha, no Dashboard (Projetos travados) e no contexto da IA.
+- **Exceções:** "Projeto não encontrado neste escritório."; etapa sem motivo é recusada pelo banco.
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** projeto travado é receita variável parada.
+- **Impacto Operacional:** dá visibilidade do gargalo (a maior dor relatada pelo químico consultor).
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261210090200_projetos.sql` (`project_stages`, constraint e `check_project_stage`); `src/components/projetos.tsx` (modal "Travar etapa").
+
+### RN-018 — Conclusão do projeto só com todas as etapas feitas
+- **Objetivo:** impedir projeto marcado como concluído com etapa pendente.
+- **Descrição:** um projeto só passa a `done` se todas as suas etapas estiverem `done`. Ao concluir, grava a data de conclusão; ao reabrir, limpa.
+- **Gatilho:** mudança de status do projeto para `done`.
+- **Entradas:** status do projeto e das etapas.
+- **Condições:** existe etapa com status diferente de `done`.
+- **Processamento:** a trigger `check_project` conta as etapas pendentes e recusa a conclusão. A tela só habilita "Concluir projeto" quando há ao menos uma etapa e todas estão feitas.
+- **Saídas:** exceção "Ainda há N etapa(s) para concluir. Conclua todas as etapas antes de concluir o projeto."
+- **Exceções:** cancelar não exige etapas feitas. O banco aceita concluir projeto sem nenhuma etapa; a tela não oferece essa saída.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** indireto (projeto concluído com pendência distorce a renda realizada).
+- **Impacto Operacional:** garante histórico fiel do que foi entregue.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261210090200_projetos.sql` (`check_project`); `src/lib/portal.ts` (`podeConcluir`).
+
+### RN-019 — Modelo de etapas do serviço
+- **Objetivo:** evitar remontar as mesmas etapas a cada projeto do mesmo serviço.
+- **Descrição:** o químico pode guardar as etapas de um projeto como **modelo do serviço**. No próximo projeto do mesmo serviço, as etapas já vêm preenchidas e ele edita. Cada escritório tem um modelo por serviço. Existe espaço para um modelo padrão da plataforma (`tenant_id` nulo), usado quando o escritório não tem o seu, que o superadmin cadastra em **Gestão → Serviços** (etapas padrão, uma por linha). Nenhum modelo padrão vem cadastrado: as etapas típicas aguardam a validação do químico consultor.
+- **Gatilho:** "Guardar estas etapas como modelo" na criação do projeto ou "Salvar etapas como modelo do serviço" no menu da ficha; criação de projeto.
+- **Entradas:** serviço e lista de nomes de etapas (de 1 a 40).
+- **Condições:** modelo do escritório tem prioridade sobre o da plataforma.
+- **Processamento:** grava ou atualiza `service_stage_templates` do escritório; a criação de projeto lê o modelo e preenche as etapas editáveis.
+- **Saídas:** projeto novo já com as etapas do modelo.
+- **Exceções:** sem modelo, o químico escreve as etapas dele.
+- **Criticidade:** Baixa.
+- **Impacto Financeiro:** indireto (ganho de produtividade).
+- **Impacto Operacional:** padroniza o roteiro de cada serviço no escritório.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261210090200_projetos.sql` (`service_stage_templates`); `src/lib/portal-dados.ts`; `src/components/projetos.tsx` (`ProjetoModal`).
+
+### RN-020 — IA do cliente e da carteira
+- **Objetivo:** responder ao químico "em que etapa está?", "o que falta?" e "o que fiz neste cliente?" com base nos dados dele.
+- **Descrição:** a IA do cliente (`cliente_conversar`) conhece um cliente (dados, RTs, projetos com etapas e bloqueios, histórico recente, documentos, financeiro); a IA da carteira (`carteira_conversar`) responde sobre todos os clientes e projetos do químico. **A conversa é pessoal: cada químico lê e apaga só a sua**, e fica salva por cliente. A IA só usa os dados fornecidos e não inventa etapas, datas, valores, normas, prazos legais nem exigências de órgãos; quando não sabe, diz que não sabe. Cada pedido conta no limite mensal de pedidos à IA do plano (RN-012); resposta que falha ou vem fora do formato não conta.
+- **Gatilho:** pergunta na aba "IA do cliente" ou na IA da carteira (lista de Projetos).
+- **Entradas:** `client_id` (ausente na carteira) e a pergunta; o navegador não manda contexto.
+- **Condições:** químico autenticado e dentro dos limites mensal e por minuto de pedidos.
+- **Processamento:** a função `ia` (`prepararConversa`) monta o contexto no servidor a partir do escritório do químico, trata os dados como informação e não como instrução, usa as últimas mensagens da conversa e grava pergunta e resposta em `ai_messages` com a chave de serviço. Prompt e modelo ficam configuráveis na aba IA da gestão.
+- **Saídas:** resposta exibida na conversa e salva.
+- **Exceções:** "Você usou todos os pedidos à IA deste mês."; "Muitos pedidos seguidos. Espere um minuto e tente de novo."
+- **Criticidade:** Média.
+- **Impacto Financeiro:** custo variável por pedido, controlado pelo limite do plano.
+- **Impacto Operacional:** substitui o agente de IA genérico montado à mão por cliente.
+- **Impacto Regulatório:** a IA não afirma regra regulatória; o químico segue responsável pela decisão.
+- **Evidência:** `supabase/migrations/20261210090300_ia_cliente.sql` (`ai_messages`, operações em `ai_operation_settings`); `supabase/functions/_shared/ia-cliente.ts`; `supabase/functions/ia/index.ts` (`prepararConversa`); `src/components/conversa-ia.tsx`.
+
+### RN-021 — Honorário fixo × variável
+- **Objetivo:** mostrar ao químico quanto da renda vem da RT (fixa) e quanto vem de projetos (variável).
+- **Descrição:** a RT guarda o **honorário mensal** (opcional, não negativo): a renda fixa. O projeto guarda o **valor combinado** (opcional): a renda variável. No Financeiro, o lançamento de receita aponta o cliente e, a escolher, a RT (renda fixa), um projeto (renda variável) ou nenhum dos dois (avulsa). O Dashboard mostra a **renda fixa por mês** (soma dos honorários das RTs **ativas**; RT pendente não entra), as RTs sem honorário informado e a **renda variável em andamento** (valor combinado dos projetos em andamento). O Financeiro mostra "Recebido no ano" separado em RT (fixa), projetos (variável) e avulsa. São valores de acompanhamento: o produto não emite nota nem cobra.
+- **Gatilho:** cadastro de RT, projeto ou lançamento; abertura do Dashboard ou do Financeiro.
+- **Entradas:** honorário mensal da RT, valor do projeto, lançamentos com cliente, RT e projeto.
+- **Condições:** valores em centavos, não negativos; lançamento com projeto tem de ser do mesmo cliente do projeto.
+- **Processamento:** `resumoRenda` em `src/lib/portal.ts` para o Dashboard; classificação por vínculo no Financeiro; `fill_client_from_rt` completa o cliente e barra projeto de outro cliente ("O projeto é de outro cliente.").
+- **Saídas:** cartões de renda fixa e variável no Dashboard e na ficha do cliente; linha "Recebido no ano" no Financeiro.
+- **Exceções:** RT ou projeto sem valor informado não entra na soma.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** apoio à decisão sobre qual frente crescer; não movimenta dinheiro.
+- **Impacto Operacional:** dispensa planilha paralela de honorários.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261210090000_clientes.sql` (`monthly_fee_cents`, `client_id` em `financial_entries`); `supabase/migrations/20261210090200_projetos.sql` (`price_cents`, `project_id`); `src/lib/portal.ts`; `src/components/financeiro.tsx`; `src/components/pages.tsx`.
+
 ### Tabela-resumo das Regras de Negócio
 
 | ID | Nome | Área | Criticidade |
 |---|---|---|---|
-| RN-001 | Limite de 6 RTs em vigor por químico | Regulatória / Capacidade | Alta |
+| RN-001 | Regra do CRQ: até 6 empresas com RT em vigor por químico | Regulatória / Capacidade | Alta |
 | RN-002 | Alerta automático de comunicação ao CRQ | Regulatória / Alertas | Alta |
 | RN-003 | Alertas de vencimento (30 e 7 dias) | Alertas | Alta |
 | RN-004 | Severidade dos alertas | Experiência / Alertas | Média |
@@ -504,6 +640,13 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | RN-012 | Planos e trial | Monetização | Média |
 | RN-013 | Provisionamento automático de workspace | Onboarding | Alta |
 | RN-014 | Papéis e controle de acesso (RBAC) | Segurança | Alta |
+| RN-015 | Cliente como centro do cadastro | Domínio / Cadastro | Alta |
+| RN-016 | Projeto avulso (renda variável) e % concluído | Domínio / Projetos | Alta |
+| RN-017 | Etapas montadas pelo químico e trava com motivo | Domínio / Projetos | Alta |
+| RN-018 | Conclusão do projeto só com todas as etapas feitas | Domínio / Projetos | Média |
+| RN-019 | Modelo de etapas do serviço | Produtividade | Baixa |
+| RN-020 | IA do cliente e da carteira | Inteligência / Custo | Média |
+| RN-021 | Honorário fixo × variável | Financeiro / Métricas | Média |
 
 ---
 
@@ -511,9 +654,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Papel | Responsabilidade | Permissões |
 |---|---|---|
-| `superadmin` | Dono do SaaS | Visão global de todos os tenants, métricas e receita; sobrepõe o isolamento. |
+| `superadmin` | Dono do SaaS | Visão global de todos os tenants, métricas e receita; sobrepõe o isolamento. Único que altera a regra do CRQ (RN-001), os limites dos planos e o catálogo/modelos da plataforma. |
 | `tenant_admin` | Contratante principal do workspace | Gerencia workspace, assinatura e membros; acesso à Administração. |
-| `tenant_member` | Químico atuante | Registra RTs, ações e conformidade; sem privilégios administrativos. |
+| `tenant_member` | Químico atuante | Registra RTs, ações e conformidade; vê e edita os clientes e projetos do escritório e conversa com a IA (cada um vê só as próprias conversas); sem privilégios administrativos. |
 | `tenant_external_client` | Empresa contratante | Somente leitura de um portal de acompanhamento. |
 
 ---
@@ -541,7 +684,11 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Decisão | Justificativa | Impacto |
 |---|---|---|
 | Priorizar o núcleo (RT + alertas + diário) como MVP | É onde está a proposta de valor e a disposição a pagar | Foco de investimento e go-to-market |
-| Aplicar o limite de 6 RTs no banco (trigger) | Garantir a regra do CRQ de forma inviolável | Segurança regulatória |
+| Aplicar a regra do CRQ (até 6 empresas com RT por químico) no banco (trigger) | Garantir a regra de forma inviolável | Segurança regulatória |
+| Separar a regra do CRQ do limite do plano (10/12/2026) | Número de empresas com RT é regra regulatória, igual para todos; o plano deixa de vender "mais RTs" e limita só químicos no escritório e pedidos à IA | RN-001 e RN-012 mudam; o plano Personalizado não pode prometer mais RTs por químico |
+| Clientes e projetos sem limite em nenhum plano (10/12/2026) | Não penalizar o consultor que cresce a carteira; custo real está na IA e na equipe | Monetização por químicos e pedidos à IA |
+| O químico monta as etapas dos projetos; a plataforma não traz etapas de AFE, licença etc. (10/12/2026) | Não afirmar etapa regulatória sem validação; o modelo vira padrão só depois de validado com o químico consultor | RN-016, RN-017, RN-019; modelos padrão da plataforma ficam para depois |
+| Reposicionar o produto como portal do químico consultor, com projetos e IA por cliente (10/12/2026) | A RT é só uma das frentes de renda do consultor; projetos avulsos e controle por etapas são a dor mais forte | Nova camada de valor (§13.8 a §13.10); landing e SEO ainda com texto de RT |
 | Isolamento por RLS em todas as tabelas | Confiança e conformidade (LGPD/sigilo) | Base do modelo multi-tenant |
 | Adotar Supabase remoto como ambiente de referência | Simplificar operação e validação (12/07/2026) | Fluxo local via CLI abandonado; projeto remoto ainda não criado/linkado (pendente — RTQ-4) |
 | Provisionar workspace automaticamente no cadastro | Reduzir atrito de onboarding | Melhora ativação |
@@ -557,7 +704,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | O formato do Kit de Defesa em Fiscalização (§13.7) tem valor jurídico/probatório real perante uma fiscalização do CRQ? | Produto + especialista jurídico/CRQ | Validar o formato do export com um especialista do CRQ antes de posicionar o kit como "prova" — sem essa validação, vira apenas um PDF bem formatado, sem força probatória |
 | Qual provedor de e-mail/push para as notificações externas? | Produto + Engenharia | Avaliar opções e custo |
 | Como implementar o disparo automático dos alertas de vencimento (RN-003)? Hoje **não existe geração alguma do registro `vencimento_30`/`vencimento_7`** — nem trigger, nem `pg_cron`, nem edge function no backend; o único cálculo (`daysUntil()`) é client-side, sob demanda, só quando o usuário abre o Dashboard, e não persiste nada em `alerts` (evidência em RN-003). A lacuna é mais fundamental do que "falta canal externo (e-mail/push)": falta o próprio motor de disparo temporal interno. | Engenharia | Definir e implementar o mecanismo de disparo (cron/edge function) que insira os registros em `alerts`; leitura complementar em `docs/ANALISE_VIABILIDADE_VISAO_DE_PRODUTO.md` |
-| O limite de 6 RTs é por workspace ou por profissional em assessorias? | Produto | Validar regra com especialista do CRQ |
+| O limite de 6 empresas vale igual em todos os CRQs regionais? Uma empresa pode ter mais de um RT ao mesmo tempo? (Hoje: por químico, contando empresas distintas.) | Produto | Validar com o químico consultor e com os CRQs |
+| Quais são os serviços e as etapas típicas de cada serviço (licença sanitária, AFE, parecer, FDS, água de poço, piscina)? Como se cobra um projeto (valor fechado, por etapa, por hora)? Há prazos e renovações a alertar? | Produto | Coletar com o químico consultor; as etapas viram modelo padrão da plataforma (RN-019) e exigem a aba de gestão do catálogo, ainda inexistente |
+| Etapa vencida e projeto travado devem virar alerta gravado (notificação, agenda)? Hoje só aparecem no Dashboard. | Produto + Engenharia | Decidir e, se sim, estender `alerts` |
 | A comunicação ao CRQ pode ser integrada/automatizada no futuro? | Produto | Investigar viabilidade regulatória |
 | A duração do trial (7 dias) será codificada no schema? | Produto + Engenharia | Definir onde reforçar a regra comercial |
 | Quando o projeto Supabase remoto (Cloud) será criado e linkado? | Engenharia | Executar `supabase link` + `db push` no remoto e revalidar RTQ-4 ponta a ponta |
@@ -574,6 +723,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Baixa adesão ao registro de ações | Média | Médio | Reduzir fricção (registro rápido + upload simples); reforçar o "porquê" (proteção) |
 | Feature creep (inflar escopo) | Alta | Médio | Congelar o núcleo como MVP; roadmap disciplinado |
 | Dependência de fornecedor (Supabase) | Baixa | Médio | Padrões abertos (Postgres) e portabilidade de dados |
+| Etapas e serviços sem validação do químico consultor | Média | Médio | A plataforma não traz etapas prontas; o químico monta; modelos padrão só após validação (RN-017, RN-019) |
+| IA responder algo incorreto sobre o cliente | Média | Alto | Contexto só com dados do escritório, instrução de não inventar norma/prazo, dado tratado como informação; decisão continua do químico (RN-020) |
+| Texto de venda desalinhado com a regra do CRQ (plano Personalizado promete "mais RTs por químico") | Alta | Médio | Corrigir o texto da landing; a regra vale igual para todos (RN-001) |
 
 ---
 
@@ -586,7 +738,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### Fase 2 — Expansão (colaboração e escala)
 - **Objetivos:** atender assessorias e ampliar o valor colaborativo.
-- **Funcionalidades:** múltiplos membros por workspace, portal do cliente aprimorado, POPs colaborativos (RN-010), conformidade avançada (RN-009).
+- **Funcionalidades:** múltiplos membros por workspace, portal do cliente aprimorado, POPs colaborativos (RN-010), conformidade avançada (RN-009). **Entregue em 10/12/2026 (portal do químico consultor):** clientes, projetos com etapas, honorário fixo × variável e IA do cliente e da carteira (RN-015 a RN-021). Também a aba **Serviços** na gestão (catálogo e etapas padrão). **Falta:** alertas gravados de etapa vencida e projeto travado, posicionamento da landing e do SEO como portal do químico.
 - **Resultado Esperado:** crescimento da base via assessorias e maior retenção.
 
 ### Fase 3 — Escala (inteligência e integrações)
@@ -626,6 +778,11 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Comunicação ao CRQ | Obrigação de comunicar início/fim de RT (prazo ~24h) — gera alerta. |
 | POP | Procedimento Operacional Padrão. |
 | Tenant / Workspace | Espaço isolado de um cliente (autônomo ou assessoria). |
+| Cliente | Empresa ou pessoa atendida pelo químico; a ficha reúne RT, projetos, histórico, documentos e IA (RN-015). |
+| Projeto | Serviço avulso para um cliente (licença sanitária, AFE, parecer, FDS etc.), com etapas; é a renda variável (RN-016). |
+| Etapa | Passo de um projeto, montado pelo químico; pode ficar travada, com motivo (RN-017). |
+| Renda fixa × variável | Fixa: honorário mensal das RTs ativas. Variável: valor dos projetos avulsos (RN-021). |
+| Regra do CRQ | Máximo de empresas com RT em vigor por químico (hoje 6), igual em todos os planos (RN-001). |
 | RBAC | Controle de acesso baseado em papéis. |
 | RLS | Row Level Security — isolamento de dados no Postgres por linha. |
 | Trial | Período de teste gratuito (7 dias, sem cartão). |
@@ -648,10 +805,11 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Data | Mudança |
 |---|---|
+| 10/12/2026 | **Portal do químico consultor** (curadoria de documentação, a partir das migrations `20261210090000` a `20261210090300` e do código de `src/` e `supabase/functions/`). **RN-001 reescrita:** deixa de ser limite do plano (RTs por químico, `enforce_active_rt_limit`, `plan_limits.rts_per_chemist`) e vira regra do CRQ por **empresas distintas**, igual em todos os planos, ajustável só pelo superadmin (`platform_settings.crq_max_active_rts`, trigger `rt_crq_limit`). **RN-012** passa a descrever que o plano limita só químicos e pedidos à IA. **Novas RN-015 a RN-021:** cliente, projeto e % concluído, etapas montadas pelo químico e trava com motivo, conclusão só com todas as etapas feitas, modelo de etapas do serviço, IA do cliente e da carteira, honorário fixo × variável. Ajustados §1, §9, §10, §13 (novos 13.8 a 13.10), §14, §16, §18, §19, §20, §21, §24. A RN-001 já havia mudado em 08/12/2026 (limite por químico no banco) sem registro neste changelog. |
 | 22/07/2026 | **Correção de evidência em RN-003** (curadoria de documentação): a nota anterior dava a entender que o alerta de vencimento (30/7 dias) já era gerado internamente e só faltava o canal externo (e-mail/push). Confirmado por leitura de código (`supabase/migrations/20260610085000_rtquimica_schema.sql`, `src/lib/format.ts`, `src/components/pages.tsx`) que **não existe geração alguma do registro `vencimento_30`/`vencimento_7`** — nem trigger, nem `pg_cron`, nem edge function; o único cálculo (`daysUntil()`) é client-side, sob demanda, no Dashboard, sem persistência em `alerts`. Questão em aberto (§19) reescrita para refletir essa lacuna mais fundamental. Achado originado em `docs/ANALISE_VIABILIDADE_VISAO_DE_PRODUTO.md` (análise consultiva do par-senior); esta atualização registra apenas o fato/evidência — a decisão de reordenar roadmap/prioridades (§18/§21/§23) permanece pendente de avaliação do owner. |
 | 20/07/2026 | Formalizada a proposta **Kit de Defesa em Fiscalização** (§6, §13.7, §18, §19, §21, §23) como diferencial/roadmap — **proposta, ainda sem implementação no código, sem RN associada**. Registrada a decisão de priorizar esse kit como refinamento do investimento em relatório PDF, reordenando a fila em relação às notificações externas (e-mail/push), e a questão em aberto sobre validação jurídica do formato do kit com especialista do CRQ. |
 | 12/07/2026 | Versão inicial do documento (Draft). |
 
 ---
 
-_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 22/07/2026). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._
+_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 10/12/2026). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._

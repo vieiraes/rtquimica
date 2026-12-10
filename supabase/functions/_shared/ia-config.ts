@@ -5,6 +5,7 @@
 import { PROMPT_FIXO_DIARIO, PROMPT_PADRAO_DIARIO } from "./ia-diario.ts";
 import { PROMPT_FIXO_RADAR, PROMPT_PADRAO_RADAR } from "./ia-radar.ts";
 import { PROMPT_FIXO_POP, PROMPT_PADRAO_POP } from "./ia-pop.ts";
+import { PROMPT_FIXO_CONVERSA, PROMPT_PADRAO_CARTEIRA, PROMPT_PADRAO_CLIENTE } from "./ia-cliente.ts";
 
 /** "none" desliga o raciocínio (thinking) da DeepSeek: mais rápido e barato. */
 export type Esforco = "none" | "low" | "high" | "max";
@@ -24,7 +25,7 @@ export function normalizarEsforco(valor: unknown, padrao: Esforco = "none"): Esf
   return ESFORCOS.includes(valor as Esforco) ? (valor as Esforco) : padrao;
 }
 
-export type OperacaoIa = "diario_redigir" | "radar_explicar" | "pop_adaptar";
+export type OperacaoIa = "diario_redigir" | "radar_explicar" | "pop_adaptar" | "cliente_conversar" | "carteira_conversar";
 
 export interface DefinicaoOperacao {
   id: OperacaoIa;
@@ -66,6 +67,24 @@ export const OPERACOES_IA: DefinicaoOperacao[] = [
     padrao: PROMPT_PADRAO_POP,
     fixo: PROMPT_FIXO_POP,
     maxTokens: 2500,
+  },
+  {
+    id: "cliente_conversar",
+    rotulo: "IA do cliente",
+    onde: "Clientes › ficha do cliente › aba \"IA do cliente\"",
+    dica: "Responde sobre o andamento lendo os dados do cliente: sem raciocínio já resolve; baixo ajuda em perguntas que cruzam muitos projetos.",
+    padrao: PROMPT_PADRAO_CLIENTE,
+    fixo: PROMPT_FIXO_CONVERSA,
+    maxTokens: 1500,
+  },
+  {
+    id: "carteira_conversar",
+    rotulo: "IA da carteira",
+    onde: "Projetos › botão \"Perguntar à IA\"",
+    dica: "Lê todos os clientes e projetos: raciocínio baixo deixa as respostas sobre a carteira mais cuidadosas.",
+    padrao: PROMPT_PADRAO_CARTEIRA,
+    fixo: PROMPT_FIXO_CONVERSA,
+    maxTokens: 2000,
   },
 ];
 

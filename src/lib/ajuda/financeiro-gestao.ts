@@ -45,7 +45,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "tela",
         imagem: "financeiro",
         legenda:
-          "Olhe os quatro cartões no alto (recebido no mês, a receber, em atraso e recebido no ano) e a lista “Honorários por empresa”, com a situação de cada cobrança.",
+          "Olhe os quatro cartões no alto (recebido no mês, a receber, em atraso e recebido no ano) e a lista “Honorários por cliente”, com a situação de cada cobrança. Logo abaixo do título da lista, a linha “Recebido no ano” separa o que veio de RT (renda fixa) e de projetos (renda variável).",
       },
       {
         tipo: "passos",
@@ -53,9 +53,10 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         passos: [
           "No menu lateral, clique em **Financeiro**.",
           "Na aba **Honorários**, clique no botão azul **Novo honorário** (canto superior direito).",
-          "No campo **Empresa**, escolha a empresa que paga. A lista mostra as empresas das suas RTs. Se quem paga não tem RT cadastrada, escolha **Outro pagador (sem RT cadastrada)**.",
+          "No campo **Cliente**, escolha quem paga. A lista mostra os seus clientes ativos (veja “Clientes”). Se quem paga não está cadastrado, escolha **Outro pagador (sem cadastro)**.",
+          "Em **Referente a**, escolha a que o pagamento se refere: a **RT** do cliente (renda fixa), um **Projeto** dele (renda variável) ou **Outro serviço deste cliente**. O campo já vem com a RT, ou com o projeto em andamento se não houver RT.",
           "Em **Quem paga**, deixe **Empresa (CNPJ)** ou troque para **Pessoa física (CPF)**.",
-          "Só no caso de **Outro pagador**: preencha **Nome do pagador** (obrigatório) e o **CNPJ** ou **CPF** (opcional).",
+          "Só no caso de **Outro pagador (sem cadastro)**: preencha **Nome do pagador** (obrigatório) e o **CNPJ** ou **CPF** (opcional).",
           "Em **Descrição**, escreva o que é (opcional). Se deixar em branco, o sistema grava “Honorários de RT”.",
           "Em **Valor (R$)**, digite o valor combinado, no formato brasileiro. Exemplo: 1.800,00.",
           "Em **Vencimento**, escolha a data em que o pagamento deve cair.",
@@ -75,8 +76,9 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "Formulário “Novo honorário”",
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
-          ["Empresa", "A empresa que paga pela RT, ou “Outro pagador (sem RT cadastrada)” para quem não está nas suas RTs.", "BioLab Análises"],
-          ["Quem paga", "“Empresa (CNPJ)” ou “Pessoa física (CPF)”. Ao escolher uma empresa das suas RTs, o sistema já marca “Empresa (CNPJ)”.", "Empresa (CNPJ)"],
+          ["Cliente", "Quem paga, entre os seus clientes ativos, ou “Outro pagador (sem cadastro)”.", "BioLab Análises"],
+          ["Referente a", "A RT do cliente (renda fixa), um projeto dele (renda variável) ou outro serviço. Com RT, o valor sugerido é o honorário mensal dela; com projeto, o valor combinado.", "RT TRT-2026-0182 (renda fixa)"],
+          ["Quem paga", "“Empresa (CNPJ)” ou “Pessoa física (CPF)”. Ao escolher o cliente, o sistema já marca pelo documento dele (CPF ou CNPJ).", "Empresa (CNPJ)"],
           ["Nome do pagador", "Só aparece em “Outro pagador”. Obrigatório. Quem vai pagar.", "Sítio Boa Água"],
           ["CNPJ ou CPF", "Só aparece em “Outro pagador”. Opcional, mas ajuda no resumo do imposto de renda.", "11.222.333/0001-81"],
           ["Descrição", "O que está sendo pago. Em branco vira “Honorários de RT”.", "Honorários de RT, dezembro/2026"],
@@ -90,13 +92,13 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "exemplo",
         titulo: "Honorário mensal da BioLab Análises",
         texto:
-          "A química Mariana Vieira é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Empresa**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cair, ela abre o menu ⋮ “Mais detalhes” da linha e clica em **Marcar como recebido**.",
+          "A química Mariana Vieira é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Cliente** e deixa a RT em **Referente a**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cair, ela abre o menu ⋮ “Mais detalhes” da linha e clica em **Marcar como recebido**.",
       },
       {
         tipo: "exemplo",
         titulo: "Laudo pago por pessoa física",
         texto:
-          "Mariana fez um laudo e o cliente, uma pessoa física, vai pagar R$ 2.400,00. Em **Novo honorário**, ela escolhe **Outro pagador (sem RT cadastrada)** em **Empresa** e **Pessoa física (CPF)** em **Quem paga**. Em **Nome do pagador**, digita o nome do cliente. Em **Descrição**, escreve “Laudo de efluente”. Em **Valor (R$)**, digita **2.400,00**. Como é pessoa física, o campo de IR retido não aparece. Esse dinheiro entra no cálculo do carnê-leão do mês em que for recebido.",
+          "Mariana fez um laudo de potabilidade para o Sítio Boa Água, uma pessoa física cadastrada em **Clientes**, e vai receber R$ 2.400,00. Em **Novo honorário**, ela escolhe **Sítio Boa Água** em **Cliente** e o projeto **Água de poço** em **Referente a**; **Quem paga** já vem como **Pessoa física (CPF)**. Em **Descrição**, escreve “Laudo de potabilidade”. Em **Valor (R$)**, digita **2.400,00**. Como é pessoa física, o campo de IR retido não aparece. Esse dinheiro entra no cálculo do carnê-leão do mês em que for recebido.",
       },
       {
         tipo: "passos",
@@ -973,7 +975,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O limite de RTs:** cada químico pode ter um número máximo de **RTs em vigor** ao mesmo tempo, que depende do plano do cliente (no Profissional, o padrão é 6). Ele vale por químico, e não pelo escritório inteiro: num escritório com 3 químicos e limite 6, cada um pode ter 6. Contam as RTs ativas e as pendentes de comunicação ao CRQ; encerradas e vencidas não contam. Quem passa do limite vê a mensagem “Limite de 6 RTs em vigor por químico atingido (limite do plano)”, com o número do plano dele. Para mudar o limite, veja “Planos e limites”.",
+          "**A regra do CRQ:** cada químico pode ser responsável técnico de até **6 empresas** ao mesmo tempo, contando as RTs ativas e as pendentes de comunicação ao CRQ (duas RTs da mesma empresa contam uma vez). Vale por químico, para todos os planos, e não é um limite de assinatura: num escritório com 3 químicos, cada um pode ser RT de 6 empresas. Quem passa disso vê “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” O número fica em **Regra do CRQ**, no alto da aba **Planos**, e só muda se o conselho mudar a regra. Clientes e projetos avulsos não têm limite.",
       },
     ],
     perguntas: [
@@ -995,7 +997,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Um químico diz que não consegue cadastrar a sétima RT. É erro?",
         resposta:
-          "Não, é o limite de RTs do plano dele (no Profissional, o padrão é 6 por químico). Ele precisa encerrar uma RT para cadastrar outra. Se você combinou um limite maior com o cliente, abra a ficha dele, em **Plano e limites** escolha **Personalizado**, aumente **RTs em vigor por químico** e salve. Veja “Planos e limites”.",
+          "Não, é a regra do CRQ: até 6 empresas com RT em vigor por químico, em qualquer plano. Ele precisa encerrar a RT de uma empresa para assumir outra. Um plano maior não muda isso. Clientes e projetos avulsos (licença, AFE, parecer) ele pode cadastrar à vontade.",
       },
     ],
   },
@@ -1005,7 +1007,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
     grupo: "gestao",
     titulo: "Planos e limites: Básico, Profissional, Empresarial e Personalizado",
     resumo:
-      "Na aba Planos de Clientes e contas, a gestão do produto define os limites de cada plano (RTs por químico, químicos no escritório e pedidos à IA). Na ficha do cliente, troca o plano dele, combina limites próprios no Personalizado e liga a cobrança manual.",
+      "Na aba Planos de Clientes e contas, a gestão do produto define os limites de cada plano (químicos no escritório e pedidos à IA) e a regra do CRQ, que vale para todos. Na ficha do cliente, troca o plano dele, combina limites próprios no Personalizado e liga a cobrança manual.",
     pagina: "plataforma",
     papeis: ["superadmin"],
     palavras: [
@@ -1018,7 +1020,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       "limite",
       "limites",
       "sem limite",
-      "RTs por químico",
+      "regra do CRQ",
       "químicos no escritório",
       "equipe",
       "pedidos à IA",
@@ -1036,10 +1038,10 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       },
       {
         tipo: "tabela",
-        titulo: "Os três limites",
+        titulo: "Os limites dos planos e a regra do CRQ",
         colunas: ["Limite", "O que conta", "O que o químico vê ao chegar no limite"],
         linhas: [
-          ["RTs em vigor por químico", "As RTs ativas e as pendentes de comunicação ao CRQ de cada químico. Encerradas e vencidas não contam.", "“Limite de 6 RTs em vigor por químico atingido (limite do plano)” ao cadastrar ou reabrir uma RT. O contador do menu fica, por exemplo, **6/6**."],
+          ["Empresas com RT em vigor por químico (regra do CRQ, igual em todos os planos)", "As empresas com RT ativa ou pendente de comunicação ao CRQ de cada químico. Duas RTs da mesma empresa contam uma vez; encerradas e vencidas não contam.", "“O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” ao cadastrar ou reabrir uma RT. O contador do menu fica, por exemplo, **6/6**."],
           ["Químicos no escritório", "O titular e quem está na equipe com acesso ativo. Quem foi desativado ou excluído libera a vaga.", "Na tela **Equipe**, o botão **Convidar químico** fica bloqueado e aparece o aviso do limite. Reativar alguém além do limite também é recusado."],
           ["Pedidos à IA por químico no mês", "Os pedidos de **Redigir com IA**, **Explicar com IA** e **Gerar rascunho com IA** de cada químico no mês. Pedido que falha não conta.", "“Você usou todos os pedidos à IA deste mês.”"],
         ],
@@ -1047,14 +1049,23 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "tela",
         imagem: "plataforma-planos",
-        legenda: "Aba Planos: um cartão por plano, com os três limites e a caixa Sem limite de cada um. O Profissional traz o selo “À venda no site”.",
+        legenda: "Aba Planos: um cartão por plano, com os limites e a caixa Sem limite de cada um. O Profissional traz o selo “À venda no site”.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Mudar a regra do CRQ (só se o conselho mudar)",
+        passos: [
+          "No menu lateral, clique em **Clientes e contas** e depois na aba **Planos**.",
+          "No primeiro painel, **Regra do CRQ**, digite o número em **Empresas com RT em vigor por químico** (de 1 a 99; hoje o CRQ permite 6).",
+          "Clique em **Salvar regra do CRQ**. Aparece “Regra do CRQ salva: até N empresas com RT por químico.” O site, o contador do menu e a trava do cadastro passam a usar o número novo na hora.",
+        ],
       },
       {
         tipo: "passos",
         titulo: "Mudar os limites de um plano",
         passos: [
           "No menu lateral, clique em **Clientes e contas** e depois na aba **Planos**.",
-          "No cartão do plano (por exemplo **Profissional**), digite o novo número em **RTs em vigor por químico**, **Químicos no escritório** ou **Pedidos à IA por químico no mês**. Para tirar o limite, marque **Sem limite** embaixo do campo.",
+          "No cartão do plano (por exemplo **Profissional**), digite o novo número em **Químicos no escritório** ou **Pedidos à IA por químico no mês**. Para tirar o limite, marque **Sem limite** embaixo do campo.",
           "Clique em **Salvar limites dos planos**, na barra do fim da tela. Aparece o aviso “Limites dos planos salvos. Valem na hora para os clientes desses planos.”",
           "A mudança aparece em **Histórico dos planos**, com a data e quem mudou. Se mudou o **Profissional**, o site passa a mostrar os novos limites.",
         ],
@@ -1064,7 +1075,6 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "O que preencher em cada campo",
         colunas: ["Campo", "Valores aceitos", "Padrão de partida"],
         linhas: [
-          ["RTs em vigor por químico", "De 1 a 999, ou **Sem limite**", "6"],
           ["Químicos no escritório", "De 1 a 999, ou **Sem limite**", "Sem limite"],
           ["Pedidos à IA por químico no mês", "De 0 a 99.999, ou **Sem limite**. Zero desliga a IA para os clientes do plano.", "60"],
         ],
@@ -1089,7 +1099,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "exemplo",
         titulo: "Escritório com 4 químicos e 15 empresas cada",
         texto:
-          "A Assessoria Exemplo tem 4 químicos e cada um responde por até 15 empresas. O limite de RTs em vigor por químico do Profissional não dá conta disso. Você combina um valor mensal com o titular, abre a ficha do cliente e, em **Plano e limites**, escolhe **Personalizado**. Preenche **RTs em vigor por químico** = 15 e **Químicos no escritório** = 4, marca **Sem limite** em **Pedidos à IA por químico no mês**, marca **Cobrança manual** e salva. O contador do menu de cada químico passa a mostrar, por exemplo, **7/15**. Os nomes e números deste exemplo são fictícios.",
+          "A Assessoria Exemplo tem 4 químicos e usa a IA o dia todo para acompanhar os projetos dos clientes. O Profissional não dá conta disso. Você combina um valor mensal com o titular, abre a ficha do cliente e, em **Plano e limites**, escolhe **Personalizado**. Preenche **Químicos no escritório** = 4, marca **Sem limite** em **Pedidos à IA por químico no mês**, marca **Cobrança manual** e salva. O máximo de empresas com RT de cada químico continua o do CRQ (6): esse número não muda por plano. Os nomes e números deste exemplo são fictícios.",
       },
       {
         tipo: "texto",
@@ -1099,7 +1109,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "atencao",
         texto:
-          "Baixar um limite não apaga nada. Quem já tem mais RTs ou mais químicos do que o novo limite continua com tudo o que tem, e as RTs que já existem continuam podendo ser comunicadas ao CRQ e corrigidas. O que fica barrado é cadastrar ou reabrir uma RT, convidar ou reativar alguém além do limite. A ficha avisa “Acima do limite” quando isso acontece.",
+          "Baixar um limite não apaga nada. Quem já tem mais químicos ou já usou mais IA do que o novo limite continua com tudo o que tem. O que fica barrado é convidar ou reativar alguém além do limite e pedir à IA além do mês. A ficha avisa “Acima do limite” quando isso acontece.",
       },
       {
         tipo: "dica",
@@ -1116,12 +1126,12 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Tirei um cliente do Personalizado. O que acontece com os limites dele?",
         resposta:
-          "Ele passa a seguir os limites do plano escolhido na hora, e os limites próprios são apagados. Se ele tinha mais RTs ou químicos do que o plano permite, nada é apagado: ele só não cadastra além do limite.",
+          "Ele passa a seguir os limites do plano escolhido na hora, e os limites próprios são apagados. Se ele tinha mais químicos do que o plano permite, nada é apagado: ele só não convida além do limite.",
       },
       {
         pergunta: "O site mostra os limites de qual plano?",
         resposta:
-          "Do **Profissional**, o plano vendido. O cartão de preço, a frase “Até 6 RTs ativas” do topo e as perguntas frequentes leem os limites salvos na aba **Planos**. Ao lado aparece o cartão **Personalizado**, “Sob consulta”, que abre um e-mail para contato@appleads.com.br.",
+          "Do **Profissional**, o plano vendido. O cartão de preço e as perguntas frequentes leem os limites salvos na aba **Planos**, e o número de empresas com RT vem da **Regra do CRQ**. Ao lado aparece o cartão **Personalizado**, “Sob consulta”, que abre um e-mail para contato@appleads.com.br.",
       },
       {
         pergunta: "Onde eu vejo quem mudou um limite?",

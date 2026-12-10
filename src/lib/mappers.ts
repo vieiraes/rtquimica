@@ -1,4 +1,4 @@
-import type { Alert, RT, TechnicalAction } from "../types";
+import type { Alert, Cliente, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, RT, StatusEtapa, StatusProjeto, TechnicalAction, TipoServico } from "../types";
 import { formatDate, formatDateTime } from "./format";
 
 export const statusToUi = {
@@ -45,6 +45,8 @@ export function mapRt(row: Record<string, unknown>): RT {
     status: statusToUi[row.status as keyof typeof statusToUi] ?? "Pendente",
     regional: row.crq_region as string,
     responsavelId: (row.user_id as string | null) ?? null,
+    clienteId: (row.client_id as string | null) ?? null,
+    honorarioMensal: (row.monthly_fee_cents as number | null) ?? null,
     progresso: null,
     razaoSocial: (row.company_legal_name as string | null) ?? null,
     cidade: (row.company_city as string | null) ?? null,
@@ -74,11 +76,14 @@ export function mapAlert(row: Record<string, unknown>): Alert {
 
 export function mapAction(row: Record<string, unknown>): TechnicalAction {
   const rt = row.technical_responsibilities as { company_name?: string } | null;
+  const cliente = row.clients as { name?: string; trade_name?: string | null } | null;
   return {
     id: row.id as string,
-    rtId: row.rt_id as string,
+    rtId: (row.rt_id as string | null) ?? null,
+    clienteId: (row.client_id as string | null) ?? null,
+    projetoId: (row.project_id as string | null) ?? null,
     category: categoryToUi[row.category as string] ?? "Outro",
-    company: rt?.company_name ?? "Empresa não encontrada",
+    company: rt?.company_name ?? (cliente ? cliente.trade_name?.trim() || cliente.name : undefined) ?? "Empresa não encontrada",
     description: row.description as string,
     date: formatDateTime(row.action_date as string),
     evidence: Array.isArray(row.attachments) ? row.attachments.length : 0,
@@ -87,4 +92,97 @@ export function mapAction(row: Record<string, unknown>): TechnicalAction {
       ? (row.attachments as Array<{ path?: unknown; name?: unknown }>).filter((a) => typeof a?.path === "string").map((a) => ({ path: a.path as string, name: typeof a.name === "string" ? a.name : (a.path as string).split("/").pop()! }))
       : [],
   };
+}
+
+export function mapCliente(row: Record<string, unknown>): Cliente {
+  return {
+    id: row.id as string,
+    tipoDocumento: (row.document_kind as Cliente["tipoDocumento"]) ?? "cnpj",
+    documento: (row.document as string | null) ?? null,
+    nome: row.name as string,
+    nomeFantasia: (row.trade_name as string | null) ?? null,
+    cnae: (row.cnae as string | null) ?? null,
+    atividade: (row.cnae_description as string | null) ?? null,
+    cidade: (row.city as string | null) ?? null,
+    uf: (row.state as string | null) ?? null,
+    contatoNome: (row.contact_name as string | null) ?? null,
+    contatoCelular: (row.contact_phone as string | null) ?? null,
+    contatoEmail: (row.contact_email as string | null) ?? null,
+    observacoes: (row.notes as string | null) ?? null,
+    ativo: row.active !== false,
+    criadoEm: row.created_at as string,
+  };
+}
+
+export function mapServico(row: Record<string, unknown>): TipoServico {
+  return {
+    id: row.id as string,
+    nome: row.name as string,
+    descricao: (row.description as string | null) ?? null,
+    ativo: row.active !== false,
+    ordem: (row.sort_order as number | null) ?? 100,
+    daPlataforma: row.tenant_id == null,
+  };
+}
+
+export function mapModelo(row: Record<string, unknown>): ModeloEtapas {
+  return {
+    id: row.id as string,
+    servicoId: row.service_type_id as string,
+    etapas: Array.isArray(row.stages) ? (row.stages as unknown[]).filter((e): e is string => typeof e === "string") : [],
+    daPlataforma: row.tenant_id == null,
+  };
+}
+
+export function mapEtapa(row: Record<string, unknown>): Etapa {
+  return {
+    id: row.id as string,
+    projetoId: row.project_id as string,
+    posicao: (row.position as number | null) ?? 0,
+    nome: row.name as string,
+    status: (row.status as StatusEtapa) ?? "todo",
+    prazo: (row.due_date as string | null) ?? null,
+    motivoTrava: (row.blocked_reason as string | null) ?? null,
+    travadaEm: (row.blocked_at as string | null) ?? null,
+    concluidaEm: (row.done_at as string | null) ?? null,
+    observacoes: (row.notes as string | null) ?? null,
+  };
+}
+
+export function mapProjeto(row: Record<string, unknown>): Projeto {
+  const etapas = Array.isArray(row.project_stages) ? (row.project_stages as Record<string, unknown>[]).map(mapEtapa) : [];
+  return {
+    id: row.id as string,
+    clienteId: row.client_id as string,
+    servicoId: row.service_type_id as string,
+    responsavelId: (row.user_id as string | null) ?? null,
+    titulo: row.title as string,
+    status: (row.status as StatusProjeto) ?? "active",
+    valor: (row.price_cents as number | null) ?? null,
+    cobranca: (row.billing_note as string | null) ?? null,
+    inicio: row.start_date as string,
+    prazo: (row.due_date as string | null) ?? null,
+    concluidoEm: (row.done_at as string | null) ?? null,
+    canceladoEm: (row.canceled_at as string | null) ?? null,
+    observacoes: (row.notes as string | null) ?? null,
+    criadoEm: row.created_at as string,
+    etapas: etapas.sort((a, b) => a.posicao - b.posicao),
+  };
+}
+
+export function mapDocumento(row: Record<string, unknown>): DocumentoCliente {
+  return {
+    id: row.id as string,
+    clienteId: row.client_id as string,
+    projetoId: (row.project_id as string | null) ?? null,
+    rtId: (row.rt_id as string | null) ?? null,
+    nome: row.name as string,
+    caminho: ((row.storage_path as string | null) ?? (row.file_url as string)) || "",
+    tamanho: (row.size_bytes as number | null) ?? null,
+    enviadoEm: row.uploaded_at as string,
+  };
+}
+
+export function mapMensagem(row: Record<string, unknown>): MensagemIa {
+  return { id: row.id as string, papel: row.role === "assistant" ? "assistant" : "user", texto: row.content as string, em: row.created_at as string };
 }

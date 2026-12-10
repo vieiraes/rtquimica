@@ -59,10 +59,10 @@ async function estadoDoEscritorio(db: Db, id: string) {
     db.rpc("limites_do_escritorio", { p_tenant: id }).maybeSingle<{ plano: string } & Limites>(),
     db.from("tenants").select("manual_billing").eq("id", id).maybeSingle(),
   ]);
-  return { plano: l?.plano ?? null, rts_por_quimico: l?.rts_por_quimico ?? null, ia_pedidos_mes: l?.ia_pedidos_mes ?? null, quimicos: l?.quimicos ?? null, cobranca_manual: Boolean(t?.manual_billing) };
+  return { plano: l?.plano ?? null, ia_pedidos_mes: l?.ia_pedidos_mes ?? null, quimicos: l?.quimicos ?? null, cobranca_manual: Boolean(t?.manual_billing) };
 }
 
-/** Limite do plano barrado no banco (RTs ou equipe): a mensagem do gatilho vai para a tela. */
+/** Limite do plano barrado no banco (tamanho da equipe): a mensagem do gatilho vai para a tela. */
 function erroDeLimite(erro: unknown) {
   const mensagem = String((erro as { message?: string } | null)?.message ?? "");
   return mensagem.startsWith("Limite de ") ? mensagem : null;
@@ -175,16 +175,16 @@ Deno.serve(async (req) => {
     if (acao === "salvar_planos") {
       const v = validarLimitesDosPlanos(corpo);
       if (!v.ok) return respostaJson(400, { erro: v.erro });
-      const { data: atuais, error: erroLeitura } = await db.from("plan_limits").select("plan, rts_per_chemist, ai_calls_month, chemists");
+      const { data: atuais, error: erroLeitura } = await db.from("plan_limits").select("plan, ai_calls_month, chemists");
       if (erroLeitura) throw erroLeitura;
       const autor = await quemMudou();
       for (const plano of PLANOS_PADRAO) {
         const novo = v.valor[plano];
         const atual = atuais?.find((a) => a.plan === plano);
-        const antes = { rts_por_quimico: atual?.rts_per_chemist ?? null, ia_pedidos_mes: atual?.ai_calls_month ?? null, quimicos: atual?.chemists ?? null };
-        if (antes.rts_por_quimico === novo.rts_por_quimico && antes.ia_pedidos_mes === novo.ia_pedidos_mes && antes.quimicos === novo.quimicos) continue;
+        const antes = { ia_pedidos_mes: atual?.ai_calls_month ?? null, quimicos: atual?.chemists ?? null };
+        if (antes.ia_pedidos_mes === novo.ia_pedidos_mes && antes.quimicos === novo.quimicos) continue;
         const { error } = await db.from("plan_limits").upsert({
-          plan: plano, rts_per_chemist: novo.rts_por_quimico, ai_calls_month: novo.ia_pedidos_mes, chemists: novo.quimicos, updated_at: new Date().toISOString(),
+          plan: plano, ai_calls_month: novo.ia_pedidos_mes, chemists: novo.quimicos, updated_at: new Date().toISOString(),
         });
         if (error) throw error;
         await db.from("limit_changes").insert({ tenant_id: null, plan: plano, ...autor, before: antes, after: novo });
@@ -201,7 +201,6 @@ Deno.serve(async (req) => {
       const antes = await estadoDoEscritorio(db, escritorio.id);
       const { error } = await db.from("tenants").update({
         plan: v.valor.plano,
-        limit_rts_per_chemist: v.valor.limites.rts_por_quimico,
         limit_ai_calls_month: v.valor.limites.ia_pedidos_mes,
         limit_chemists: v.valor.limites.quimicos,
         manual_billing: v.valor.cobranca_manual,

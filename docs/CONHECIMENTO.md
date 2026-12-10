@@ -40,7 +40,8 @@ Após a modularização (RTQ-7), o `App.tsx` deixou de ser um monólito (~1.154 
 - `src/components/modals.tsx`: modais (`NewRtModal`, `NewActionModal`, `PopModal`).
 - `src/components/layout.tsx`: `Sidebar`, `Header`, `PageHeading`.
 - `src/components/landing.tsx`: `Landing` e `AuthPanel`.
-- `src/components/pages.tsx`: páginas (`Dashboard`, `Responsibilities`, `Alerts`, `TechnicalDiary`, `Compliance`, `Pops`, `CompanyPortal`, `Admin`, `Profile`).
+- `src/components/pages.tsx`: páginas (`Dashboard` com renda fixa × variável, projetos travados e etapas da semana, `Responsibilities`, `Alerts`, `TechnicalDiary`, `Compliance`, `Profile`).
+- `src/components/clientes.tsx` (lista e ficha do cliente), `src/components/projetos.tsx` (lista, ficha e modal do projeto), `src/components/conversa-ia.tsx` e `src/components/documentos-cliente.tsx`; regras puras em `src/lib/portal.ts` e acesso a dados em `src/lib/portal-dados.ts`.
 
 > As métricas do `Dashboard` são derivadas de dados reais (RTQ-8): documentos a vencer, conformidade média, vencidas e próximas renovações — não mais valores hardcoded.
 
@@ -50,15 +51,22 @@ Toda a modelagem foi migrada para nomenclatura em **inglês**. O banco adota for
 ### Tabelas Principais (Esquema SaaS)
 - `tenants`: Representa a empresa de consultoria ou químico assinante (Workspace).
 - `profiles`: Extensão do `auth.users`, liga o usuário ao `tenant_id` e a uma `role`.
-- `technical_responsibilities` (Antiga `rts`): Registro das empresas sob responsabilidade técnica.
-- `technical_actions`: Diário técnico para registro de atividades (visita, análise, coleta, orientação).
+- `clients`: Quem o químico atende (empresa por CNPJ, pessoa por CPF, ou sem documento). Único por (`tenant_id`, `document`). RT, projetos, diário, documentos e financeiro penduram aqui.
+- `technical_responsibilities` (Antiga `rts`): RT = vínculo fixo (renda fixa) com um cliente (`client_id` obrigatório) e `monthly_fee_cents` (honorário mensal). As colunas `company_*` continuam como cópia do cadastro do cliente (gatilho `link_rt_client`).
+- `technical_actions`: Diário técnico, que também é o histórico do cliente e do projeto (`rt_id` opcional; `client_id` obrigatório; `project_id` opcional).
 - `alerts`: Notificações do sistema para o usuário.
-- `checklists` e `documents`: Conformidade e arquivos enviados.
+- `checklists` e `documents`: Conformidade e arquivos enviados (`documents` com `client_id` obrigatório, `rt_id` e `project_id` opcionais).
+- `service_types`, `service_stage_templates`, `projects`, `project_stages`: serviços avulsos (renda variável). Catálogo de serviços da plataforma com `tenant_id` nulo; o químico monta as etapas e pode guardar como modelo do serviço.
+- `financial_entries`: lançamentos do Financeiro, ligados a cliente e, opcionalmente, a RT (fixa) ou projeto (variável).
+- `ai_messages`: conversa pessoal do químico com a IA por cliente (`client_id` nulo = carteira).
+- `platform_settings`: regras gerais do produto, só o superadmin altera (hoje: `crq_max_active_rts` = 6).
 - `sop_templates`: Modelos de Procedimento Operacional Padrão. Modelos globais (da plataforma) têm `tenant_id` nulo.
 
 ### Regras de Negócio e Triggers (SQL)
 - **Criação Automática de Workspace**: A trigger `handle_new_user` intercepta registros via Auth. Se não houver um `tenant_id` no meta-dado (ex: num convite), um novo registro na tabela `tenants` é automaticamente criado para o usuário.
-- **Limite de Atuação (Até 6 RTs)**: A trigger `enforce_active_rt_limit` bloqueia a marcação de uma `technical_responsibility` para `active` se o `tenant` já possuir 6 ativas (limite do CRQ).
+- **Regra do CRQ (até 6 empresas com RT)**: a trigger `rt_crq_limit` (`enforce_crq_rt_limit`, migration `20261210090100`) conta as **empresas (clientes) distintas** com RT `active`/`pending` de cada químico e bloqueia a empresa seguinte quando atinge `crq_max_active_rts` (6 por padrão, ajustável só pelo superadmin em Gestão › Planos). Vale em todos os planos. O plano (`plan_limits`, `tenants` para o `custom`) limita só químicos no escritório e pedidos à IA por mês; clientes e projetos não têm limite. A antiga `enforce_active_rt_limit` e os campos `rts_per_chemist`/`limit_rts_per_chemist` foram removidos.
+- **Projetos**: projeto só conclui com todas as etapas `done` (`check_project`); etapa `blocked` exige motivo (constraint `project_stages_travada_tem_motivo`). O % concluído e o "travado" são calculados das etapas (`src/lib/portal.ts`).
+- **IA do cliente**: operações `cliente_conversar` e `carteira_conversar` da Edge Function `ia`; o contexto é montado no servidor (`supabase/functions/_shared/ia-cliente.ts`).
 - **Segurança (RLS)**: O Row Level Security baseia-se em funções utilitárias (`current_user_tenant()` e `current_user_role()`) para garantir que queries comuns no Frontend sempre devolvam apenas dados do Workspace pertencente ao usuário logado, exceto para o `superadmin` que sobrepõe a regra.
 
 ## 5. Ferramentas e Integração do Agente (MCP)

@@ -6,14 +6,14 @@ import { Field, PanelHeader } from "./primitives";
 import { chamarFuncao } from "../lib/funcoes";
 import { supabase } from "../lib/supabase";
 import {
-  CAMPOS_LIMITE, descreverMudanca, FAIXA, LIMITES_PADRAO, PLANO_A_VENDA, PLANOS, PLANOS_PADRAO, PRECO_A_VENDA, ROTULO_PLANO, textoLimite, validarLimites,
+  CAMPOS_LIMITE, CRQ_EMPRESAS_PADRAO, CRQ_FAIXA, descreverMudanca, FAIXA, LIMITES_PADRAO, PLANO_A_VENDA, PLANOS, PLANOS_PADRAO, PRECO_A_VENDA, ROTULO_PLANO, textoLimite, validarLimites,
   type CampoLimite, type EstadoLimites, type Limites, type Plano,
 } from "../../supabase/functions/_shared/planos";
 
 /** Linha de plan_limits como vem do banco. */
-export interface LinhaPlano { plan: string; rts_per_chemist: number | null; ai_calls_month: number | null; chemists: number | null; updated_at?: string }
+export interface LinhaPlano { plan: string; ai_calls_month: number | null; chemists: number | null; updated_at?: string }
 const limitesDaLinha = (l: LinhaPlano | undefined): Limites =>
-  l ? { rts_por_quimico: l.rts_per_chemist, ia_pedidos_mes: l.ai_calls_month, quimicos: l.chemists } : LIMITES_PADRAO;
+  l ? { ia_pedidos_mes: l.ai_calls_month, quimicos: l.chemists } : LIMITES_PADRAO;
 
 interface Mudanca { id: string; tenant_id: string | null; plan: string | null; changed_by_name: string | null; before: EstadoLimites; after: EstadoLimites; created_at: string }
 
@@ -56,6 +56,48 @@ function Historico({ itens }: { itens: Mudanca[] }) {
   );
 }
 
+/**
+ * Regra do CRQ: até quantas empresas cada químico pode ser RT ao mesmo tempo. Vale para todos os planos e é conferida
+ * no banco (gatilho rt_crq_limit); fica em platform_settings, que só o superadmin altera.
+ */
+function RegraCrq({ showToast }: { showToast: (m: string) => void }) {
+  const [gravado, setGravado] = useState<number | null>(null);
+  const [texto, setTexto] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  useEffect(() => {
+    if (!supabase) { setGravado(CRQ_EMPRESAS_PADRAO); setTexto(String(CRQ_EMPRESAS_PADRAO)); return; }
+    void supabase.from("platform_settings").select("value").eq("key", "crq_max_active_rts").maybeSingle().then(({ data }) => {
+      const n = typeof data?.value === "number" ? data.value : CRQ_EMPRESAS_PADRAO;
+      setGravado(n);
+      setTexto(String(n));
+    });
+  }, []);
+  const n = Number(texto);
+  const erro = !/^\d+$/.test(texto.trim()) || n < CRQ_FAIXA.min || n > CRQ_FAIXA.max ? `Digite um número de ${CRQ_FAIXA.min} a ${CRQ_FAIXA.max}.` : null;
+  const salvar = async () => {
+    if (erro || !supabase) return;
+    setSalvando(true);
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await supabase.from("platform_settings").update({ value: n, updated_at: new Date().toISOString(), updated_by: u.user?.id ?? null }).eq("key", "crq_max_active_rts");
+    setSalvando(false);
+    if (error) { showToast("Não consegui salvar a regra do CRQ."); return; }
+    setGravado(n);
+    showToast(`Regra do CRQ salva: até ${n} ${n === 1 ? "empresa" : "empresas"} com RT por químico.`);
+  };
+  return (
+    <article className="panel">
+      <PanelHeader title="Regra do CRQ" subtitle="Até quantas empresas cada químico pode ser responsável técnico ao mesmo tempo. Vale para todos os planos; clientes e projetos avulsos não contam." />
+      <div className="config-ia-corpo regra-crq">
+        <Field label="Empresas com RT em vigor por químico">
+          <input type="number" inputMode="numeric" min={CRQ_FAIXA.min} max={CRQ_FAIXA.max} step={1} value={texto} onChange={(e) => setTexto(e.target.value)} />
+        </Field>
+        <button type="button" className="button primary" disabled={salvando || Boolean(erro) || gravado === null || n === gravado} onClick={() => void salvar()}>{salvando ? "Salvando..." : "Salvar regra do CRQ"}</button>
+        {erro ? <p className="campo-erro" role="alert">{erro}</p> : <p className="form-hint">Hoje o CRQ permite {CRQ_EMPRESAS_PADRAO}. Mude só se a regra do conselho mudar: o site, o contador do menu e a trava do cadastro passam a usar o número novo na hora. Baixar o número não encerra nenhuma RT.</p>}
+      </div>
+    </article>
+  );
+}
+
 /** Aba Planos: os limites de cada plano, quantos clientes estão em cada um e o histórico. */
 export function ConfiguracaoPlanos({ planos, clientesPorPlano, onSalvo, showToast }: {
   planos: LinhaPlano[];
@@ -94,6 +136,7 @@ export function ConfiguracaoPlanos({ planos, clientesPorPlano, onSalvo, showToas
 
   return (
     <div className="config-planos">
+      <RegraCrq showToast={showToast} />
       <article className="panel">
         <PanelHeader title="Limites de cada plano" subtitle="Mudou aqui, vale na hora para todos os clientes do plano. Baixar um limite não apaga nada: quem já passou dele só não cadastra mais." />
         <div className="planos-grade">
@@ -121,7 +164,7 @@ export function ConfiguracaoPlanos({ planos, clientesPorPlano, onSalvo, showToas
       </article>
 
       <div className="config-ia-salvar">
-        <small>Os limites são conferidos no banco: RTs ao cadastrar ou reabrir, químicos ao convidar ou reativar, IA a cada pedido.</small>
+        <small>Os limites são conferidos no banco: químicos ao convidar ou reativar, IA a cada pedido.</small>
         <button className="button primary" onClick={() => void salvar()} disabled={salvando || erros.length > 0}>{salvando ? "Salvando..." : "Salvar limites dos planos"}</button>
       </div>
     </div>
@@ -131,7 +174,6 @@ export function ConfiguracaoPlanos({ planos, clientesPorPlano, onSalvo, showToas
 export interface PlanoDoEscritorio {
   id: string;
   plan: string;
-  limit_rts_per_chemist?: number | null;
   limit_ai_calls_month?: number | null;
   limit_chemists?: number | null;
   manual_billing?: boolean | null;
@@ -145,7 +187,7 @@ export function PlanoDoCliente({ escritorio, planos, quimicosAtivos, maiorRtsPor
   maiorRtsPorQuimico: number;
   onSalvar: (corpo: Record<string, unknown>) => Promise<unknown>;
 }) {
-  const proprios: Limites = { rts_por_quimico: escritorio.limit_rts_per_chemist ?? null, ia_pedidos_mes: escritorio.limit_ai_calls_month ?? null, quimicos: escritorio.limit_chemists ?? null };
+  const proprios: Limites = { ia_pedidos_mes: escritorio.limit_ai_calls_month ?? null, quimicos: escritorio.limit_chemists ?? null };
   const doPlano = (p: string) => limitesDaLinha(planos.find((l) => l.plan === p));
   const [plano, setPlano] = useState<Plano>((escritorio.plan as Plano) ?? PLANO_A_VENDA);
   const [rascunho, setRascunho] = useState<Rascunho>(paraRascunho(escritorio.plan === "custom" ? proprios : doPlano(escritorio.plan)));
@@ -169,7 +211,6 @@ export function PlanoDoCliente({ escritorio, planos, quimicosAtivos, maiorRtsPor
   const validacao = plano === "custom" ? validarLimites(doRascunho(rascunho)) : null;
   const vigentes: Limites = plano === "custom" ? (validacao?.ok ? validacao.valor : proprios) : doPlano(plano);
   const acima = [
-    vigentes.rts_por_quimico !== null && maiorRtsPorQuimico > vigentes.rts_por_quimico ? `um químico tem ${maiorRtsPorQuimico} RTs em vigor` : null,
     vigentes.quimicos !== null && quimicosAtivos > vigentes.quimicos ? `o escritório tem ${quimicosAtivos} químicos com acesso` : null,
   ].filter(Boolean);
 

@@ -1,10 +1,12 @@
 // Rotas do painel: cada página tem uma URL própria (deep-link, F5 e voltar do navegador).
-// History API nativa: são páginas planas, sem parâmetros; se surgir rota com parâmetro, trocar por um router.
+// History API nativa: são páginas planas; a ficha de um cliente ou projeto vai no ?id= (idDaUrl), sem router.
 import { useCallback, useEffect, useState } from "react";
 import type { Page } from "../types";
 
 export const ROTAS: Record<Page, string> = {
   dashboard: "/painel",
+  clientes: "/clientes",
+  projetos: "/projetos",
   rts: "/responsabilidades",
   alertas: "/alertas",
   acoes: "/diario",
@@ -86,6 +88,11 @@ export function usePagina(padrao: Page = "dashboard") {
 
   const ir = useCallback((proxima: Page) => {
     if (window.location.pathname !== ROTAS[proxima]) window.history.pushState(null, "", ROTAS[proxima]);
+    else if (window.location.search) {
+      // Mesmo menu com uma ficha aberta (?id=): volta para a lista
+      window.history.pushState(null, "", ROTAS[proxima]);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
     setPagina(proxima);
   }, []);
 
@@ -95,6 +102,28 @@ export function usePagina(padrao: Page = "dashboard") {
   }, []);
 
   return { pagina, ir, substituir };
+}
+
+/** Ficha aberta (?id=) em Clientes e Projetos */
+export const idDaUrl = () => new URLSearchParams(window.location.search).get("id");
+
+/** Abre a ficha de um cliente ou projeto (ou volta para a lista): empilha no histórico, como uma página */
+export function abrirFicha(pagina: "clientes" | "projetos", id: string | null) {
+  const destino = id ? `${ROTAS[pagina]}?id=${encodeURIComponent(id)}` : ROTAS[pagina];
+  if (window.location.pathname + window.location.search !== destino) window.history.pushState(null, "", destino);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo(0, 0);
+}
+
+/** O ?id= atual, atualizado no voltar/avançar do navegador e em abrirFicha */
+export function useIdDaUrl() {
+  const [id, setId] = useState(idDaUrl);
+  useEffect(() => {
+    const aoMudar = () => setId(idDaUrl());
+    window.addEventListener("popstate", aoMudar);
+    return () => window.removeEventListener("popstate", aoMudar);
+  }, []);
+  return id;
 }
 
 /** Termo vindo da busca geral (?q=), para a página abrir já filtrada */

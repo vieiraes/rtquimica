@@ -32,7 +32,8 @@ Tom: **profissional, confiável, "tech de saúde/compliance"** — sério, limpo
 - **Alertas automáticos** (30 e 7 dias antes do vencimento; comunicação pendente ao CRQ).
 - **Diário técnico auditável** (registro de visitas, análises, orientações + evidências) que protege o profissional.
 - **Checklist de conformidade** e **biblioteca de POPs** (procedimentos).
-- Limite de **6 RTs ativas** por profissional (regra do CRQ) exposto na UI.
+- Regra do CRQ: até **6 empresas com RT em vigor** por profissional (número ajustável pelo superadmin; vale em todos os planos) exposta na UI.
+- Desde 10/12/2026: **clientes**, **projetos com etapas** e **IA do cliente** (portal do químico consultor); ver `docs/PLANO_PORTAL_DO_QUIMICO.md`.
 
 **Modelo de negócio:** assinatura (plano Profissional ~R$ 79/mês). Trial de 7 dias sem cartão.
 
@@ -296,8 +297,9 @@ Esta lista define **exatamente** as telas a desenhar e implementar no frontend.
 - **subscriptions** (contrato comercial): `tenant_id`, `status`, `plan`, `trial_ends_at`, `current_period_end`.
 - **provisioning_jobs** (operação da plataforma): `tenant_id`, `status`, `started_at`, `finished_at`, `error_message`.
 - **audit_events** (auditoria operacional): `actor_id`, `tenant_id`, `action`, `target_type`, `target_id`, `metadata`, `created_at`.
-- **technical_responsibilities** (RT): `company_name`, `company_cnpj`, `document_type` (`TRT|ART|CRT|other`), `document_number`, `start_date`, `end_date`, `status` (`active|pending|expired|canceled`), `crq_region`, `notes`.
-- **documents**: `rt_id`, `name`, `type`, `file_url`.
+- **technical_responsibilities** (RT): `client_id` (→ `clients`), `monthly_fee_cents`, `company_name`, `company_cnpj` (cópia do cadastro do cliente), `document_type` (`TRT|ART|CRT|other`), `document_number`, `start_date`, `end_date`, `status` (`active|pending|expired|canceled`), `crq_region`, `notes`.
+- **documents**: `client_id` (obrigatório), `rt_id?`, `project_id?`, `name`, `type`, `file_url`.
+- **clients**, **projects**, **project_stages**, **service_types**, **service_stage_templates**, **ai_messages**, **platform_settings** (portal do químico, desde 10/12/2026): ver `docs/CONHECIMENTO.md` §4.
 - **alerts**: `rt_id?`, `type`, `title`, `message`, `is_read`, `created_at`.
 - **technical_actions**: `rt_id`, `category` (slug: `visita|coleta|analise|laudo|orientacao|outro`), `description`, `action_date`, `attachments` (jsonb).
 - **checklists**: `rt_id`, `status`, `items` (jsonb), `progress` (0–100).
@@ -313,7 +315,7 @@ Esta lista define **exatamente** as telas a desenhar e implementar no frontend.
 
 ## 7. Regras de negócio que afetam a UI
 
-1. **Limite de 6 RTs ativas** por tenant — mostrar uso ("X de 6"), vagas disponíveis e % do limite.
+1. **Regra do CRQ: até 6 empresas com RT em vigor por químico** (não por tenant, não é limite do plano) — mostrar uso ("X de 6") e vagas disponíveis; o número vem de `meus_limites().crq_empresas`.
 2. **Alerta automático de comunicação ao CRQ** ao criar/cancelar RT (prazo 24h).
 3. **Segregação de domínio por papel (obrigatória):**
   - `superadmin` usa apenas `/platform/*`.
@@ -381,7 +383,7 @@ texto #e9f0f5   fundo #0f1923
 ### 9.5 Componentes (biblioteca a entregar)
 - **Botões:** `primary` (azul, texto branco, sombra), `secondary` (surface + borda), `ghost`, `light` (branco sobre azul), variações `large` e `full`. `icon-button` 40×40.
 - **Marca (Brand):** símbolo em gradiente azul (frasco/`FlaskConical`) + "RT**Químico**" (o "Químico" em verde).
-- **Sidebar** azul-escuro (`#0c3559`), itens com estado ativo (barra verde à esquerda), badge vermelho de contagem, bloco de limite de RTs, botão sair.
+- **Sidebar** azul-escuro (`#0c3559`), itens com estado ativo (barra verde à esquerda), badge vermelho de contagem, bloco da regra do CRQ ("X de N" empresas com RT), botão sair.
 - **Topbar** sticky com busca global (com `⌘K`), toggle de tema, sino de notificações (dot), botão de perfil.
 - **Stat card** (ícone tonal + label + valor forte + detalhe).
 - **Painel/Panel** com `PanelHeader` (título, subtítulo, ação com chevron).

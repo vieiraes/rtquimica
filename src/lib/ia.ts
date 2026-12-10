@@ -30,3 +30,14 @@ const chamarIa = <T>(operacao: string, dados: unknown) =>
 export const redigirDiario = (dados: { anotacao: string; empresa: string; categoria: string }) => chamarIa<RascunhoDiario>("diario_redigir", dados);
 export const explicarRadar = (itemId: string) => chamarIa<ExplicacaoRadar>("radar_explicar", { item_id: itemId });
 export const adaptarPop = (dados: { template_id: string; rt_id: string; detalhes: string }) => chamarIa<RascunhoPop>("pop_adaptar", dados);
+
+export interface RespostaConversa {
+  resposta: string;
+  restantes: number;
+}
+
+/** Pergunta à IA sobre um cliente (com o contexto dele, montado no servidor) ou, sem cliente, sobre a carteira toda. */
+export const perguntarIa = (clienteId: string | null, pergunta: string) =>
+  clienteId
+    ? chamarIa<RespostaConversa>("cliente_conversar", { client_id: clienteId, pergunta })
+    : chamarIa<RespostaConversa>("carteira_conversar", { pergunta });

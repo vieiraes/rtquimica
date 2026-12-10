@@ -34,6 +34,20 @@ on conflict (id) do nothing;
 -- Aguardar os triggers rodarem
 do $$ begin perform pg_sleep(0.5); end $$;
 
+-- Clientes da Mariana (Tenant A): as 4 empresas das RTs (o gatilho link_rt_client liga cada RT pelo CNPJ) e
+-- 4 clientes só de projetos avulsos (renda variável), no cenário que o químico validador descreveu
+insert into public.clients (id, tenant_id, document_kind, document, name, trade_name, cnae_description, city, state, contact_name, contact_phone)
+values
+  ('c0000001-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '12345678000190', 'BioLab Análises Clínicas Ltda', 'BioLab Análises', 'Laboratórios clínicos', 'Campinas', 'SP', 'Renata Lima', '5511900000101'),
+  ('c0000001-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '28491730000144', 'Aqua Pura Ambiental Ltda', 'Aqua Pura Ambiental', 'Tratamento de água', 'Jundiaí', 'SP', null, null),
+  ('c0000001-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '43981275000108', 'QuimNova Indústria Química S.A.', 'QuimNova Indústria', 'Fabricação de produtos químicos', 'Paulínia', 'SP', null, null),
+  ('c0000001-0000-0000-0000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '09441875000131', 'Verde Ciclo Tratamento de Efluentes Ltda', 'Verde Ciclo Efluentes', 'Tratamento de efluentes', 'Sumaré', 'SP', null, null),
+  ('c0000001-0000-0000-0000-000000000005', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '31204587000162', 'Rota Sul Transportes Ltda', 'Transportadora Rota Sul', 'Transporte rodoviário de carga', 'Campinas', 'SP', 'Edson Prado', '5511900000105'),
+  ('c0000001-0000-0000-0000-000000000006', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '50873214000119', 'Expresso Litoral Logística Ltda', 'Expresso Litoral', 'Transporte rodoviário de carga', 'Santos', 'SP', null, null),
+  ('c0000001-0000-0000-0000-000000000007', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '17652098000173', 'Essenza Perfumaria Artesanal Ltda', 'Essenza Perfumes', 'Fabricação de cosméticos e perfumaria', 'São Paulo', 'SP', 'Lívia Moraes', null),
+  ('c0000001-0000-0000-0000-000000000008', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cpf', '12345678909', 'José Pereira', 'Sítio Boa Água', null, 'Atibaia', 'SP', 'José Pereira', null)
+on conflict (id) do nothing;
+
 -- RTs para Mariana (Tenant A). Vigências relativas a hoje, para o seed não envelhecer (a CRT da QuimNova vence em 18 dias, como diz o alerta).
 insert into public.technical_responsibilities (id, tenant_id, user_id, company_name, company_cnpj, document_type, document_number, start_date, end_date, status, crq_region)
 values
@@ -48,6 +62,65 @@ update public.technical_responsibilities set crq_start_communicated_at = now() -
 where id in ('d1111111-1111-1111-1111-111111111111', 'd4444444-4444-4444-4444-444444444444');
 update public.alerts set is_read = true
 where type = 'comunicacao_pendente' and rt_id in ('d1111111-1111-1111-1111-111111111111', 'd4444444-4444-4444-4444-444444444444');
+
+-- Honorário mensal das RTs (renda fixa do painel)
+update public.technical_responsibilities set monthly_fee_cents = case id
+  when 'd1111111-1111-1111-1111-111111111111' then 180000
+  when 'd2222222-2222-2222-2222-222222222222' then 150000
+  when 'd3333333-3333-3333-3333-333333333333' then 210000
+  when 'd4444444-4444-4444-4444-444444444444' then 220000 end
+where id in ('d1111111-1111-1111-1111-111111111111', 'd2222222-2222-2222-2222-222222222222', 'd3333333-3333-3333-3333-333333333333', 'd4444444-4444-4444-4444-444444444444');
+
+-- Projetos avulsos da Mariana (renda variável): licença sanitária e AFE de duas transportadoras, parecer técnico
+-- da perfumaria (60%) e água de poço. As etapas são exemplo de seed, montadas pela "química", não regra da plataforma.
+insert into public.projects (id, tenant_id, client_id, service_type_id, user_id, title, price_cents, billing_note, start_date, due_date)
+values
+  ('f0000001-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000005',
+    (select id from public.service_types where tenant_id is null and name = 'Licença sanitária'), '22222222-2222-2222-2222-222222222222',
+    'Licença sanitária: Transportadora Rota Sul', 350000, '50% na entrada, 50% na entrega', current_date - 40, current_date + 20),
+  ('f0000001-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000005',
+    (select id from public.service_types where tenant_id is null and name = 'AFE Anvisa'), '22222222-2222-2222-2222-222222222222',
+    'AFE Anvisa: Transportadora Rota Sul', 480000, null, current_date - 40, current_date + 60),
+  ('f0000001-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000006',
+    (select id from public.service_types where tenant_id is null and name = 'Licença sanitária'), '22222222-2222-2222-2222-222222222222',
+    'Licença sanitária: Expresso Litoral', 350000, null, current_date - 15, current_date + 45),
+  ('f0000001-0000-0000-0000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000007',
+    (select id from public.service_types where tenant_id is null and name = 'Parecer técnico'), '22222222-2222-2222-2222-222222222222',
+    'Parecer técnico: linha de perfumes Essenza', 600000, 'Valor fechado', current_date - 25, current_date + 10),
+  ('f0000001-0000-0000-0000-000000000005', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000008',
+    (select id from public.service_types where tenant_id is null and name = 'Água de poço'), '22222222-2222-2222-2222-222222222222',
+    'Laudo de potabilidade do poço', 240000, null, current_date - 10, current_date - 3)
+on conflict (id) do nothing;
+
+insert into public.project_stages (tenant_id, project_id, position, name, status, due_date, blocked_reason)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000001', 1, 'Levantar documentos da empresa', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000001', 2, 'Elaborar manual de boas práticas', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000001', 3, 'Protocolar pedido na vigilância sanitária', 'blocked', current_date - 2, 'Aguardando o cliente enviar o alvará de funcionamento atualizado'),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000001', 4, 'Acompanhar a inspeção', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000002', 1, 'Reunir documentos da empresa', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000002', 2, 'Peticionar no sistema da Anvisa', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000002', 3, 'Responder exigências', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000002', 4, 'Publicação no Diário Oficial', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000003', 1, 'Levantar documentos da empresa', 'doing', current_date + 5, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000003', 2, 'Elaborar manual de boas práticas', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000003', 3, 'Protocolar pedido na vigilância sanitária', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000004', 1, 'Receber fórmulas e fichas das matérias-primas', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000004', 2, 'Analisar composição e incompatibilidades', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000004', 3, 'Visita à linha de produção', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000004', 4, 'Redigir o parecer', 'doing', current_date + 4, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000004', 5, 'Entregar e assinar', 'todo', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000005', 1, 'Coletar amostra', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000005', 2, 'Receber resultado do laboratório', 'done', null, null),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000005', 3, 'Emitir laudo', 'done', null, null);
+
+-- O laudo do poço foi entregue: projeto concluído (todas as etapas feitas)
+update public.projects set status = 'done' where id = 'f0000001-0000-0000-0000-000000000005';
+
+-- Modelo de etapas que a Mariana salvou para Licença sanitária
+insert into public.service_stage_templates (tenant_id, service_type_id, stages)
+values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select id from public.service_types where tenant_id is null and name = 'Licença sanitária'),
+  '["Levantar documentos da empresa", "Elaborar manual de boas práticas", "Protocolar pedido na vigilância sanitária", "Acompanhar a inspeção"]'::jsonb);
 
 -- RTs para João (Tenant B)
 insert into public.technical_responsibilities (id, tenant_id, user_id, company_name, company_cnpj, document_type, document_number, start_date, end_date, status, crq_region)
@@ -86,5 +159,19 @@ values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'despesa', null, null, null, null, 'curso', true, 'Curso de atualização em efluentes', 45000, 0, current_date - 4, current_date - 4),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'despesa', null, null, null, null, 'deslocamento', false, 'Combustível das visitas', 32000, 0, current_date - 2, current_date - 2),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '44444444-4444-4444-4444-444444444444', 'receita', 'd3333333-3333-3333-3333-333333333333', 'pj', 'QuimNova Indústria', '43.981.275/0001-08', null, false, 'Nota fiscal de serviços de RT', 210000, 0, current_date - 8, current_date - 8);
+
+-- Renda variável: o laudo do poço sai do projeto; a entrada da licença da Rota Sul foi recebida, a do parecer ainda não
+update public.financial_entries set project_id = 'f0000001-0000-0000-0000-000000000005'
+where description = 'Laudo de potabilidade do poço' and user_id = '22222222-2222-2222-2222-222222222222';
+insert into public.financial_entries (tenant_id, user_id, kind, project_id, payer_type, payer_name, payer_document, description, amount_cents, due_date, paid_on)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'receita', 'f0000001-0000-0000-0000-000000000001', 'pj', 'Rota Sul Transportes Ltda', '31.204.587/0001-62', 'Entrada da licença sanitária (50%)', 175000, current_date - 38, current_date - 38),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'receita', 'f0000001-0000-0000-0000-000000000004', 'pj', 'Essenza Perfumaria Artesanal Ltda', '17.652.098/0001-73', 'Parecer técnico: linha de perfumes', 600000, current_date + 10, null);
+
+-- Histórico dos projetos (diário do cliente, sem RT)
+insert into public.technical_actions (tenant_id, client_id, project_id, category, description, action_date)
+values
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000005', 'f0000001-0000-0000-0000-000000000001', 'orientacao', 'Pedi ao Edson o alvará de funcionamento atualizado; o protocolo na vigilância depende dele.', now() - interval '2 days'),
+  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000007', 'f0000001-0000-0000-0000-000000000004', 'visita', 'Visita à linha de produção: envase manual, álcool de cereais armazenado ao lado de fonte de calor. Recomendação vai no parecer.', now() - interval '5 days');
 
 -- Modelos de POP: vêm da migration 20261025100000_biblioteca_pops.sql

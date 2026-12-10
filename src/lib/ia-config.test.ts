@@ -37,7 +37,7 @@ describe("modelo e raciocínio", () => {
 
 describe("instruções de cada funcionalidade", () => {
   it("as três funcionalidades existem, com onde aparecem e teto de tokens", () => {
-    expect(OPERACOES_IA.map((o) => o.id)).toEqual(["diario_redigir", "radar_explicar", "pop_adaptar"]);
+    expect(OPERACOES_IA.map((o) => o.id)).toEqual(["diario_redigir", "radar_explicar", "pop_adaptar", "cliente_conversar", "carteira_conversar"]);
     for (const o of OPERACOES_IA) {
       expect(o.onde).toMatch(/›/);
       expect(o.maxTokens).toBeGreaterThan(0);

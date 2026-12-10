@@ -1,18 +1,20 @@
-// Planos e limites configuráveis pela gestão: a aba Planos (limites de Básico, Profissional e Empresarial), a landing
-// mostrando os limites do plano à venda, o plano Personalizado na ficha do cliente (limites próprios e cobrança manual),
-// e os limites valendo para o químico: contador do menu, Dashboard, Equipe, Assinatura, RTs e convite barrados no banco.
-// Usa um escritório descartável (não mexe no seed) e devolve os limites dos planos como estavam.
+// Planos e limites configuráveis pela gestão: a aba Planos (limites de Básico, Profissional e Empresarial e a regra do
+// CRQ, igual para todos), a landing mostrando os limites do plano à venda, o plano Personalizado na ficha do cliente
+// (limites próprios e cobrança manual) e os limites valendo para o químico: contador do menu, Dashboard, Equipe,
+// Assinatura, convite barrado e a regra do CRQ barrando a empresa a mais no banco.
+// Usa um escritório descartável (não mexe no seed) e devolve os limites dos planos e a regra do CRQ como estavam.
 import { expect, test, type Page } from "@playwright/test";
 import { abaDaGestao, aviso, entrar, novaPagina, SUPERADMIN } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
 
-type LinhaPlano = { plan: string; rts_per_chemist: number | null; ai_calls_month: number | null; chemists: number | null };
-const paraCorpo = (l: LinhaPlano) => ({ rts_por_quimico: l.rts_per_chemist, ia_pedidos_mes: l.ai_calls_month, quimicos: l.chemists });
+type LinhaPlano = { plan: string; ai_calls_month: number | null; chemists: number | null };
+const paraCorpo = (l: LinhaPlano) => ({ ia_pedidos_mes: l.ai_calls_month, quimicos: l.chemists });
 
 let cliente: EscritorioE2E;
 let originais: LinhaPlano[] = [];
+let crqOriginal = 6;
 let gestao: Page;
 
 const marca = Date.now().toString(36);
@@ -20,7 +22,7 @@ const novaRt = (n: number) => ({
   tenant_id: cliente.tenantId,
   user_id: cliente.userId,
   company_name: `E2E Plano ${marca} ${n}`,
-  company_cnpj: "00.000.000/0001-00",
+  company_cnpj: `8${String(Date.now()).slice(-9)}${String(n).padStart(4, "0")}`, // uma empresa por RT
   document_type: "TRT",
   start_date: new Date().toISOString().slice(0, 10),
   end_date: new Date(Date.now() + 200 * 86_400_000).toISOString().slice(0, 10),
@@ -29,12 +31,14 @@ const novaRt = (n: number) => ({
 });
 
 async function limitesDosPlanos() {
-  const { data } = await (await bancoComo(SUPERADMIN)).from("plan_limits").select("plan, rts_per_chemist, ai_calls_month, chemists");
+  const { data } = await (await bancoComo(SUPERADMIN)).from("plan_limits").select("plan, ai_calls_month, chemists");
   return (data ?? []) as LinhaPlano[];
 }
 
 test.beforeAll(async ({ browser }) => {
   originais = await limitesDosPlanos();
+  const { data: crq } = await (await bancoComo(SUPERADMIN)).rpc("crq_max_active_rts");
+  if (typeof crq === "number") crqOriginal = crq;
   cliente = await criarEscritorioE2E("Planos");
   gestao = await novaPagina(browser);
   await entrar(gestao, SUPERADMIN);
@@ -46,6 +50,7 @@ test.afterAll(async () => {
   if (originais.length) {
     await db.functions.invoke("plataforma", { body: { acao: "salvar_planos", planos: Object.fromEntries(originais.map((l) => [l.plan, paraCorpo(l)])) } });
   }
+  await db.from("platform_settings").update({ value: crqOriginal }).eq("key", "crq_max_active_rts");
   await cliente?.apagar();
 });
 
@@ -64,37 +69,45 @@ test("aba Planos: recusa limite inválido, salva os limites do Profissional e re
   await expect(pro).toContainText("À venda no site");
   const salvar = gestao.getByRole("button", { name: "Salvar limites dos planos" });
 
-  await basico.getByLabel("RTs em vigor por químico", { exact: true }).fill("0");
-  await expect(gestao.getByRole("alert")).toContainText("Básico: RTs em vigor por químico: use um número inteiro de 1 a 999");
+  // O limite de RT saiu dos planos: é a regra do CRQ, num painel só
+  await expect(gestao.getByText("RTs em vigor por químico")).toHaveCount(0);
+  await expect(gestao.getByRole("spinbutton", { name: "Empresas com RT em vigor por químico" })).toHaveValue(String(crqOriginal));
+
+  const basicoSemEquipe = basico.getByRole("checkbox", { name: "Sem limite: Químicos no escritório (Básico)" });
+  const basicoEraSem = await basicoSemEquipe.isChecked();
+  if (basicoEraSem) await basicoSemEquipe.uncheck();
+  await basico.getByLabel("Químicos no escritório", { exact: true }).fill("0");
+  await expect(gestao.getByRole("alert")).toContainText("Básico: Químicos no escritório: use um número inteiro de 1 a 999");
   await expect(salvar).toBeDisabled();
-  await basico.getByLabel("RTs em vigor por químico", { exact: true }).fill(String(originais.find((l) => l.plan === "basic")?.rts_per_chemist ?? 6));
+  if (basicoEraSem) await basicoSemEquipe.check();
+  else await basico.getByLabel("Químicos no escritório", { exact: true }).fill(String(originais.find((l) => l.plan === "basic")?.chemists ?? 1));
   await expect(salvar).toBeEnabled();
 
-  await pro.getByLabel("RTs em vigor por químico", { exact: true }).fill("8");
-  await pro.getByRole("checkbox", { name: "Sem limite: Químicos no escritório (Profissional)" }).uncheck();
+  const proSemEquipe = pro.getByRole("checkbox", { name: "Sem limite: Químicos no escritório (Profissional)" });
+  if (await proSemEquipe.isChecked()) await proSemEquipe.uncheck();
   await pro.getByLabel("Químicos no escritório", { exact: true }).fill("5");
   await salvar.click();
   await expect(aviso(gestao)).toContainText("Limites dos planos salvos.");
   const depois = (await limitesDosPlanos()).find((l) => l.plan === "pro");
-  expect(depois).toMatchObject({ rts_per_chemist: 8, chemists: 5 });
-  await expect(gestao.getByText(/RTs em vigor por químico: \d+ → 8/).first()).toBeVisible();
+  expect(depois).toMatchObject({ chemists: 5 });
+  await expect(gestao.getByText(/Químicos no escritório: .+ → 5/).first()).toBeVisible();
   await expect(gestao.getByTestId("ia-limite-no-plano")).toHaveCount(0); // o aviso fica só na aba IA
 });
 
 test("landing: mostra os limites do plano à venda e o cartão Personalizado", async ({ browser }) => {
   const visitante = await browser.newPage();
   await visitante.goto("/");
-  await expect(visitante.locator(".trust-row")).toContainText("Até 8 RTs ativas");
+  await expect(visitante.locator(".trust-row")).toContainText("Clientes e projetos sem limite");
   const plano = visitante.getByTestId("plano-a-venda");
   await expect(plano).toContainText("Profissional");
   await expect(plano).toContainText("R$ 79,90");
-  await expect(plano).toContainText("Até 8 responsabilidades técnicas ativas por químico");
+  await expect(plano).toContainText(`Clientes, projetos com etapas e as ${crqOriginal} RTs que o CRQ permite`);
   await expect(plano).toContainText("Equipe: até 5 químicos no escritório");
   const personalizado = visitante.getByTestId("plano-personalizado");
   await expect(personalizado).toContainText("Sob consulta");
   await expect(personalizado.getByRole("link", { name: "Falar com a gente" })).toHaveAttribute("href", /^mailto:contato@appleads\.com\.br\?subject=Plano%20Personalizado/);
   await visitante.getByText("Quantas empresas posso acompanhar?").click();
-  await expect(visitante.getByText(/Até 8 responsabilidades técnicas em vigor ao mesmo tempo, por químico/)).toBeVisible();
+  await expect(visitante.getByText(`o CRQ permite até ${crqOriginal} empresas ao mesmo tempo`, { exact: false })).toBeVisible();
   await visitante.close();
 });
 
@@ -105,12 +118,11 @@ test("ficha do cliente: Personalizado com limites próprios e cobrança manual, 
   await expect(linha).toContainText("Profissional");
   await linha.locator(".cliente-nome").click();
   const secao = gestao.getByRole("dialog").getByRole("region", { name: "Plano e limites" });
-  await expect(secao.getByRole("list", { name: "Limites do plano Profissional" })).toContainText("8 RTs em vigor por químico");
+  await expect(secao.getByRole("list", { name: "Limites do plano Profissional" })).toContainText("5 químicos no escritório");
 
   await secao.getByRole("combobox", { name: "Plano" }).selectOption("custom");
   // Os campos começam com os limites que o cliente tinha
-  await expect(secao.getByLabel("RTs em vigor por químico", { exact: true })).toHaveValue("8");
-  await secao.getByLabel("RTs em vigor por químico", { exact: true }).fill("2");
+  await expect(secao.getByLabel("Químicos no escritório", { exact: true })).toHaveValue("5");
   await secao.getByLabel("Químicos no escritório", { exact: true }).fill("1");
   await secao.getByRole("checkbox", { name: "Sem limite: Pedidos à IA por químico no mês (este cliente)" }).check();
   await expect(secao.getByLabel("Pedidos à IA por químico no mês", { exact: true })).toBeDisabled();
@@ -121,19 +133,17 @@ test("ficha do cliente: Personalizado com limites próprios e cobrança manual, 
   await expect(secao).toContainText("Cobrança manual ligada");
 
   const { data } = await (await bancoComo(SUPERADMIN)).from("tenants")
-    .select("plan, limit_rts_per_chemist, limit_ai_calls_month, limit_chemists, manual_billing").eq("id", cliente.tenantId).single();
-  expect(data).toEqual({ plan: "custom", limit_rts_per_chemist: 2, limit_ai_calls_month: null, limit_chemists: 1, manual_billing: true });
+    .select("plan, limit_ai_calls_month, limit_chemists, manual_billing").eq("id", cliente.tenantId).single();
+  expect(data).toEqual({ plan: "custom", limit_ai_calls_month: null, limit_chemists: 1, manual_billing: true });
   await gestao.getByRole("dialog").getByRole("button", { name: "Fechar" }).click();
 });
 
-test("limites do Personalizado valem no banco: 3ª RT recusada e convite além da equipe recusado", async () => {
+test("limites do Personalizado valem no banco: o plano não limita RT e o convite além da equipe é recusado", async () => {
   const titular = await bancoComo(cliente.email);
   const { data: meus } = await titular.rpc("meus_limites").single();
-  expect(meus).toEqual({ plano: "custom", rts_por_quimico: 2, ia_pedidos_mes: null, quimicos: 1, cobranca_manual: true });
+  expect(meus).toEqual({ plano: "custom", ia_pedidos_mes: null, quimicos: 1, cobranca_manual: true, crq_empresas: crqOriginal });
 
   for (const n of [1, 2]) expect((await titular.from("technical_responsibilities").insert(novaRt(n))).error, `RT ${n}`).toBeNull();
-  const { error } = await titular.from("technical_responsibilities").insert(novaRt(3));
-  expect(error?.message).toContain("Limite de 2 RTs em vigor por químico atingido (limite do plano)");
 
   const emailConvite = `e2e-planos-convite-${marca}@rtquimico.local`;
   const convite = await titular.functions.invoke("equipe", { body: { acao: "convidar", nome: "Convite Além do Limite", email: emailConvite, celular: "" } });
@@ -144,13 +154,14 @@ test("limites do Personalizado valem no banco: 3ª RT recusada e convite além d
   expect(count).toBe(0); // nada ficou criado
 });
 
-test("titular vê os limites na tela: menu 2/2, Dashboard, Equipe lotada e Assinatura sem Kiwify", async ({ browser }) => {
+test("titular vê os limites na tela: menu com o CRQ, Dashboard, Equipe lotada e Assinatura sem Kiwify", async ({ browser }) => {
   const pagina = await novaPagina(browser);
   await entrar(pagina, cliente.email);
-  await expect(pagina.locator(".nav-uso")).toHaveText("2/2");
+  await expect(pagina.locator(".nav-uso")).toHaveText(`2/${crqOriginal}`);
   await pagina.goto("/");
-  await expect(pagina.locator(".stat-card", { hasText: "RTs ativas" })).toContainText("2 de 2");
-  await expect(pagina.locator(".stat-card", { hasText: "RTs ativas" })).toContainText("Limite do plano atingido");
+  const cartao = pagina.locator(".stat-card", { hasText: "Empresas com RT" });
+  await expect(cartao).toContainText(`2 de ${crqOriginal}`);
+  await expect(cartao).toContainText(`O CRQ ainda permite mais ${crqOriginal - 2} empresas`);
 
   await pagina.goto("/equipe");
   await expect(pagina.getByTestId("equipe-limite")).toContainText("1 de 1");
@@ -160,20 +171,29 @@ test("titular vê os limites na tela: menu 2/2, Dashboard, Equipe lotada e Assin
   await pagina.goto("/assinatura");
   await expect(pagina.locator(".assinatura-plano")).toContainText("PLANO PERSONALIZADO");
   await expect(pagina.locator(".assinatura-plano")).toContainText("Valor combinado com o RTQuímico.");
-  await expect(pagina.locator(".assinatura-plano")).toContainText("2 RTs em vigor por químico");
+  await expect(pagina.locator(".assinatura-plano")).toContainText(`Até ${crqOriginal} empresas com RT em vigor (regra do CRQ)`);
+  await expect(pagina.locator(".assinatura-plano")).toContainText("Clientes e projetos sem limite");
   await expect(pagina.locator(".assinatura-plano")).toContainText("pedidos à IA sem limite");
   await expect(pagina.getByTestId("cobranca-manual")).toBeVisible();
   await expect(pagina.getByRole("link", { name: /^Assinar por/ })).toHaveCount(0);
   await pagina.context().close();
 });
 
-test("baixar o limite não trava o que já existe: a RT pendente ainda é comunicada ao CRQ", async () => {
-  const gestaoApi = await bancoComo(SUPERADMIN);
-  const { error: erroPlano } = await gestaoApi.functions.invoke("plataforma", {
-    body: { acao: "editar_plano", tenant_id: cliente.tenantId, plano: "custom", cobranca_manual: true, limites: { rts_por_quimico: 1, ia_pedidos_mes: null, quimicos: 1 } },
-  });
-  expect(erroPlano).toBeNull();
+test("regra do CRQ na gestão: baixar para 2 barra a 3ª empresa, sem travar o que já existe", async () => {
+  await gestao.goto("/plataforma");
+  await abaDaGestao(gestao, "Planos");
+  const campo = gestao.getByRole("spinbutton", { name: "Empresas com RT em vigor por químico" });
+  await campo.fill("0");
+  await expect(gestao.getByRole("alert").filter({ hasText: "Digite um número de 1 a 99." })).toBeVisible();
+  await campo.fill("2");
+  await gestao.getByRole("button", { name: "Salvar regra do CRQ" }).click();
+  await expect(aviso(gestao)).toContainText("Regra do CRQ salva: até 2 empresas com RT por químico.");
+
   const titular = await bancoComo(cliente.email);
+  const { error: terceira } = await titular.from("technical_responsibilities").insert(novaRt(3));
+  expect(terceira?.message).toContain("O CRQ permite ser responsável técnico de até 2 empresas ao mesmo tempo.");
+
+  // A RT que já existe continua podendo ser comunicada ao CRQ
   const { data: minhas } = await titular.from("technical_responsibilities").select("id").like("company_name", `E2E Plano ${marca}%`);
   expect(minhas?.length).toBe(2);
   const { error } = await titular.from("technical_responsibilities")
@@ -186,7 +206,7 @@ test("de volta ao Profissional: os limites do plano voltam a valer", async () =>
   const { error } = await gestaoApi.functions.invoke("plataforma", { body: { acao: "editar_plano", tenant_id: cliente.tenantId, plano: "pro", cobranca_manual: false } });
   expect(error).toBeNull();
   const { data: meus } = await (await bancoComo(cliente.email)).rpc("meus_limites").single();
-  expect(meus).toEqual({ plano: "pro", rts_por_quimico: 8, ia_pedidos_mes: originais.find((l) => l.plan === "pro")?.ai_calls_month ?? null, quimicos: 5, cobranca_manual: false });
-  const { data } = await gestaoApi.from("tenants").select("limit_rts_per_chemist, limit_chemists").eq("id", cliente.tenantId).single();
-  expect(data).toEqual({ limit_rts_per_chemist: null, limit_chemists: null });
+  expect(meus).toEqual({ plano: "pro", ia_pedidos_mes: originais.find((l) => l.plan === "pro")?.ai_calls_month ?? null, quimicos: 5, cobranca_manual: false, crq_empresas: 2 });
+  const { data } = await gestaoApi.from("tenants").select("limit_ai_calls_month, limit_chemists").eq("id", cliente.tenantId).single();
+  expect(data).toEqual({ limit_ai_calls_month: null, limit_chemists: null });
 });

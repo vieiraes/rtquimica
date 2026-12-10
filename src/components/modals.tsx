@@ -5,7 +5,8 @@ import { redigirDiario } from "../lib/ia";
 import { textoComunicacao, type TipoComunicacao } from "../lib/comunicacao-crq";
 import { cnpjBruto, cnpjValido, consultarCnpj, formatarCnpj, type DadosCnpj } from "../lib/cnpj";
 import { camposEditaveis, mudancasRt, regrasEdicao, ROTULO_CAMPO, type CampoRt } from "../lib/edicao-rt";
-import type { ActionInsertPayload, RT, RtInsertPayload } from "../types";
+import { lerReais } from "../lib/valor";
+import type { ActionInsertPayload, Cliente, Projeto, RT, RtInsertPayload } from "../types";
 
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const daquiUmAno = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toLocaleDateString("sv-SE"); };
@@ -20,10 +21,14 @@ const CRQS: Array<[string, string]> = ["I", "II", "III", "IV", "V", "VI", "VII",
  * Cadastro e edição de RT. Com `rt`, edita: as regras por campo estão em lib/edicao-rt (RT encerrada só muda as
  * observações; depois da comunicação ao CRQ, empresa, CNPJ e regional pedem confirmação e as mudanças vão para o diário).
  */
-export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
+const centavosEmTexto = (c: number | null | undefined) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
+
+export function NewRtModal({ rt, cliente, onClose, onSave }: { rt?: RT; cliente?: Cliente | null; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
   const editando = Boolean(rt);
-  const [company, setCompany] = useState(rt?.empresa ?? "");
-  const [cnpj, setCnpj] = useState(rt ? formatarCnpj(rt.cnpj ?? "") : "");
+  const [company, setCompany] = useState(rt?.empresa ?? (cliente ? cliente.nomeFantasia || cliente.nome : ""));
+  const [cnpj, setCnpj] = useState(rt ? formatarCnpj(rt.cnpj ?? "") : cliente?.tipoDocumento === "cnpj" && cliente.documento ? formatarCnpj(cliente.documento) : "");
+  const [honorario, setHonorario] = useState(centavosEmTexto(rt?.honorarioMensal));
+  const leituraHonorario = lerReais(honorario, { obrigatorio: false, permitirZero: true });
   const [consulta, setConsulta] = useState<Consulta>({ estado: "parado" });
   const [documento, setDocumento] = useState<"TRT" | "ART" | "CRT">(rt?.documento ?? "TRT");
   const [numero, setNumero] = useState(rt?.numeroDocumento ?? "");
@@ -70,6 +75,8 @@ export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => vo
       regional,
       observacoes,
       jaComunicada: editando ? undefined : jaComunicada,
+      clienteId: editando ? undefined : cliente?.id ?? null,
+      honorarioMensal: leituraHonorario.ok && honorario.trim() ? Math.round(leituraHonorario.valor * 100) : null,
       empresaDados: d && { razaoSocial: d.razaoSocial, cnae: d.cnae, cnaeDescricao: d.cnaeDescricao, municipio: d.municipio, uf: d.uf },
     };
   };
@@ -83,7 +90,9 @@ export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => vo
     // Na edição, um CNPJ antigo gravado antes da validação não impede corrigir os outros campos
     const cnpjMudou = !rt || cnpjBruto(rt.cnpj ?? "") !== cnpjBruto(cnpj);
     if (cnpjMudou && !bloqueado("cnpj") && !cnpjValido(cnpj)) { campoCnpj.current?.reportValidity(); return; }
-    if (editando && !mudancas.length) { onClose(); return; }
+    if (!leituraHonorario.ok) return;
+    const honorarioMudou = (payload().honorarioMensal ?? null) !== (rt?.honorarioMensal ?? null);
+    if (editando && !mudancas.length && !honorarioMudou) { onClose(); return; }
     if (precisaConfirmar && !confirmouSensivel) return;
     setSalvando(true);
     try { await onSave(payload()); } finally { setSalvando(false); }
@@ -124,6 +133,8 @@ export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => vo
           {/* min: o navegador barra vigência antes do início e explica no próprio campo */}
           <Field label="Data de vigência"><input type="date" value={vigencia} min={inicio || undefined} onChange={(event) => setVigencia(event.target.value)} required disabled={bloqueado("vigencia")} /></Field>
         </div>
+        <Field label="Honorário mensal (opcional)"><input inputMode="decimal" value={honorario} onChange={(event) => setHonorario(event.target.value)} placeholder="Ex.: 1.800,00" disabled={rt?.status === "Cancelada"} aria-invalid={!leituraHonorario.ok} /></Field>
+        {!leituraHonorario.ok && <p className="campo-erro" role="alert">{leituraHonorario.erro}</p>}
         <Field label="Observações"><textarea rows={3} value={observacoes} onChange={(event) => setObservacoes(event.target.value)} placeholder="Informações complementares sobre o vínculo..." autoFocus={editando && rt?.status === "Cancelada"} /></Field>
         {!editando && (
           <label className="caixa-marcar">
@@ -145,8 +156,27 @@ export function NewRtModal({ rt, onClose, onSave }: { rt?: RT; onClose: () => vo
   );
 }
 
-export function NewActionModal({ rts, onClose, onSave }: { rts: RT[]; onClose: () => void; onSave: (action: ActionInsertPayload) => void | Promise<void> }) {
+/**
+ * Registro no diário: é o histórico do cliente. Escolhe o cliente e a que ele se refere (uma RT, um projeto ou só o
+ * cliente). Sem clientes carregados (modo antigo), escolhe direto a RT.
+ */
+export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onClose, onSave }: {
+  rts: RT[];
+  clientes?: Cliente[];
+  projetos?: Projeto[];
+  inicial?: { clienteId?: string | null; projetoId?: string | null };
+  onClose: () => void;
+  onSave: (action: ActionInsertPayload) => void | Promise<void>;
+}) {
   const [description, setDescription] = useState("");
+  const porCliente = clientes.length > 0;
+  const comRt = (id: string) => rts.some((rt) => rt.clienteId === id);
+  const clientesDaLista = clientes.filter((c) => c.ativo || c.id === inicial?.clienteId || comRt(c.id));
+  const [clienteId, setClienteId] = useState<string>(inicial?.clienteId ?? clientesDaLista.find((c) => comRt(c.id))?.id ?? clientesDaLista[0]?.id ?? "");
+  const rtsDoCliente = rts.filter((rt) => rt.clienteId === clienteId);
+  const projetosDoCliente = projetos.filter((p) => p.clienteId === clienteId && (p.status === "active" || p.id === inicial?.projetoId));
+  const vinculoPadrao = (id: string) => inicial?.projetoId && id === inicial.clienteId ? `projeto:${inicial.projetoId}` : rts.find((rt) => rt.clienteId === id) ? `rt:${rts.find((rt) => rt.clienteId === id)!.id}` : "";
+  const [vinculo, setVinculo] = useState(() => vinculoPadrao(clienteId));
   const [rtId, setRtId] = useState<string | number>(rts[0]?.id ?? "");
   const [category, setCategory] = useState("Visita técnica");
   const [arquivos, setArquivos] = useState<File[]>([]);
@@ -159,20 +189,30 @@ export function NewActionModal({ rts, onClose, onSave }: { rts: RT[]; onClose: (
     setArquivos((atual) => [...atual, ...novos.filter((f) => f.size <= 10 * 1024 * 1024 && ["application/pdf", "image/jpeg", "image/png"].includes(f.type))].slice(0, 10));
   };
   const [ia, setIa] = useState<{ carregando: boolean; erro: string; original: string | null; avisos: string[]; restantes: number | null }>({ carregando: false, erro: "", original: null, avisos: [], restantes: null });
-  const selectedRt = rts.find((rt) => String(rt.id) === String(rtId)) ?? rts[0];
+  const cliente = clientes.find((c) => c.id === clienteId);
+  const rtDoVinculo = vinculo.startsWith("rt:") ? rts.find((rt) => String(rt.id) === vinculo.slice(3)) : undefined;
+  const projetoDoVinculo = vinculo.startsWith("projeto:") ? projetos.find((p) => p.id === vinculo.slice(8)) : undefined;
+  const selectedRt = porCliente ? rtDoVinculo : rts.find((rt) => String(rt.id) === String(rtId)) ?? rts[0];
+  const empresa = porCliente ? (cliente ? cliente.nomeFantasia || cliente.nome : "") : selectedRt?.empresa ?? "";
+  const pronto = porCliente ? Boolean(cliente) : Boolean(selectedRt);
   const [salvando, setSalvando] = useState(false);
+  const trocarCliente = (id: string) => { setClienteId(id); setVinculo(vinculoPadrao(id)); };
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!description || !selectedRt || salvando) return;
+    if (!description || !pronto || salvando) return;
     setSalvando(true);
-    try { await onSave({ rtId: selectedRt.id, category, company: selectedRt.empresa, description, arquivos }); } finally { setSalvando(false); }
+    try {
+      await onSave(porCliente
+        ? { rtId: rtDoVinculo?.id ?? null, clienteId, projetoId: projetoDoVinculo?.id ?? null, category, company: empresa, description, arquivos }
+        : { rtId: selectedRt!.id, category, company: empresa, description, arquivos });
+    } finally { setSalvando(false); }
   };
   // A anotação solta vira o registro formal; o original fica guardado para desfazer
   const redigir = async () => {
-    if (!selectedRt || ia.carregando) return;
+    if (!pronto || ia.carregando) return;
     setIa((atual) => ({ ...atual, carregando: true, erro: "" }));
     try {
-      const r = await redigirDiario({ anotacao: description, empresa: selectedRt.empresa, categoria: category });
+      const r = await redigirDiario({ anotacao: description, empresa, categoria: category });
       setIa({ carregando: false, erro: "", original: description, avisos: r.avisos, restantes: r.restantes });
       setDescription(r.texto);
       setCategory(r.categoria);
@@ -188,7 +228,20 @@ export function NewActionModal({ rts, onClose, onSave }: { rts: RT[]; onClose: (
     <Modal title="Registrar ação técnica" subtitle="Crie um registro claro, datado e vinculado à empresa." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="form-grid">
-          <Field label="Empresa"><select value={String(rtId)} onChange={(event) => setRtId(event.target.value)}>{rts.length ? rts.map((rt) => <option key={rt.id} value={String(rt.id)}>{rt.empresa}</option>) : <option value="">Cadastre uma RT primeiro (menu RT)</option>}</select></Field>
+          {porCliente ? (
+            <>
+              <Field label="Cliente"><select value={clienteId} onChange={(event) => trocarCliente(event.target.value)}>{clientesDaLista.map((c) => <option key={c.id} value={c.id}>{c.nomeFantasia || c.nome}</option>)}</select></Field>
+              <Field label="Sobre">
+                <select value={vinculo} onChange={(event) => setVinculo(event.target.value)}>
+                  {rtsDoCliente.map((rt) => <option key={rt.id} value={`rt:${rt.id}`}>RT: {rt.documento} {rt.numeroDocumento ?? ""} ({rt.status})</option>)}
+                  {projetosDoCliente.map((p) => <option key={p.id} value={`projeto:${p.id}`}>Projeto: {p.titulo}</option>)}
+                  <option value="">Só o cliente (sem RT nem projeto)</option>
+                </select>
+              </Field>
+            </>
+          ) : (
+            <Field label="Empresa"><select value={String(rtId)} onChange={(event) => setRtId(event.target.value)}>{rts.length ? rts.map((rt) => <option key={rt.id} value={String(rt.id)}>{rt.empresa}</option>) : <option value="">Cadastre uma RT primeiro (menu RT)</option>}</select></Field>
+          )}
           <Field label="Categoria"><select value={category} onChange={(event) => setCategory(event.target.value)}>{["Visita técnica", "Coleta", "Análise", "Laudo", "Orientação", "Outro"].map((name) => <option key={name}>{name}</option>)}</select></Field>
         </div>
         <Field label="Descrição da ação"><textarea autoFocus rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Descreva o que foi realizado, orientações fornecidas e decisões tomadas. Pode ser em tópicos: a IA organiza." required /></Field>
@@ -215,7 +268,7 @@ export function NewActionModal({ rts, onClose, onSave }: { rts: RT[]; onClose: (
         )}
         {erroArquivo && <p className="ia-diario-erro" role="alert">{erroArquivo}</p>}
         <p className="aviso-definitivo" role="note">Depois de salvo, o registro não pode ser alterado nem apagado: ele é a prova da sua atuação técnica. Confira antes de salvar.</p>
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !selectedRt}>{salvando ? "Salvando..." : "Salvar no diário"}</button></footer>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !pronto}>{salvando ? "Salvando..." : "Salvar no diário"}</button></footer>
       </form>
     </Modal>
   );

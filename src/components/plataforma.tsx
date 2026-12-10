@@ -1,14 +1,16 @@
 // Gestão do produto (superadmin): clientes (escritórios ou químicos independentes) e contas. Cria cliente com senha
 // temporária, edita, pausa e reativa a assinatura, arquiva e restaura (soft delete) e exclui de vez (LGPD).
 // Tudo que muda dado passa pela Edge Function `plataforma`; a tela só lê pelo RLS do superadmin.
-// Quatro abas (?aba= na URL): Clientes (escritórios), Contas (os logins dentro de cada cliente), Planos (limites de
-// cada plano; o Personalizado fica na ficha do cliente) e IA (DeepSeek).
+// Cinco abas (?aba= na URL): Clientes (escritórios), Contas (os logins dentro de cada cliente), Planos (limites de
+// cada plano e a regra do CRQ; o Personalizado fica na ficha do cliente), Serviços (catálogo dos projetos e etapas
+// padrão) e IA (DeepSeek).
 // Celular (WhatsApp) de cada químico: link que abre a conversa e "Enviar pelo WhatsApp" do acesso (onboarding).
-import { Bot, Building2, Copy, Gauge, KeyRound, MessageCircle, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
+import { Bot, Building2, Copy, FolderKanban, Gauge, KeyRound, MessageCircle, Plus, Search, ShieldCheck, UsersRound } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { TabelaUsuarios, type Acao, type UsuarioPlataforma } from "./gestao";
 import { ConfiguracaoIa } from "./gestao-ia";
+import { ConfiguracaoServicos } from "./gestao-servicos";
 import { ConfiguracaoPlanos, PlanoDoCliente, type LinhaPlano } from "./gestao-planos";
 import { dataCurta, iniciais, plural, rotuloPapel, ROTULO_PLANO } from "../lib/contas";
 import { chamarFuncao } from "../lib/funcoes";
@@ -32,8 +34,8 @@ const ROTULO_PAGAMENTO: Record<string, string> = { aplicado: "aplicado", ignorad
 const ROTULO_RT: Record<string, string> = { active: "Ativa", pending: "Pendente", expired: "Vencida", canceled: "Encerrada" };
 const TOM_RT: Record<string, string> = { active: "ativa", pending: "pendente", expired: "vencida", canceled: "neutro" };
 
-type Aba = "clientes" | "contas" | "planos" | "ia";
-const ABAS: Aba[] = ["clientes", "contas", "planos", "ia"];
+type Aba = "clientes" | "contas" | "planos" | "servicos" | "ia";
+const ABAS: Aba[] = ["clientes", "contas", "planos", "servicos", "ia"];
 /** Aba da URL; vindo da busca geral (?q=), abre Contas, que é onde a busca procura. */
 const abaDaUrl = (): Aba => {
   const p = new URLSearchParams(window.location.search);
@@ -67,9 +69,9 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
     if (!supabase) return;
     const [perfis, tenants, todasRts, limites] = await Promise.all([
       supabase.from("profiles").select("id, name, email, phone, role, crq_number, crq_state, created_at, active, deleted_at, must_change_password, tenant_id, tenants(name, plan)").order("created_at", { ascending: false }),
-      supabase.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until, billing_email, paused_at, archived_at, created_at, limit_rts_per_chemist, limit_ai_calls_month, limit_chemists, manual_billing").order("name"),
+      supabase.from("tenants").select("id, name, plan, subscription_status, trial_ends_at, paid_until, billing_email, paused_at, archived_at, created_at, limit_ai_calls_month, limit_chemists, manual_billing").order("name"),
       supabase.from("technical_responsibilities").select("id, tenant_id, company_name, status, end_date, user_id").order("company_name"),
-      supabase.from("plan_limits").select("plan, rts_per_chemist, ai_calls_month, chemists, updated_at"),
+      supabase.from("plan_limits").select("plan, ai_calls_month, chemists, updated_at"),
     ]);
     const falha = perfis.error ?? tenants.error ?? todasRts.error ?? limites.error;
     if (falha) {
@@ -167,6 +169,7 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
         <button role="tab" id="aba-clientes" aria-selected={aba === "clientes"} aria-controls="painel-gestao" className={aba === "clientes" ? "active" : ""} onClick={() => trocarAba("clientes")}><Building2 size={17} /> Clientes <small>{emUso.length}</small></button>
         <button role="tab" id="aba-contas" aria-selected={aba === "contas"} aria-controls="painel-gestao" className={aba === "contas" ? "active" : ""} onClick={() => trocarAba("contas")}><KeyRound size={17} /> Contas <small>{usuarios.filter((u) => !u.deleted_at).length}</small></button>
         <button role="tab" id="aba-planos" aria-selected={aba === "planos"} aria-controls="painel-gestao" className={aba === "planos" ? "active" : ""} onClick={() => trocarAba("planos")}><Gauge size={17} /> Planos</button>
+        <button role="tab" id="aba-servicos" aria-selected={aba === "servicos"} aria-controls="painel-gestao" className={aba === "servicos" ? "active" : ""} onClick={() => trocarAba("servicos")}><FolderKanban size={17} /> Serviços</button>
         <button role="tab" id="aba-ia" aria-selected={aba === "ia"} aria-controls="painel-gestao" className={aba === "ia" ? "active" : ""} onClick={() => trocarAba("ia")}><Bot size={17} /> IA</button>
       </div>
       <div id="painel-gestao" role="tabpanel" aria-labelledby={`aba-${aba}`}>
@@ -230,6 +233,8 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
 
       {aba === "planos" && <ConfiguracaoPlanos planos={planos} showToast={showToast} onSalvo={carregar}
         clientesPorPlano={emUso.reduce<Record<string, number>>((conta, e) => ({ ...conta, [e.plan]: (conta[e.plan] ?? 0) + 1 }), {})} />}
+
+      {aba === "servicos" && <ConfiguracaoServicos showToast={showToast} />}
 
       {aba === "ia" && <ConfiguracaoIa showToast={showToast} />}
       </div>

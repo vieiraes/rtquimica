@@ -55,10 +55,11 @@ export interface Pergunta {
   resposta: string;
 }
 
-export type Grupo = "comece" | "rts" | "rotina" | "financeiro" | "conta" | "gestao";
+export type Grupo = "comece" | "carteira" | "rts" | "rotina" | "financeiro" | "conta" | "gestao";
 
 export const GRUPOS: Array<{ id: Grupo; titulo: string }> = [
   { id: "comece", titulo: "Comece por aqui" },
+  { id: "carteira", titulo: "Clientes e projetos" },
   { id: "rts", titulo: "Responsabilidades técnicas" },
   { id: "rotina", titulo: "Rotina técnica" },
   { id: "financeiro", titulo: "Financeiro" },

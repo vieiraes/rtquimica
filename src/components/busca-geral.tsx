@@ -1,22 +1,28 @@
-// Busca geral do topo: procura em tudo o que a pessoa pode ver (RTs, diário, POPs, financeiro, equipe, alertas e páginas)
-// e mostra os resultados numa lista logo abaixo, enquanto digita. Clicar abre a página já filtrada pelo termo (?q=).
-import { Bell, BookOpen, Building2, FileText, LayoutDashboard, Search, ShieldCheck, UsersRound, Wallet, X } from "lucide-react";
+// Busca geral do topo: procura em tudo o que a pessoa pode ver (clientes, projetos, RTs, diário, POPs, financeiro,
+// equipe, alertas e páginas) e mostra os resultados numa lista logo abaixo, enquanto digita. Clicar abre a página já
+// filtrada pelo termo (?q=); cliente e projeto abrem direto na ficha.
+import { Bell, BookOpen, Building2, FileText, FolderKanban, LayoutDashboard, Search, ShieldCheck, UsersRound, Wallet, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { paginasDoPapel, ehQuimico, type Papel } from "../lib/papeis";
-import type { Alert, Page, RT, TechnicalAction } from "../types";
+import { formatarDocumento, nomeCliente, progresso, ROTULO_SITUACAO, situacao } from "../lib/portal";
+import { abrirFicha } from "../lib/rotas";
+import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 
-type Grupo = "Páginas" | "RTs" | "Diário técnico" | "POPs" | "Financeiro" | "Pessoas" | "Escritórios" | "Alertas";
-interface Resultado { grupo: Grupo; titulo: string; detalhe: string; busca: string; pagina: Page; termo?: string }
+type Grupo = "Páginas" | "Clientes" | "Projetos" | "RTs" | "Diário técnico" | "POPs" | "Financeiro" | "Pessoas" | "Escritórios" | "Alertas";
+/** `ficha`: cliente ou projeto, que abre direto na ficha em vez da lista filtrada */
+interface Resultado { grupo: Grupo; titulo: string; detalhe: string; busca: string; pagina: Page; termo?: string; ficha?: { pagina: "clientes" | "projetos"; id: string } }
 
 const ICONE: Record<Grupo, typeof Search> = {
-  "Páginas": LayoutDashboard, "RTs": ShieldCheck, "Diário técnico": BookOpen, "POPs": FileText,
+  "Páginas": LayoutDashboard, "Clientes": Building2, "Projetos": FolderKanban, "RTs": ShieldCheck, "Diário técnico": BookOpen, "POPs": FileText,
   "Financeiro": Wallet, "Pessoas": UsersRound, "Escritórios": Building2, "Alertas": Bell,
 };
-const ORDEM: Grupo[] = ["RTs", "Pessoas", "Escritórios", "Diário técnico", "POPs", "Financeiro", "Alertas", "Páginas"];
+const ORDEM: Grupo[] = ["Clientes", "Projetos", "RTs", "Pessoas", "Escritórios", "Diário técnico", "POPs", "Financeiro", "Alertas", "Páginas"];
 
 const PAGINAS: Array<{ pagina: Page; titulo: string; detalhe: string; extra?: string }> = [
-  { pagina: "dashboard", titulo: "Dashboard", detalhe: "Panorama das RTs, honorários e alertas", extra: "inicio painel visao geral" },
+  { pagina: "dashboard", titulo: "Dashboard", detalhe: "Renda fixa e variável, projetos travados, RTs e alertas", extra: "inicio painel visao geral renda" },
+  { pagina: "clientes", titulo: "Clientes", detalhe: "Ficha de cada empresa atendida: RT, projetos, histórico, documentos e IA", extra: "empresas carteira documentos ia" },
+  { pagina: "projetos", titulo: "Projetos", detalhe: "Licença, AFE, parecer, FDS e outros serviços com etapas", extra: "servicos etapas licenca sanitaria afe anvisa parecer fds poco piscina travados" },
   { pagina: "rts", titulo: "RT", detalhe: "Responsabilidades técnicas e Quadro do CRQ", extra: "responsabilidades nova rt quadro crq comunicacao kanban" },
   { pagina: "acoes", titulo: "Diário técnico", detalhe: "Registros de visitas, orientações e evidências", extra: "registrar acao relatorio pdf" },
   { pagina: "checklist", titulo: "Conformidade", detalhe: "Checklist por empresa", extra: "checklist" },
@@ -80,12 +86,14 @@ async function carregarExtras(papel: Papel | null, tenantId?: string): Promise<E
   };
 }
 
-export function BuscaGeral({ papel, tenantId, rts, actions, alerts, onAbrir }: {
+export function BuscaGeral({ papel, tenantId, rts, actions, alerts, clientes = [], projetos = [], onAbrir }: {
   papel: Papel | null;
   tenantId?: string;
   rts: RT[];
   actions: TechnicalAction[];
   alerts: Alert[];
+  clientes?: Cliente[];
+  projetos?: Projeto[];
   onAbrir: (pagina: Page, termo?: string) => void;
 }) {
   const [termo, setTermo] = useState("");
@@ -115,13 +123,23 @@ export function BuscaGeral({ papel, tenantId, rts, actions, alerts, onAbrir }: {
   const base = useMemo<Resultado[]>(() => {
     const paginas = PAGINAS.filter((p) => permitidas.includes(p.pagina)).map((p) => ({ grupo: "Páginas" as const, titulo: p.titulo, detalhe: p.detalhe, busca: p.extra ?? "", pagina: p.pagina }));
     if (!ehQuimico(papel)) return paginas;
+    const porId = new Map(clientes.map((c) => [c.id, c]));
     return [
       ...paginas,
+      ...clientes.map((c) => ({
+        grupo: "Clientes" as const, titulo: nomeCliente(c),
+        detalhe: [c.documento ? `${c.tipoDocumento === "cpf" ? "CPF" : "CNPJ"} ${formatarDocumento(c.documento)}` : "", c.cidade ? `${c.cidade}${c.uf ? `/${c.uf}` : ""}` : "", c.ativo ? "" : "Desativado"].filter(Boolean).join(" · ") || "Cliente",
+        busca: `${c.nome} ${c.atividade ?? ""} ${c.contatoNome ?? ""} ${c.documento ?? ""}`, pagina: "clientes" as const, ficha: { pagina: "clientes" as const, id: c.id },
+      })),
+      ...projetos.map((p) => ({
+        grupo: "Projetos" as const, titulo: p.titulo, detalhe: `${nomeCliente(porId.get(p.clienteId))} · ${ROTULO_SITUACAO[situacao(p)]} · ${progresso(p.etapas)}%`,
+        busca: p.etapas.map((e) => `${e.nome} ${e.motivoTrava ?? ""}`).join(" "), pagina: "projetos" as const, ficha: { pagina: "projetos" as const, id: p.id },
+      })),
       ...rts.map((rt) => ({ grupo: "RTs" as const, titulo: rt.empresa, detalhe: `${rt.documento} ${rt.numero} · ${rt.status} · CNPJ ${rt.cnpj}`, busca: `${rt.razaoSocial ?? ""} ${rt.cidade ?? ""} ${rt.uf ?? ""} ${rt.regional}`, pagina: "rts" as const, termo: rt.empresa })),
       ...actions.map((a) => ({ grupo: "Diário técnico" as const, titulo: `${a.company}: ${a.category}`, detalhe: a.description.length > 90 ? `${a.description.slice(0, 87)}...` : a.description, busca: a.description, pagina: "acoes" as const, termo: a.company })),
       ...alerts.map((a) => ({ grupo: "Alertas" as const, titulo: a.title, detalhe: a.text, busca: "", pagina: "alertas" as const })),
     ];
-  }, [papel, permitidas, rts, actions, alerts]);
+  }, [papel, permitidas, rts, actions, alerts, clientes, projetos]);
 
   const resultados = useMemo(() => {
     const limpo = termo.trim();
@@ -141,7 +159,8 @@ export function BuscaGeral({ papel, tenantId, rts, actions, alerts, onAbrir }: {
     setNoCelular(false);
     setTermo("");
     campo.current?.blur();
-    onAbrir(r.pagina, r.termo);
+    if (r.ficha) abrirFicha(r.ficha.pagina, r.ficha.id);
+    else onAbrir(r.pagina, r.termo);
   };
 
   const teclas = (e: React.KeyboardEvent) => {

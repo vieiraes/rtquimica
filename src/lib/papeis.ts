@@ -13,7 +13,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
   tenant_external_client: "Empresa contratante",
 };
 
-const PAGINAS_DO_QUIMICO: Page[] = ["dashboard", "rts", "alertas", "radar", "acoes", "checklist", "pops", "financeiro"];
+const PAGINAS_DO_QUIMICO: Page[] = ["dashboard", "clientes", "projetos", "rts", "alertas", "radar", "acoes", "checklist", "pops", "financeiro"];
 
 const PAGINAS: Record<Papel, Page[]> = {
   // Gestor do RTQuímico: não é químico, não abre o painel de RTs; cuida de quem usa a plataforma

@@ -1,5 +1,7 @@
 import { Activity, AlertTriangle, Bell, CalendarClock, Camera, Check, CheckCircle2, ClipboardCheck, FileText, MessageSquareText, Paperclip, Plus, Search, Send, ShieldCheck } from "lucide-react";
-import { LIMITES_PADRAO } from "../../supabase/functions/_shared/planos";
+import { CRQ_EMPRESAS_PADRAO } from "../../supabase/functions/_shared/planos";
+import { abrirFicha } from "../lib/rotas";
+import { etapaTravada, etapasComPrazo, nomeCliente, progresso, resumoRenda } from "../lib/portal";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Avatar, Empty, Field, MenuAcoes, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
@@ -7,7 +9,7 @@ import { termoDaUrl } from "../lib/rotas";
 import { MONTHS_PT, daysUntil, parseBrDate } from "../lib/format";
 import { checklistItems } from "../data/mock";
 import { diasSemComunicar, ETAPAS_CRQ, etapaCrq, transicaoCrq, type EtapaCrq, type TipoComunicacao } from "../lib/comunicacao-crq";
-import type { Alert, Page, RT, TechnicalAction } from "../types";
+import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 import { formatarCelular } from "../../supabase/functions/_shared/celular";
 
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -46,13 +48,17 @@ function useResumoFinanceiro() {
 }
 
 /** Só informação: as ações ficam em cada menu (RT, Diário, Financeiro...). */
-export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = LIMITES_PADRAO.rts_por_quimico }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number; limiteRts?: number | null }) {
+export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = CRQ_EMPRESAS_PADRAO, projetos = [], clientes = [] }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number; limiteRts?: number | null; projetos?: Projeto[]; clientes?: Cliente[] }) {
   const financeiro = useResumoFinanceiro();
+  const renda = resumoRenda(rts, projetos);
+  const clientePorId = new Map(clientes.map((c) => [c.id, c]));
+  const travados = projetos.filter((p) => p.status === "active" && etapaTravada(p));
+  const prazos = etapasComPrazo(projetos, 7).slice(0, 5);
   const contar = (status: RT["status"]) => rts.filter((rt) => rt.status === status).length;
   const active = contar("Ativa");
   const pending = contar("Pendente");
   const expired = contar("Vencida");
-  // O limite do plano é por químico: no escritório com equipe, conta só as RTs de quem está logado
+  // Regra do CRQ, por químico: conta as empresas com RT em vigor de quem está logado
   const minhas = minhasAtivas ?? active;
   const vagas = limiteRts === null ? null : Math.max(0, limiteRts - minhas);
   const vigentes = rts.filter((rt) => rt.status === "Ativa" || rt.status === "Pendente");
@@ -95,7 +101,7 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = LIMI
   }).join(", ");
 
   const stats = [
-    { label: "RTs ativas", value: limiteRts === null ? `${minhas}` : `${minhas} de ${limiteRts}`, detail: vagas === null ? "Seu plano não tem limite de RTs" : vagas ? `Você ainda pode assumir ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do plano atingido", icon: ShieldCheck, tone: "blue" },
+    { label: "Empresas com RT", value: limiteRts === null ? `${minhas}` : `${minhas} de ${limiteRts}`, detail: vagas === null ? "Sem limite configurado" : vagas ? `O CRQ ainda permite mais ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do CRQ atingido", icon: ShieldCheck, tone: "blue" },
     { label: "Vencem em 30 dias", value: expiringSoon, detail: expired ? `${expired} ${expired === 1 ? "já vencida" : "já vencidas"}` : "Nenhuma vencida", icon: CalendarClock, tone: "amber" },
     { label: "Alertas pendentes", value: pendentes.length, detail: priorityAlerts ? `${priorityAlerts} ${priorityAlerts === 1 ? "urgente" : "urgentes"}` : "Nada urgente", icon: Bell, tone: "red" },
     { label: "Conformidade média", value: avgCompliance === null ? "—" : `${avgCompliance}%`, detail: avgCompliance === null ? "Nenhuma RT revisada ainda" : semRevisao ? `${semRevisao} ${semRevisao === 1 ? "RT sem revisão" : "RTs sem revisão"}` : "Todas as RTs revisadas", icon: ClipboardCheck, tone: "green" },
@@ -108,7 +114,41 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = LIMI
           return <article className="stat-card" key={stat.label}><div className={`stat-icon ${stat.tone}`}><Icon size={21} /></div><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.detail}</small></article>;
         })}
       </section>
+      <section className="renda-grid" aria-label="Renda fixa e variável">
+        <article className="panel renda-card fixa">
+          <span>Renda fixa por mês</span>
+          <strong>{reais(renda.fixaMensal)}</strong>
+          <small>{rts.filter((rt) => rt.status === "Ativa").length} {rts.filter((rt) => rt.status === "Ativa").length === 1 ? "RT ativa" : "RTs ativas"}{renda.rtsSemHonorario ? ` · ${renda.rtsSemHonorario} sem honorário informado` : ""}</small>
+        </article>
+        <article className="panel renda-card variavel">
+          <span>Renda variável em andamento</span>
+          <strong>{reais(renda.variavelEmAndamento)}</strong>
+          <small>{renda.projetosAtivos} {renda.projetosAtivos === 1 ? "projeto em andamento" : "projetos em andamento"}{renda.travados ? ` · ${renda.travados} ${renda.travados === 1 ? "travado" : "travados"}` : ""}{renda.atrasados ? ` · ${renda.atrasados} ${renda.atrasados === 1 ? "atrasado" : "atrasados"}` : ""}</small>
+        </article>
+      </section>
       <section className="dashboard-grid">
+        <article className="panel attention-panel">
+          <PanelHeader title="Projetos travados" subtitle="Onde parou e por quê" />
+          <div className="attention-list">
+            {travados.length === 0 && <p className="dash-vazio">Nenhum projeto travado.</p>}
+            {travados.slice(0, 4).map((p) => {
+              const etapa = etapaTravada(p)!;
+              return <button type="button" className="dash-link" key={p.id} onClick={() => abrirFicha("projetos", p.id)}><span className="alert-symbol danger"><AlertTriangle size={17} /></span><span><b>{p.titulo}</b><small>{etapa.nome}: {etapa.motivoTrava}</small></span></button>;
+            })}
+          </div>
+        </article>
+        <article className="panel">
+          <PanelHeader title="Etapas desta semana" subtitle="Prazos até 7 dias, e os vencidos" />
+          <div className="attention-list">
+            {prazos.length === 0 && <p className="dash-vazio">Nenhuma etapa com prazo nesta semana.</p>}
+            {prazos.map(({ projeto, etapa, dias }) => (
+              <button type="button" className="dash-link" key={etapa.id} onClick={() => abrirFicha("projetos", projeto.id)}>
+                <span className={`alert-symbol ${dias < 0 ? "danger" : "warning"}`}><CalendarClock size={17} /></span>
+                <span><b>{etapa.nome}</b><small>{nomeCliente(clientePorId.get(projeto.clienteId))} · {dias < 0 ? `venceu há ${-dias} ${dias === -1 ? "dia" : "dias"}` : dias === 0 ? "vence hoje" : `faltam ${dias} ${dias === 1 ? "dia" : "dias"}`} · {progresso(projeto.etapas)}% do projeto</small></span>
+              </button>
+            ))}
+          </div>
+        </article>
         <article className="panel span-two">
           <PanelHeader title="Panorama das RTs" subtitle="Situação atual da sua carteira" />
           <div className="overview-chart">

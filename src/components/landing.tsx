@@ -6,7 +6,7 @@ import { ROTA_CRIAR_CONTA, ROTA_ENTRAR } from "../lib/rotas";
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { EMPRESA } from "../lib/legal";
-import { LIMITES_PADRAO, PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, type Limites } from "../../supabase/functions/_shared/planos";
+import { CRQ_EMPRESAS_PADRAO, LIMITES_PADRAO, PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, type Limites } from "../../supabase/functions/_shared/planos";
 
 const RECURSOS = [
   { icon: Send, title: "Quadro do CRQ", text: "Comunicação de início e de baixa de cada RT num kanban. Só sai da coluna pendente com o protocolo." },
@@ -40,11 +40,9 @@ const TELAS = [
 ];
 
 // Perguntas frequentes: as de limite usam os limites do plano à venda (configurados pela gestão, aba Planos)
-const duvidas = (l: Limites) => [
+const duvidas = (l: Limites, crq: number) => [
   { q: "Para quem é o RTQuímico?", a: "Para o profissional da Química que assina como responsável técnico por uma ou mais empresas e precisa controlar vigências, comunicações ao CRQ, registros e procedimentos." },
-  { q: "Quantas empresas posso acompanhar?", a: l.rts_por_quimico === null
-    ? "Quantas precisar: o plano não tem limite de responsabilidades técnicas em vigor. O menu mostra quantas você já usa."
-    : `Até ${l.rts_por_quimico === 1 ? "uma responsabilidade técnica" : `${l.rts_por_quimico} responsabilidades técnicas`} em vigor ao mesmo tempo, por químico. O menu mostra quantas você já usa (por exemplo, "RT 3/${l.rts_por_quimico}").` },
+  { q: "Quantas empresas posso acompanhar?", a: `Clientes e projetos avulsos (licença sanitária, AFE, parecer, FDS...), quantos precisar. Como responsável técnico, o CRQ permite até ${crq} ${crq === 1 ? "empresa" : "empresas"} ao mesmo tempo: o RTQuímico confere isso ao cadastrar a RT, e o menu mostra quantas você já usa (por exemplo, "RT 3/${crq}").` },
   { q: "Posso ter uma equipe?", a: l.quimicos === null
     ? "Sim. O titular convida os outros químicos do escritório, e a assinatura vale para a equipe toda."
     : `Sim. O titular convida os outros químicos do escritório, até ${l.quimicos} ${l.quimicos === 1 ? "químico" : "químicos"} no total, e a assinatura vale para a equipe toda.` },
@@ -59,12 +57,14 @@ const duvidas = (l: Limites) => [
 /** Limites do plano à venda: o pré-render (sem banco) sai com o padrão e, no navegador, troca pelo que a gestão configurou. */
 function useLimitesDoSite() {
   const [limites, setLimites] = useState<Limites>(LIMITES_PADRAO);
+  const [crq, setCrq] = useState(CRQ_EMPRESAS_PADRAO);
   useEffect(() => {
     if (!supabase) return;
-    void supabase.from("plan_limits").select("rts_per_chemist, ai_calls_month, chemists").eq("plan", PLANO_A_VENDA).maybeSingle()
-      .then(({ data }) => { if (data) setLimites({ rts_por_quimico: data.rts_per_chemist, ia_pedidos_mes: data.ai_calls_month, quimicos: data.chemists }); });
+    void supabase.from("plan_limits").select("ai_calls_month, chemists").eq("plan", PLANO_A_VENDA).maybeSingle()
+      .then(({ data }) => { if (data) setLimites({ ia_pedidos_mes: data.ai_calls_month, quimicos: data.chemists }); });
+    void supabase.rpc("crq_max_active_rts").then(({ data }) => { if (typeof data === "number" && data > 0) setCrq(data); });
   }, []);
-  return limites;
+  return { limites, crq };
 }
 
 /** Captura de tela real numa moldura de navegador */
@@ -78,8 +78,7 @@ function Tela({ img, alt, prioridade = false }: { img: string; alt: string; prio
 }
 
 export function Landing() {
-  const limites = useLimitesDoSite();
-  const rts = limites.rts_por_quimico;
+  const { limites, crq } = useLimitesDoSite();
   return (
     <div className="landing">
       <nav className="landing-nav" aria-label="Principal">
@@ -108,7 +107,7 @@ export function Landing() {
           </div>
           <div className="trust-row">
             <span><CheckCircle2 size={16} /> 7 dias grátis, sem cartão</span>
-            <span><CheckCircle2 size={16} /> {rts === null ? "RTs sem limite" : `Até ${rts} ${rts === 1 ? "RT ativa" : "RTs ativas"}`}</span>
+            <span><CheckCircle2 size={16} /> Clientes e projetos sem limite</span>
             <span><CheckCircle2 size={16} /> Funciona no celular</span>
           </div>
         </div>
@@ -190,7 +189,7 @@ export function Landing() {
             <span>{ROTULO_PLANO[PLANO_A_VENDA]}</span>
             <p className="pricing-price">{PRECO_A_VENDA}<small>/mês</small></p>
             <ul>
-              <li><CheckCircle2 size={17} /> {rts === null ? "Responsabilidades técnicas sem limite" : `Até ${rts} ${rts === 1 ? "responsabilidade técnica ativa" : "responsabilidades técnicas ativas"} por químico`}</li>
+              <li><CheckCircle2 size={17} /> Clientes, projetos com etapas e {crq === 1 ? "a RT" : `as ${crq} RTs`} que o CRQ permite</li>
               <li><CheckCircle2 size={17} /> Quadro do CRQ e alertas de vigência na Google Agenda</li>
               <li><CheckCircle2 size={17} /> Diário técnico com IA e anexos</li>
               <li><CheckCircle2 size={17} /> 15 POPs com fonte normativa e conformidade por empresa</li>
@@ -204,9 +203,8 @@ export function Landing() {
           <div className="pricing-card personalizado" data-testid="plano-personalizado">
             <span>{ROTULO_PLANO.custom}</span>
             <p className="pricing-price sob-consulta">Sob consulta</p>
-            <p className="pricing-sub">Para escritório maior ou com mais empresas por químico.</p>
+            <p className="pricing-sub">Para escritório com equipe maior ou que usa muito a IA.</p>
             <ul>
-              <li><CheckCircle2 size={17} /> Mais RTs em vigor por químico</li>
               <li><CheckCircle2 size={17} /> Equipe maior</li>
               <li><CheckCircle2 size={17} /> Mais pedidos à IA</li>
               <li><CheckCircle2 size={17} /> Tudo o que vem no {ROTULO_PLANO[PLANO_A_VENDA]}</li>
@@ -222,7 +220,7 @@ export function Landing() {
           <h2 id="duvidas-titulo">Perguntas frequentes</h2>
         </div>
         <div className="faq-list">
-          {duvidas(limites).map(({ q, a }) => (
+          {duvidas(limites, crq).map(({ q, a }) => (
             <details key={q}>
               <summary>{q}</summary>
               <p>{a}</p>

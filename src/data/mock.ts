@@ -4,10 +4,10 @@ import type { Lancamento } from "../components/financeiro";
 import type { ItemRadar } from "../components/radar";
 
 export const initialRts: RT[] = [
-  { id: 1, empresa: "BioLab Análises", cnpj: "12.345.678/0001-90", documento: "TRT", numero: "TRT-2026-0182", inicio: "10/01/2026", vigencia: "10/01/2027", status: "Ativa", regional: "CRQ-IV", progresso: 92 },
-  { id: 2, empresa: "Aqua Pura Ambiental", cnpj: "28.491.730/0001-44", documento: "ART", numero: "ART-2025-0941", inicio: "22/07/2025", vigencia: "22/07/2026", status: "Ativa", regional: "CRQ-IV", progresso: 76 },
-  { id: 3, empresa: "QuimNova Indústria", cnpj: "43.981.275/0001-08", documento: "CRT", numero: "CRT-2025-2210", inicio: "28/06/2025", vigencia: "28/06/2026", status: "Pendente", regional: "CRQ-IV", progresso: 58 },
-  { id: 4, empresa: "Verde Ciclo Efluentes", cnpj: "09.441.875/0001-31", documento: "TRT", numero: "TRT-2025-0672", inicio: "14/09/2025", vigencia: "14/09/2026", status: "Ativa", regional: "CRQ-IV", progresso: 84 },
+  { id: 1, clienteId: "c1", honorarioMensal: 180000, empresa: "BioLab Análises", cnpj: "12.345.678/0001-90", documento: "TRT", numero: "TRT-2026-0182", inicio: "10/01/2026", vigencia: "10/01/2027", status: "Ativa", regional: "CRQ-IV", progresso: 92 },
+  { id: 2, clienteId: "c2", honorarioMensal: 150000, empresa: "Aqua Pura Ambiental", cnpj: "28.491.730/0001-44", documento: "ART", numero: "ART-2025-0941", inicio: "22/07/2025", vigencia: "22/07/2026", status: "Ativa", regional: "CRQ-IV", progresso: 76 },
+  { id: 3, clienteId: "c3", honorarioMensal: 210000, empresa: "QuimNova Indústria", cnpj: "43.981.275/0001-08", documento: "CRT", numero: "CRT-2025-2210", inicio: "28/06/2025", vigencia: "28/06/2026", status: "Pendente", regional: "CRQ-IV", progresso: 58 },
+  { id: 4, clienteId: "c4", honorarioMensal: 220000, empresa: "Verde Ciclo Efluentes", cnpj: "09.441.875/0001-31", documento: "TRT", numero: "TRT-2025-0672", inicio: "14/09/2025", vigencia: "14/09/2026", status: "Ativa", regional: "CRQ-IV", progresso: 84 },
 ];
 
 export const initialAlerts: Alert[] = [
@@ -18,9 +18,9 @@ export const initialAlerts: Alert[] = [
 ];
 
 export const initialActions: TechnicalAction[] = [
-  { id: 1, category: "Visita técnica", company: "BioLab Análises", description: "Inspeção das rotinas de preparo de amostras e atualização do livro de registros.", date: "10 jun 2026, 09:30", evidence: 3 },
-  { id: 2, category: "Orientação", company: "Aqua Pura Ambiental", description: "Treinamento da equipe sobre armazenamento e identificação de reagentes.", date: "7 jun 2026, 14:00", evidence: 1 },
-  { id: 3, category: "Laudo", company: "Verde Ciclo Efluentes", description: "Emissão de parecer técnico sobre os resultados do monitoramento de efluentes.", date: "3 jun 2026, 11:20", evidence: 2 },
+  { id: 1, rtId: 1, clienteId: "c1", category: "Visita técnica", company: "BioLab Análises", description: "Inspeção das rotinas de preparo de amostras e atualização do livro de registros.", date: "10 jun 2026, 09:30", evidence: 3 },
+  { id: 2, rtId: 2, clienteId: "c2", category: "Orientação", company: "Aqua Pura Ambiental", description: "Treinamento da equipe sobre armazenamento e identificação de reagentes.", date: "7 jun 2026, 14:00", evidence: 1 },
+  { id: 3, rtId: 4, clienteId: "c4", category: "Laudo", company: "Verde Ciclo Efluentes", description: "Emissão de parecer técnico sobre os resultados do monitoramento de efluentes.", date: "3 jun 2026, 11:20", evidence: 2 },
 ];
 
 export const checklistItems = [

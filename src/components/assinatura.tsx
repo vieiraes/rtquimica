@@ -3,17 +3,18 @@ import { PanelHeader } from "./primitives";
 import { checkoutUrl, linkCheckout, nomeSituacao, situacao, type Assinatura as DadosAssinatura } from "../lib/assinatura";
 import { EMPRESA } from "../lib/legal";
 import { LIMITES_INICIAIS, type MeusLimites } from "../lib/limites";
-import { PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, textoLimite } from "../../supabase/functions/_shared/planos";
+import { PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, textoCrq, textoLimite } from "../../supabase/functions/_shared/planos";
 
 const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 // O que o plano traz: os limites vêm do plano do escritório (configurados pela gestão), o resto vale para todos
 const incluiNoPlano = (l: MeusLimites) => [
-  `${textoLimite("rts_por_quimico", l.rts_por_quimico)}, com alertas de vencimento e comunicação ao CRQ`,
+  "Clientes e projetos sem limite: licença sanitária, AFE, parecer, FDS e o que mais você atender, com etapas e % concluído",
+  `${textoCrq(l.crq_empresas)}, com alertas de vencimento e comunicação ao CRQ`,
   textoLimite("quimicos", l.quimicos),
   "Diário técnico com evidências e relatório em PDF",
   "Financeiro com carnê-leão e guia do imposto de renda",
-  `Radar regulatório e IA no diário, nos POPs e no radar (${minuscula(textoLimite("ia_pedidos_mes", l.ia_pedidos_mes))})`,
+  `Radar regulatório e IA que conhece cada cliente, no diário, nos POPs e no radar (${minuscula(textoLimite("ia_pedidos_mes", l.ia_pedidos_mes))})`,
   "Google Agenda",
 ];
 

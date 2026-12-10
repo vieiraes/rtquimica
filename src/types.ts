@@ -1,5 +1,7 @@
 export type Page =
   | "dashboard"
+  | "clientes"
+  | "projetos"
   | "rts"
   | "alertas"
   | "acoes"
@@ -25,8 +27,12 @@ export interface RT {
   vigencia: string;
   status: RtStatus;
   regional: string;
-  /** Químico responsável (quem cadastrou): o limite de 6 RTs em vigor do plano é por químico */
+  /** Químico responsável (quem cadastrou): a regra do CRQ (até N empresas com RT em vigor) é por químico */
   responsavelId?: string | null;
+  /** Cliente (empresa atendida) a que a RT pertence */
+  clienteId?: string | null;
+  /** Honorário mensal combinado, em centavos (renda fixa) */
+  honorarioMensal?: number | null;
   /** % do checklist de conformidade salvo; null = ainda sem revisão */
   progresso: number | null;
   /** Da consulta de CNPJ (quando houve) */
@@ -59,7 +65,11 @@ export interface Alert {
 
 export interface TechnicalAction {
   id: string | number;
-  rtId?: string | number;
+  rtId?: string | number | null;
+  /** Cliente do registro (o diário é o histórico do cliente) */
+  clienteId?: string | null;
+  /** Projeto avulso a que o registro se refere, quando houver */
+  projetoId?: string | null;
   category: string;
   company: string;
   description: string;
@@ -80,6 +90,10 @@ export interface RtInsertPayload {
   vigencia: string;
   regional: string;
   observacoes: string;
+  /** RT cadastrada a partir da ficha do cliente: liga direto, sem procurar pelo CNPJ */
+  clienteId?: string | null;
+  /** Honorário mensal combinado, em centavos */
+  honorarioMensal?: number | null;
   /** Cadastro de RT que já estava em andamento: o início já foi comunicado ao CRQ (nasce Ativa, sem alerta) */
   jaComunicada?: boolean;
   /** Preenchidos pela consulta de CNPJ, quando ela responde */
@@ -87,7 +101,10 @@ export interface RtInsertPayload {
 }
 
 export interface ActionInsertPayload {
-  rtId: string | number;
+  /** RT do registro; sem RT, vale o cliente (e o projeto, se houver) */
+  rtId?: string | number | null;
+  clienteId?: string | null;
+  projetoId?: string | null;
   category: string;
   company: string;
   description: string;
@@ -100,4 +117,116 @@ export interface AuthPayload {
   email: string;
   crq: string;
   password: string;
+}
+
+/** Cliente: empresa ou pessoa que o químico atende. RT (fixo) e projetos (variável) penduram aqui. */
+export interface Cliente {
+  id: string;
+  tipoDocumento: "cnpj" | "cpf" | "none";
+  /** Só letras e dígitos (CNPJ alfanumérico ou CPF); null quando não tem */
+  documento: string | null;
+  nome: string;
+  nomeFantasia: string | null;
+  cnae: string | null;
+  atividade: string | null;
+  cidade: string | null;
+  uf: string | null;
+  contatoNome: string | null;
+  contatoCelular: string | null;
+  contatoEmail: string | null;
+  observacoes: string | null;
+  ativo: boolean;
+  criadoEm: string;
+}
+
+export type ClientePayload = Omit<Cliente, "id" | "criadoEm" | "ativo">;
+
+/** Serviço do catálogo (licença sanitária, AFE Anvisa...). Da plataforma ou próprio do escritório. */
+export interface TipoServico {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  ativo: boolean;
+  ordem: number;
+  /** true = do catálogo da plataforma (gestão); false = criado pelo escritório */
+  daPlataforma: boolean;
+}
+
+/** Etapas sugeridas ao criar um projeto do serviço */
+export interface ModeloEtapas {
+  id: string;
+  servicoId: string;
+  etapas: string[];
+  daPlataforma: boolean;
+}
+
+export type StatusEtapa = "todo" | "doing" | "blocked" | "done";
+
+export interface Etapa {
+  id: string;
+  projetoId: string;
+  posicao: number;
+  nome: string;
+  status: StatusEtapa;
+  /** AAAA-MM-DD */
+  prazo: string | null;
+  motivoTrava: string | null;
+  travadaEm: string | null;
+  concluidaEm: string | null;
+  observacoes: string | null;
+}
+
+export type StatusProjeto = "active" | "done" | "canceled";
+
+export interface Projeto {
+  id: string;
+  clienteId: string;
+  servicoId: string;
+  responsavelId: string | null;
+  titulo: string;
+  status: StatusProjeto;
+  /** Valor combinado, em centavos */
+  valor: number | null;
+  cobranca: string | null;
+  /** AAAA-MM-DD */
+  inicio: string;
+  prazo: string | null;
+  concluidoEm: string | null;
+  canceladoEm: string | null;
+  observacoes: string | null;
+  criadoEm: string;
+  etapas: Etapa[];
+}
+
+export interface ProjetoPayload {
+  clienteId: string;
+  servicoId: string;
+  titulo: string;
+  valor: number | null;
+  cobranca: string | null;
+  inicio: string;
+  prazo: string | null;
+  observacoes: string | null;
+  /** Só na criação: nomes das etapas em ordem */
+  etapas?: string[];
+  /** Guardar as etapas como modelo do serviço para o escritório */
+  salvarModelo?: boolean;
+}
+
+export interface DocumentoCliente {
+  id: string;
+  clienteId: string;
+  projetoId: string | null;
+  rtId: string | null;
+  nome: string;
+  caminho: string;
+  tamanho: number | null;
+  enviadoEm: string;
+}
+
+export interface MensagemIa {
+  id: string;
+  papel: "user" | "assistant";
+  texto: string;
+  em: string;
 }

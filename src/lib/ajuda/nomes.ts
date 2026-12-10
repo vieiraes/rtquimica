@@ -3,6 +3,8 @@ import type { Page } from "../../types";
 
 export const NOME_DA_PAGINA: Record<Page, string> = {
   dashboard: "Dashboard",
+  clientes: "Clientes",
+  projetos: "Projetos",
   rts: "RT",
   alertas: "Alertas",
   acoes: "Diário técnico",

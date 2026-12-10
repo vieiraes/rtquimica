@@ -50,7 +50,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Cada químico tem um limite de RTs em vigor ao mesmo tempo, que depende do plano do escritório (no plano Profissional, 6). O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra quantas você já usa e qual é o seu limite.",
+        texto: "Pela regra do CRQ, cada químico pode ser responsável técnico de até 6 empresas ao mesmo tempo. O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra de quantas empresas você já é RT e qual é o máximo. Clientes e projetos avulsos (licença, AFE, parecer, FDS) não entram nessa conta.",
       },
     ],
     perguntas: [
@@ -98,7 +98,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         linhas: [
           ["**Radar regulatório** (destaque, no alto)", "Novidades do CFQ, dos CRQs, do CONAMA, do MMA e do Ibama num lugar só.", "“Leitura do dia” e, embaixo, “3 novidades para ler” ou “Tudo lido por hoje”. Um pontinho indica que há novidade."],
           ["**Dashboard**", "Panorama das suas responsabilidades técnicas.", "Os cartões descritos mais abaixo."],
-          ["**RT**", "Cadastrar, acompanhar, comunicar ao CRQ, corrigir e encerrar as suas responsabilidades técnicas.", "O contador **3/6**: RTs em vigor (ativas e pendentes) e o limite do seu plano. Passe o mouse para ver “RTs em vigor: 3 de 6 do seu plano”. Se o plano não tem limite, aparece só o número."],
+          ["**RT**", "Cadastrar, acompanhar, comunicar ao CRQ, corrigir e encerrar as suas responsabilidades técnicas.", "O contador **3/6**: empresas com RT em vigor (ativa ou pendente) e o máximo que o CRQ permite. Passe o mouse para ver “Empresas com RT em vigor: 3 de 6 (regra do CRQ)”."],
           ["**Diário técnico**", "Registrar visitas, coletas, análises, laudos e orientações, com anexos.", ""],
           ["**Conformidade**", "Checklist de conformidade por empresa.", ""],
           ["**Biblioteca de POPs**", "Procedimentos operacionais padrão para adaptar à sua operação.", ""],
@@ -129,10 +129,14 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         titulo: "Os cartões do Dashboard",
         colunas: ["Cartão", "O que mostra", "Exemplo"],
         linhas: [
-          ["**RTs ativas**", "Quantas RTs em vigor (ativas e pendentes) você tem, de quantas o seu plano permite, e quantas vagas ainda restam.", "“2 de 6” e “Você ainda pode assumir 4 empresas”. No limite, aparece “Limite do plano atingido”; sem limite, “Seu plano não tem limite de RTs”."],
+          ["**Empresas com RT**", "De quantas empresas você é RT agora (RT ativa ou pendente), de quantas o CRQ permite, e quantas ainda pode assumir. Duas RTs da mesma empresa contam uma vez.", "“2 de 6” e “O CRQ ainda permite mais 4 empresas”. No máximo, aparece “Limite do CRQ atingido”."],
           ["**Vencem em 30 dias**", "RTs em vigor com a vigência terminando nos próximos 30 dias. Embaixo, quantas já constam como vencidas.", "“1” e “Nenhuma vencida”."],
           ["**Alertas pendentes**", "Alertas que você ainda não leu. Embaixo, quantos são urgentes.", "“2” e “Nada urgente”."],
           ["**Conformidade média**", "Média do checklist das RTs que você já revisou em **Conformidade**. Sem nenhuma revisão, mostra um traço.", "“78%” e “1 RT sem revisão”."],
+          ["**Renda fixa por mês**", "Soma dos honorários mensais das RTs ativas. Embaixo, quantas RTs ainda estão sem honorário informado (edite a RT para preencher).", "“R$ 7.600,00” e “4 RTs ativas · 1 sem honorário informado”."],
+          ["**Renda variável em andamento**", "Soma do valor combinado dos projetos em andamento, com quantos estão travados ou atrasados.", "“R$ 12.300,00” e “4 projetos em andamento · 1 travado”."],
+          ["**Projetos travados**", "Até quatro projetos com etapa travada: o nome do projeto, a etapa e o motivo. Clique para abrir o projeto.", "“Licença sanitária 2027: Rota Sul” e “Protocolar na vigilância: Aguardando o alvará dos bombeiros”."],
+          ["**Etapas desta semana**", "Etapas abertas com prazo nos próximos 7 dias e as já vencidas, as mais urgentes primeiro. Clique para abrir o projeto.", "“Vistoria” e “Rota Sul · faltam 3 dias · 50% do projeto”."],
           ["**Panorama das RTs**", "Gráfico em rosca com ativas, pendentes, vencidas e vagas livres; no centro, o total na carteira.", "“2 RTs na carteira”: 1 ativa, 1 pendente, 4 vagas livres."],
           ["**Próximos vencimentos**", "As cinco RTs em vigor com a vigência mais próxima, com a data e quantos dias faltam.", "“BioLab Análises: TRT, faltam 22 dias”."],
           ["**Honorários**", "Do mês atual: recebido no mês, a receber até o fim do mês, em atraso e recebido no ano.", "“Recebido no mês: R$ 1.500,00”."],
@@ -148,7 +152,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     perguntas: [
       {
         pergunta: "O que significa o 3/6 ao lado de RT?",
-        resposta: "Você tem 3 RTs em vigor (ativas ou pendentes) e o seu plano permite 6 por químico. Encerrar uma RT libera uma vaga. O segundo número muda conforme o plano do escritório.",
+        resposta: "Você é RT de 3 empresas agora (RT ativa ou pendente) e o CRQ permite até 6 ao mesmo tempo. Encerrar a RT de uma empresa libera uma vaga. O número vale para todos os planos.",
       },
       {
         pergunta: "Não vejo a opção Equipe no menu do meu nome. Por quê?",
@@ -251,7 +255,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     id: "perguntas-frequentes",
     grupo: "comece",
     titulo: "Perguntas frequentes",
-    resumo: "Respostas curtas para as dúvidas mais comuns de quem está começando: dados, equipe, celular, mais de um CRQ, limite de RTs e assinatura.",
+    resumo: "Respostas curtas para as dúvidas mais comuns de quem está começando: dados, equipe, celular, mais de um CRQ, o máximo de empresas com RT e assinatura.",
     palavras: ["dúvidas", "duvidas", "faq", "segurança", "seguranca", "privacidade", "lgpd", "quem vê", "equipe", "assinatura vencida", "limite", "ajuda", "perguntas", "apagar conta", "baixar meus dados"],
     blocos: [
       {
@@ -278,7 +282,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Quantas RTs posso ter?",
-        resposta: "Depende do plano do escritório: no Profissional, até 6 em vigor ao mesmo tempo, por químico. O contador ao lado de **RT** mostra o seu limite. Contam as RTs **Ativas** e as **Pendentes**; as encerradas não contam. É um limite do plano de assinatura, não uma regra do CRQ. Se tentar passar dele, a plataforma avisa, por exemplo: “Limite de 6 RTs em vigor por químico atingido (limite do plano). Encerre uma RT para cadastrar outra.” Precisa de mais? O titular pode pedir o plano Personalizado pelo e-mail contato@appleads.com.br.",
+        resposta: "Até 6 empresas ao mesmo tempo, por químico: é a regra do CRQ, e vale para todos os planos. O contador ao lado de **RT** mostra quantas você já usa. Contam as empresas com RT **Ativa** ou **Pendente**; as encerradas não contam, e duas RTs da mesma empresa contam uma vez. Se tentar passar disso, a plataforma avisa: “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” Clientes e projetos avulsos não têm limite.",
       },
       {
         pergunta: "O que acontece se a assinatura vencer?",
@@ -308,7 +312,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     id: "cadastrar-rt",
     grupo: "rts",
     titulo: "Cadastrar uma RT",
-    resumo: "Como cadastrar uma responsabilidade técnica nova: cada campo, a consulta automática de CNPJ, o status Pendente ou Ativa e o limite de RTs do plano.",
+    resumo: "Como cadastrar uma responsabilidade técnica nova: cada campo, a consulta automática de CNPJ, o status Pendente ou Ativa e o máximo de empresas que o CRQ permite.",
     pagina: "rts",
     palavras: ["nova rt", "cadastrar rt", "adicionar rt", "criar rt", "responsabilidade técnica", "anotação de responsabilidade", "art", "trt", "crt", "cnpj", "empresa", "regional", "vigência", "vigencia", "limite 6", "pendente", "ativa", "lista", "quadro", "cnpj alfanumérico"],
     blocos: [
@@ -383,7 +387,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Cada químico tem um limite de **RTs em vigor** ao mesmo tempo, entre Ativas e Pendentes, que depende do plano do escritório (no Profissional, 6). Esse limite é do plano de assinatura (não é uma regra do CRQ) e é conferido ao salvar: passou dele, o cadastro é recusado com a mensagem “Limite de 6 RTs em vigor por químico atingido (limite do plano). Encerre uma RT para cadastrar outra.”, com o número do seu plano. RTs encerradas não contam. O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra quantas você já usa.",
+        texto: "Pela regra do CRQ, cada químico pode ser RT de até **6 empresas** ao mesmo tempo, contando as RTs Ativas e Pendentes. A plataforma confere ao salvar: passou disso, o cadastro é recusado com a mensagem “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” RTs encerradas não contam, e uma segunda RT da mesma empresa não ocupa outra vaga. O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra quantas você já usa.",
       },
       {
         tipo: "texto",
@@ -407,7 +411,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "A RT entrou como Pendente. Está errado?",
-        resposta: "Não. Pendente quer dizer que o início ainda não foi comunicado ao CRQ. Comunique no **Quadro do CRQ** e ela passa a Ativa. Pendentes e Ativas contam para o limite de RTs do seu plano.",
+        resposta: "Não. Pendente quer dizer que o início ainda não foi comunicado ao CRQ. Comunique no **Quadro do CRQ** e ela passa a Ativa. Pendentes e Ativas contam para o máximo de 6 empresas do CRQ.",
       },
       {
         pergunta: "Não tenho o número do documento ainda. Posso cadastrar?",
@@ -651,7 +655,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Editar não muda o status da RT nem quem é o responsável, então também não mexe no limite de RTs do plano. Para mudar o status, use a comunicação ao CRQ (veja “Comunicar início e encerramento ao CRQ”) ou **Encerrar RT** (veja “Encerrar uma RT”).",
+          "Editar não muda o status da RT nem quem é o responsável, então também não mexe na conta das 6 empresas do CRQ. Para mudar o status, use a comunicação ao CRQ (veja “Comunicar início e encerramento ao CRQ”) ou **Encerrar RT** (veja “Encerrar uma RT”).",
       },
     ],
     perguntas: [
@@ -685,7 +689,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Quando o seu vínculo com uma empresa termina, você **encerra** a RT. Ela sai das RTs em vigor (libera uma vaga no limite do seu plano), passa a aparecer com o status **Cancelada** e o RTQuímico cria um alerta para você comunicar a baixa ao CRQ.",
+          "Quando o seu vínculo com uma empresa termina, você **encerra** a RT. Ela sai das RTs em vigor (libera uma vaga nas 6 empresas que o CRQ permite), passa a aparecer com o status **Cancelada** e o RTQuímico cria um alerta para você comunicar a baixa ao CRQ.",
       },
       {
         tipo: "passos",
@@ -730,7 +734,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Ao desfazer um encerramento, a RT volta a contar no limite de RTs do seu plano. Se você já estiver no limite, a plataforma recusa e mostra a mensagem do limite: encerre outra RT antes.",
+        texto: "Ao desfazer um encerramento, a RT volta a contar nas 6 empresas que o CRQ permite. Se você já estiver no máximo, a plataforma recusa e mostra a mensagem do CRQ: encerre outra RT antes.",
       },
       {
         tipo: "texto",
@@ -748,7 +752,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         resposta: "Dá, se o CRQ ainda não foi avisado da baixa: menu ⋮ da RT, **Desfazer encerramento**. Se você já marcou o encerramento como comunicado, a RT não volta: cadastre uma nova RT para a empresa.",
       },
       {
-        pergunta: "A vaga no limite de RTs é liberada?",
+        pergunta: "A vaga nas 6 empresas do CRQ é liberada?",
         resposta: "Sim, assim que a RT é encerrada. O contador ao lado de **RT** no menu lateral diminui na hora.",
       },
       {

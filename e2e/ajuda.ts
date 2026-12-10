@@ -55,16 +55,22 @@ export async function aceitarTermosSeAparecer(page: Page) {
   }
 }
 
-/** Abre o menu ⋮ de uma linha e clica na ação. */
+/**
+ * Abre o menu ⋮ de uma linha e clica na ação. O menu fecha quando a página rola (de propósito), e a rolagem que o
+ * Playwright faz para mostrar o botão pode chegar depois do clique: se o menu fechou, abre de novo.
+ */
 export async function acaoDoMenu(page: Page, rotulo: string, acao: string) {
-  await page.getByRole("button", { name: `Mais detalhes: ${rotulo}`, exact: true }).first().click();
-  await page.getByRole("menuitem", { name: acao, exact: true }).click();
+  const item = page.getByRole("menuitem", { name: acao, exact: true });
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByRole("button", { name: `Mais detalhes: ${rotulo}`, exact: true }).first().click();
+    await item.click({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
 }
 
 export const aviso = (page: Page) => page.locator(".toast");
 
 /** Gestão do produto (/plataforma): troca de aba (Clientes, Contas, Planos ou IA) e espera a aba ficar selecionada. */
-export async function abaDaGestao(page: Page, aba: "Clientes" | "Contas" | "Planos" | "IA") {
+export async function abaDaGestao(page: Page, aba: "Clientes" | "Contas" | "Planos" | "Serviços" | "IA") {
   const botao = page.getByRole("tablist", { name: "Seções da gestão" }).getByRole("tab", { name: new RegExp(`^${aba}\\b`) });
   await botao.click();
   await expect(botao).toHaveAttribute("aria-selected", "true");

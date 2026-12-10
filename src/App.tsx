@@ -29,6 +29,11 @@ import { AuthPage, DefinirSenha } from "./components/auth-page";
 import { traduzirErroAuth } from "./lib/auth-erros";
 import { Alerts, Compliance, Dashboard, Profile, Responsibilities, TechnicalDiary, type PerfilEditavel } from "./components/pages";
 import { Financeiro } from "./components/financeiro";
+import { Clientes } from "./components/clientes";
+import { ProjetoModal, Projetos } from "./components/projetos";
+import { usePortal } from "./lib/portal-dados";
+import { empresasComRt } from "./lib/portal";
+import { abrirFicha } from "./lib/rotas";
 import { GoogleAgenda } from "./components/google-agenda";
 import { Radar } from "./components/radar";
 import { Assinatura } from "./components/assinatura";
@@ -39,7 +44,7 @@ import { Equipe } from "./components/gestao";
 import { Plataforma } from "./components/plataforma";
 import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel, ROTULO_PAPEL } from "./lib/papeis";
 import { normalizarCelular } from "../supabase/functions/_shared/celular";
-import type { ActionInsertPayload, Alert, AuthPayload, Page, RT, RtInsertPayload, TechnicalAction } from "./types";
+import type { ActionInsertPayload, Alert, AuthPayload, Cliente, Page, RT, RtInsertPayload, TechnicalAction } from "./types";
 import type { Session } from "@supabase/supabase-js";
 
 interface Profile {
@@ -82,7 +87,11 @@ function App() {
   const [rts, setRts] = useState<RT[]>(isSupabaseConfigured ? [] : initialRts);
   const [alerts, setAlerts] = useState<Alert[]>(isSupabaseConfigured ? [] : initialAlerts);
   const [actions, setActions] = useState<TechnicalAction[]>(isSupabaseConfigured ? [] : initialActions);
-  const [modal, setModal] = useState<"rt" | "action" | null>(null);
+  const [modal, setModal] = useState<"rt" | "action" | "projeto" | null>(null);
+  // Modais abertos a partir da ficha do cliente ou do projeto: já vêm com o cliente (e o projeto) escolhidos
+  const [rtDoCliente, setRtDoCliente] = useState<Cliente | null>(null);
+  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null } | undefined>(undefined);
+  const [projetoDoCliente, setProjetoDoCliente] = useState<string | null>(null);
   const [comunicacao, setComunicacao] = useState<{ rt: RT; tipo: TipoComunicacao } | null>(null);
   const [editandoRt, setEditandoRt] = useState<RT | null>(null);
   const [toast, setToast] = useState("");
@@ -156,7 +165,7 @@ function App() {
           client.from("alerts").select("*").order("created_at", { ascending: false }),
           client
             .from("technical_actions")
-            .select("*, technical_responsibilities(company_name)")
+            .select("*, technical_responsibilities(company_name), clients(name, trade_name)")
             .order("action_date", { ascending: false }),
         ]);
         if (alertsResult.error) throw alertsResult.error;
@@ -274,7 +283,9 @@ function App() {
   const bloqueado = ehQuimico(papel) && acessoBloqueado(assinatura);
   // Limite do plano: conta as RTs em vigor de quem está logado (no escritório com equipe, cada químico tem o seu)
   // Para o limite, a RT cadastrada e ainda pendente de comunicação já é do químico (o banco conta igual)
-  const minhasRtsAtivas = rts.filter((rt) => (rt.status === "Ativa" || rt.status === "Pendente") && (!rt.responsavelId || rt.responsavelId === session?.user.id)).length;
+  // Regra do CRQ: empresas (clientes distintos) com RT em vigor de quem está logado
+  const minhasRtsAtivas = empresasComRt(rts, session?.user.id);
+  const portal = usePortal(quimico, profile?.tenant_id, session?.user.id);
 
   // Página fora do papel (ex.: superadmin em /painel, empresa em /diario) vai para a inicial do papel;
   // logado numa URL que não é do painel (ex.: "/" da landing), fixa a URL da página atual.
@@ -393,6 +404,8 @@ function App() {
         status: "Pendente",
         regional: payload.regional,
         progresso: null,
+        clienteId: payload.clienteId ?? null,
+        honorarioMensal: payload.honorarioMensal ?? null,
       };
       setRts((current) => [rt, ...current]);
       setAlerts((current) => [
@@ -418,6 +431,9 @@ function App() {
         crq_start_communicated_at: payload.jaComunicada ? new Date(`${payload.inicio}T12:00:00`).toISOString() : null,
         crq_region: payload.regional,
         notes: payload.observacoes,
+        // Da ficha do cliente vai o cliente; do formulário da RT, o banco acha ou cria o cliente pelo CNPJ
+        client_id: payload.clienteId ?? null,
+        monthly_fee_cents: payload.honorarioMensal ?? null,
         company_legal_name: payload.empresaDados?.razaoSocial ?? null,
         company_cnae: payload.empresaDados?.cnae ?? null,
         company_cnae_description: payload.empresaDados?.cnaeDescricao ?? null,
@@ -429,6 +445,8 @@ function App() {
 
     if (error) throw error;
     setRts((current) => [mapRt(data), ...current]);
+    // RT de CNPJ novo cria o cliente no banco: a lista de clientes precisa saber
+    if (!portal.clientes.some((c) => c.id === data.client_id)) void portal.recarregar();
     await refreshAlerts();
     atualizarAgendaEmSegundoPlano();
   };
@@ -437,7 +455,9 @@ function App() {
     if (!supabase || !session?.user) {
       setActions((current) => [{
         id: Date.now(),
-        rtId: payload.rtId,
+        rtId: payload.rtId ?? null,
+        clienteId: payload.clienteId ?? rts.find((rt) => rt.id === payload.rtId)?.clienteId ?? null,
+        projetoId: payload.projetoId ?? null,
         category: payload.category,
         company: payload.company,
         description: payload.description,
@@ -464,12 +484,14 @@ function App() {
       .from("technical_actions")
       .insert({
         tenant_id: profile?.tenant_id,
-        rt_id: payload.rtId,
+        rt_id: payload.rtId ?? null,
+        client_id: payload.clienteId ?? null,
+        project_id: payload.projetoId ?? null,
         category: categoryToDb[payload.category] ?? "outro",
         description: payload.description,
         attachments: anexos,
       })
-      .select("*, technical_responsibilities(company_name)")
+      .select("*, technical_responsibilities(company_name), clients(name, trade_name)")
       .single();
 
     if (error) throw error;
@@ -499,12 +521,12 @@ function App() {
   /** Registro automático no diário técnico (a RT continua com o texto da ação de quem fez). */
   const registrarNoDiario = async (rt: RT, descricao: string) => {
     if (!supabase || !session?.user) {
-      setActions((atual) => [{ id: Date.now(), rtId: rt.id, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
+      setActions((atual) => [{ id: Date.now(), rtId: rt.id, clienteId: rt.clienteId ?? null, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
       return;
     }
     const { data, error } = await supabase.from("technical_actions")
       .insert({ tenant_id: profile?.tenant_id, rt_id: rt.id, category: "outro", description: descricao, attachments: [] })
-      .select("*, technical_responsibilities(company_name)").single();
+      .select("*, technical_responsibilities(company_name), clients(name, trade_name)").single();
     if (error) throw error;
     setActions((atual) => [mapAction(data), ...atual]);
   };
@@ -512,11 +534,14 @@ function App() {
   // Editar a RT: regras por campo em lib/edicao-rt; depois da comunicação ao CRQ, o antes → depois vai para o diário
   const atualizarRt = async (rt: RT, payload: RtInsertPayload) => {
     const mudancas = mudancasRt(rt, payload);
-    if (!mudancas.length) return;
+    const honorarioMudou = (payload.honorarioMensal ?? null) !== (rt.honorarioMensal ?? null);
+    if (!mudancas.length && !honorarioMudou) return;
     const regras = regrasEdicao(rt, mudancas);
     const coluna: Record<string, string> = { cnpj: "company_cnpj", empresa: "company_name", documento: "document_type", numero: "document_number", regional: "crq_region", inicio: "start_date", vigencia: "end_date", observacoes: "notes" };
     const valor: Record<string, string | null> = { cnpj: payload.cnpj, empresa: payload.empresa, documento: payload.documento, numero: payload.numero || null, regional: payload.regional, inicio: payload.inicio, vigencia: payload.vigencia, observacoes: payload.observacoes.trim() || null };
     const campos: Record<string, unknown> = Object.fromEntries(mudancas.map((m) => [coluna[m.campo], valor[m.campo]]));
+    // Honorário é combinado comercial: muda sem ir para o diário (que é prova da atuação técnica)
+    if (honorarioMudou) campos.monthly_fee_cents = payload.honorarioMensal ?? null;
     // CNPJ trocado: os dados da Receita acompanham (ou somem, se a consulta não respondeu)
     if (mudancas.some((m) => m.campo === "cnpj")) {
       const e = payload.empresaDados;
@@ -587,7 +612,7 @@ function App() {
     if (supabase && session?.user) {
       const [{ error: e1 }, { data, error: e2 }, { data: linha, error: e3 }] = await Promise.all([
         supabase.from("alerts").update({ is_read: true }).eq("rt_id", rt.id).eq("type", "comunicacao_pendente"),
-        supabase.from("technical_actions").insert({ tenant_id: profile?.tenant_id, rt_id: rt.id, category: "outro", description: descricao, attachments: [] }).select("*, technical_responsibilities(company_name)").single(),
+        supabase.from("technical_actions").insert({ tenant_id: profile?.tenant_id, rt_id: rt.id, category: "outro", description: descricao, attachments: [] }).select("*, technical_responsibilities(company_name), clients(name, trade_name)").single(),
         supabase.from("technical_responsibilities").update(campos).eq("id", rt.id).select("status").single(),
       ]);
       if (e1 || e2 || e3) { showToast("Não consegui registrar a comunicação."); return; }
@@ -596,7 +621,7 @@ function App() {
       naTela.status = statusToUi[linha.status as keyof typeof statusToUi] ?? rt.status;
       await refreshAlerts();
     } else {
-      setActions((atual) => [{ id: Date.now(), rtId: rt.id, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
+      setActions((atual) => [{ id: Date.now(), rtId: rt.id, clienteId: rt.clienteId ?? null, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
     }
     setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, ...naTela } : x)));
     setComunicacao(null);
@@ -711,7 +736,7 @@ function App() {
         onNavigate={goTo}
         onClose={() => setSidebarOpen(false)}
         rtsAtivas={minhasRtsAtivas}
-        limiteRts={limites.rts_por_quimico}
+        limiteRts={limites.crq_empresas}
         atrasados={honorariosAtrasados}
         radarNovas={radarNovas}
         restringir={bloqueado ? PAGINAS_SEM_ASSINATURA : undefined}
@@ -725,6 +750,8 @@ function App() {
           tenantId={profile?.tenant_id}
           rts={rts}
           actions={actions}
+          clientes={portal.clientes}
+          projetos={portal.projetos}
           onBuscaAbrir={abrirDaBusca}
           onLogout={handleLogout}
           email={profile?.email ?? session?.user.email ?? ""}
@@ -758,13 +785,15 @@ function App() {
               </div>
             </div>
           )}
-          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} limiteRts={limites.rts_por_quimico} />}
+          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} limiteRts={limites.crq_empresas} projetos={portal.projetos} clientes={portal.clientes} />}
+          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} acoes={{ onNovaRt: (c) => { setRtDoCliente(c); setModal("rt"); }, onNovoProjeto: (cid) => { setProjetoDoCliente(cid); setModal("projeto"); }, onRegistrar: (cid, pid) => { setRegistroInicial({ clienteId: cid, projetoId: pid ?? null }); setModal("action"); } }} />}
+          {page === "projetos" && <Projetos portal={portal} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNovoProjeto={(cid) => { setProjetoDoCliente(cid ?? null); setModal("projeto"); }} onRegistrar={(cid, pid) => { setRegistroInicial({ clienteId: cid, projetoId: pid ?? null }); setModal("action"); }} />}
           {page === "rts" && <Responsibilities rts={rts} onNew={() => setModal("rt")} acoes={{ onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }), onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir), onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo), onEditar: setEditandoRt, onReabrir: (rt) => void reabrirRt(rt), onAviso: showToast }} />}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
           {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
           {page === "checklist" && <Compliance rts={rts} tenantId={profile?.tenant_id} showToast={showToast} onSalvo={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))} />}
           {page === "pops" && <Pops rts={rts} tenantId={profile?.tenant_id} showToast={showToast} />}
-          {page === "financeiro" && <Financeiro rts={rts} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
+          {page === "financeiro" && <Financeiro rts={rts} clientes={portal.clientes} projetos={portal.projetos} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
           {page === "radar" && <Radar userId={session?.user.id} showToast={showToast} onMudou={() => session && void contarRadar(session.user.id)} />}
           {page === "assinatura" && <Assinatura assinatura={assinatura} limites={limites} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Situação atualizada.")); }} />}
           {page === "plataforma" && <Plataforma showToast={showToast} />}
@@ -799,13 +828,28 @@ function App() {
           }}
         />
       )}
+      {modal === "projeto" && (
+        <ProjetoModal
+          portal={portal}
+          clienteInicial={projetoDoCliente}
+          onClose={() => { setModal(null); setProjetoDoCliente(null); }}
+          onSalvo={(p) => {
+            setModal(null);
+            setProjetoDoCliente(null);
+            showToast("Projeto criado.");
+            if (p) { goTo("projetos"); abrirFicha("projetos", p.id); }
+          }}
+        />
+      )}
       {modal === "rt" && (
         <NewRtModal
-          onClose={() => setModal(null)}
+          cliente={rtDoCliente}
+          onClose={() => { setModal(null); setRtDoCliente(null); }}
           onSave={async (rt) => {
             try {
               await saveRt(rt);
               setModal(null);
+              setRtDoCliente(null);
               showToast(rt.jaComunicada ? "RT cadastrada como Ativa: o início já foi comunicado ao CRQ." : "RT cadastrada. Alerta de comunicação ao CRQ criado.");
             } catch (error) {
               console.error(error);
@@ -836,11 +880,15 @@ function App() {
       {modal === "action" && (
         <NewActionModal
           rts={rts}
-          onClose={() => setModal(null)}
+          clientes={portal.clientes}
+          projetos={portal.projetos}
+          inicial={registroInicial}
+          onClose={() => { setModal(null); setRegistroInicial(undefined); }}
           onSave={async (action) => {
             try {
               await saveAction(action);
               setModal(null);
+              setRegistroInicial(undefined);
               showToast("Ação técnica registrada no diário.");
             } catch (error) {
               console.error(error);

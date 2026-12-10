@@ -1,6 +1,8 @@
 import {
   Bell,
   BookOpen,
+  Building2,
+  FolderKanban,
   ClipboardCheck,
   CreditCard,
   FileText,
@@ -20,7 +22,7 @@ import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, LifeBu
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Brand, VersaoSistema } from "./primitives";
 import { ehQuimico, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
-import type { Alert, Page, RT, TechnicalAction } from "../types";
+import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
 import { contador } from "../../supabase/functions/_shared/planos";
 import { topicoDaPagina } from "../lib/ajuda/busca";
@@ -29,6 +31,8 @@ import { TOPICOS } from "../lib/ajuda";
 const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "plataforma", label: "Clientes e contas", icon: UsersRound },
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "clientes", label: "Clientes", icon: Building2 },
+  { id: "projetos", label: "Projetos", icon: FolderKanban },
   { id: "rts", label: "RT", icon: ShieldCheck },
   { id: "acoes", label: "Diário técnico", icon: BookOpen },
   { id: "checklist", label: "Conformidade", icon: ClipboardCheck },
@@ -45,7 +49,9 @@ const navConta: Array<{ id: Page; label: string; icon: typeof Bell }> = [
 const GRUPO: Record<Papel, string> = { superadmin: "PLATAFORMA", tenant_admin: "GESTÃO", tenant_member: "GESTÃO", tenant_external_client: "CONTA" };
 
 const pageTitles: Record<Page, { eyebrow: string; title: string; description: string }> = {
-  dashboard: { eyebrow: "", title: "", description: "Aqui está o panorama das suas responsabilidades técnicas." },
+  dashboard: { eyebrow: "", title: "", description: "Aqui está o panorama do seu trabalho: RTs, projetos e o dinheiro de cada frente." },
+  clientes: { eyebrow: "", title: "Clientes", description: "Empresas e pessoas que você atende, com as RTs, os projetos, os documentos e a IA de cada uma." },
+  projetos: { eyebrow: "", title: "Projetos", description: "Serviços avulsos (licença, AFE, parecer, FDS...), com etapas, % concluído e o que está travado." },
   rts: { eyebrow: "", title: "RT", description: "Acompanhe vínculos, documentos, vigências e conformidade." },
   alertas: { eyebrow: "", title: "Alertas e notificações", description: "Priorize prazos críticos e mantenha as empresas regulares." },
   acoes: { eyebrow: "", title: "Diário técnico", description: "Documente orientações, visitas, análises e evidências." },
@@ -87,9 +93,9 @@ export function Sidebar({
   open: boolean;
   onNavigate: (page: Page) => void;
   onClose: () => void;
-  /** RTs em vigor: "3/6" ao lado de RT (limite do plano) */
+  /** Empresas com RT em vigor: "3/6" ao lado de RT (regra do CRQ) */
   rtsAtivas: number;
-  /** Limite de RTs em vigor do plano; null = sem limite (o contador mostra só o número) */
+  /** Máximo de empresas com RT pela regra do CRQ; null = sem número (o contador mostra só o que usa) */
   limiteRts?: number | null;
   atrasados: number;
   radarNovas: number;
@@ -102,7 +108,7 @@ export function Sidebar({
     <button key={id} className={page === id ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
       <span>{label}</span>
-      {id === "rts" && <b className="nav-uso" title={limiteRts === null ? `RTs em vigor: ${rtsAtivas} (seu plano não tem limite)` : `RTs em vigor: ${rtsAtivas} de ${limiteRts} do seu plano`}>{contador(rtsAtivas, limiteRts)}</b>}
+      {id === "rts" && <b className="nav-uso" title={limiteRts === null ? `Empresas com RT em vigor: ${rtsAtivas}` : `Empresas com RT em vigor: ${rtsAtivas} de ${limiteRts} (regra do CRQ)`}>{contador(rtsAtivas, limiteRts)}</b>}
       {id === "financeiro" && atrasados > 0 && <b className="nav-badge" title="Honorários em atraso">{atrasados}</b>}
     </button>
   );
@@ -145,6 +151,8 @@ export function Header({
   tenantId,
   rts,
   actions,
+  clientes = [],
+  projetos = [],
   onBuscaAbrir,
   alerts,
   onMarkRead,
@@ -164,6 +172,8 @@ export function Header({
   tenantId?: string;
   rts: RT[];
   actions: TechnicalAction[];
+  clientes?: Cliente[];
+  projetos?: Projeto[];
   onBuscaAbrir: (pagina: Page, termo?: string) => void;
   alerts: Alert[];
   onMarkRead: (ids?: Array<string | number>) => Promise<void>;
@@ -182,7 +192,7 @@ export function Header({
   return (
     <header className="topbar">
       <button className="icon-button menu-button" onClick={onMenu} aria-label="Abrir menu"><Menu size={21} /></button>
-      <BuscaGeral papel={papel} tenantId={tenantId} rts={rts} actions={actions} alerts={alerts} onAbrir={onBuscaAbrir} />
+      <BuscaGeral papel={papel} tenantId={tenantId} rts={rts} actions={actions} alerts={alerts} clientes={clientes} projetos={projetos} onAbrir={onBuscaAbrir} />
       <div className="topbar-actions">
         {permitidas.includes("ajuda") && <button className="icon-button botao-ajuda" onClick={onAjuda} aria-label="Ajuda" title="Ajuda: como usar esta tela"><CircleHelp size={19} /></button>}
         {quimico && <SinoAlertas alerts={alerts} onMarkRead={onMarkRead} onVerTodos={onAlerts} />}

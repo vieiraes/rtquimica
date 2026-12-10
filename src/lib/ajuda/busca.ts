@@ -6,6 +6,8 @@ import { GRUPOS, type Bloco, type Grupo, type Topico } from "./tipos";
 /** Assunto aberto pelo link "Como usar esta tela" de cada página. */
 export const TOPICO_DA_PAGINA: Partial<Record<Page, string>> = {
   dashboard: "conhecendo-a-tela",
+  clientes: "clientes",
+  projetos: "projetos",
   rts: "cadastrar-rt",
   alertas: "alertas",
   acoes: "diario",
