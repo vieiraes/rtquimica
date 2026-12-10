@@ -1,4 +1,4 @@
-import { ArrowLeft, BellRing, BookOpenCheck, ShieldCheck } from "lucide-react";
+import { ArrowLeft, BellRing, BookOpenCheck, FolderKanban, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent, type MouseEvent } from "react";
 import { Brand, Field, VersaoSistema } from "./primitives";
 import { isSupabaseConfigured } from "../lib/supabase";
@@ -51,7 +51,7 @@ export function AuthPage({
       <main className="auth-page-body">
         <section className="auth-page-form" aria-labelledby="auth-titulo">
           <h1 id="auth-titulo">{signup ? "Crie sua conta" : "Entre na sua conta"}</h1>
-          <p>{signup ? "7 dias grátis, sem cartão de crédito. Leva menos de um minuto." : "Bom te ver de novo. Seus prazos e registros estão onde você deixou."}</p>
+          <p>{signup ? "7 dias grátis, sem cartão de crédito. Leva menos de um minuto." : "Bom te ver de novo. Seus clientes, projetos e prazos estão onde você deixou."}</p>
 
           <div className="auth-tabs" role="tablist" aria-label="Tipo de acesso">
             <a role="tab" aria-selected={!signup} className={signup ? "" : "active"} href={ROTA_ENTRAR} onClick={irPara(ROTA_ENTRAR)}>Entrar</a>
@@ -104,11 +104,12 @@ export function AuthPage({
         </section>
 
         <aside className="auth-page-aside" aria-label="Por que usar o RTQuímico">
-          <h2>Sua responsabilidade técnica, em ordem.</h2>
+          <h2>Seus clientes e projetos, em ordem.</h2>
           <ul>
-            <li><BellRing size={20} /><span><b>Nenhum prazo esquecido</b>Alertas de vigência no painel e lembretes na sua Google Agenda.</span></li>
-            <li><BookOpenCheck size={20} /><span><b>Histórico que se sustenta</b>Diário técnico com data, empresa e evidências de cada atuação.</span></li>
-            <li><ShieldCheck size={20} /><span><b>Cada empresa no seu lugar</b>Até seis empresas, com dados isolados e documentos em pasta privada.</span></li>
+            <li><FolderKanban size={20} /><span><b>Cada projeto onde parou</b>Licença, AFE, parecer ou FDS com etapas, % concluído e o motivo do que travou.</span></li>
+            <li><BellRing size={20} /><span><b>Nenhum prazo esquecido</b>Vigência de cada RT e etapas da semana no painel, com lembretes na sua Google Agenda.</span></li>
+            <li><BookOpenCheck size={20} /><span><b>Histórico que se sustenta</b>Diário técnico com data, cliente e evidências de cada atuação.</span></li>
+            <li><ShieldCheck size={20} /><span><b>Cada cliente no seu lugar</b>Dados isolados por escritório e documentos em pasta privada.</span></li>
           </ul>
         </aside>
       </main>

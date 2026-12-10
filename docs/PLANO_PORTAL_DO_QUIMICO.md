@@ -157,7 +157,7 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 | 3 | **Catálogo e projetos:** `service_types`, `projects`, `project_stages`, modelos de etapas; telas Projetos e ficha do projeto; aba Projetos no cliente. | Entregue (com a aba Serviços na gestão) |
 | 4 | **Dinheiro e painel:** financeiro com cliente e projeto, fixa × variável, Dashboard novo (projetos travados, etapas da semana). | Entregue, **exceto alertas gravados** (etapa vencida e projeto travado aparecem no Dashboard, mas não viram linha em `alerts`) |
 | 5 | **IA do cliente** (aba IA na ficha). | Entregue |
-| 6 | **IA da carteira** + posicionamento "portal do químico". | IA da carteira entregue; **posicionamento da landing e do SEO não** (o título e o texto principal continuam de RT; a Ajuda e os preços já falam de clientes e projetos) |
+| 6 | **IA da carteira** + posicionamento "portal do químico". | Entregue: IA da carteira e posicionamento da landing, do login e do SEO para o químico consultor (o nome RTQuímico fica até a troca de marca) |
 | depois | Convite somente leitura para o cliente, central de FDS (`PLANO_IMPLEMENTACAO_FISPQ.md`), IA lendo PDFs, nome definitivo. | Aberto |
 
 **Testes que cobrem a entrega:** `src/lib/portal.test.ts`, `src/lib/ia-cliente.test.ts`, `src/lib/planos.test.ts` (Vitest); `e2e/clientes-projetos.spec.ts`, `e2e/limite-rts.spec.ts`, `e2e/planos-limites.spec.ts`, `e2e/regressao-financeiro.spec.ts` (Playwright). **Ajuda:** `src/lib/ajuda/clientes-projetos.ts`.
@@ -168,7 +168,7 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 - **Etapas e serviços sem validação:** mitigado pela D3. A plataforma não afirma nenhuma etapa regulatória.
 - **Ajuda grande** (`src/lib/ajuda/`): cada fase muda telas descritas lá. O custo de texto é alto e precisa entrar no escopo de cada fase.
 - **Contexto da IA:** cliente com muito histórico estoura o contexto. O servidor corta pelos registros mais recentes.
-- **Textos de venda desalinhados:** o card do plano Personalizado na landing ainda promete "mais RTs em vigor por químico", o que contradiz a regra do CRQ igual para todos (ver seção 10).
+- ~~**Textos de venda desalinhados:** o card do plano Personalizado prometia "mais RTs em vigor por químico".~~ Corrigido: o Personalizado fala só de equipe e pedidos à IA.
 
 ## 9. Perguntas em aberto
 
@@ -192,8 +192,8 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 | ~~Aba **Serviços** na Gestão~~ | ~~Catálogo da plataforma e modelos padrão de etapas editáveis pela tela.~~ Entregue em 10/12/2026 (`src/components/gestao-servicos.tsx`). |
 | Conferência visual no celular | As telas novas (Clientes, Projetos, Dashboard) ainda não foram conferidas no celular. |
 | Respostas do químico consultor | Seção 9, perguntas 2 a 9. |
-| Posicionamento "portal do químico" | Landing (`src/components/landing.tsx`), título e descrição (`src/lib/seo.ts`, `index.html`). |
+| ~~Posicionamento "portal do químico"~~ | Entregue em 10/12/2026. Fica a troca do nome do produto (RTQuímico), a decidir. |
 | Alertas de etapa vencida e projeto travado | Hoje só no Dashboard; não gravam em `alerts`. Decidir se vale gravar (notificações, Google Agenda). |
 | Rótulo "Dashboard" | O plano previa "Painel"; decidir se renomeia. |
 | `stage_id` no diário | Previsto no plano, não implementado; o histórico liga ao projeto, não à etapa. |
-| Texto do plano Personalizado | Landing promete "mais RTs em vigor por químico" (ver seção 8); pedir ajuste no código. |
+| ~~Texto do plano Personalizado~~ | Corrigido na landing. |

@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, BellRing, BookOpenCheck, CheckCircle2, ClipboardCheck, Clock3, FileText, FlaskConical, Radar, Search, Send, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowRight, BellRing, BookOpenCheck, Building2, CheckCircle2, ClipboardCheck, FileText, FlaskConical, FolderKanban, Radar, Search, Send, Sparkles, UsersRound, Wallet } from "lucide-react";
 import { HistoriaDoRT } from "./historia/HistoriaDoRT";
 import { Brand, LinkInterno as Link } from "./primitives";
 import { SiteFooter } from "./site-footer";
@@ -8,50 +8,61 @@ import { supabase } from "../lib/supabase";
 import { EMPRESA } from "../lib/legal";
 import { CRQ_EMPRESAS_PADRAO, LIMITES_PADRAO, PLANO_A_VENDA, PRECO_A_VENDA, ROTULO_PLANO, type Limites } from "../../supabase/functions/_shared/planos";
 
+// O produto inteiro do químico consultor: clientes, projetos avulsos com etapas, IA por cliente e, como uma das frentes, a RT
 const RECURSOS = [
+  { icon: Building2, title: "Clientes", text: "Cada empresa ou pessoa que você atende, com a RT, os projetos, o histórico, os documentos e o contato num lugar só." },
+  { icon: FolderKanban, title: "Projetos com etapas", text: "Licença sanitária, AFE, parecer, FDS, água de poço, piscina. Você monta as etapas, marca o que foi feito e anota o que travou." },
+  { icon: Sparkles, title: "IA de cada cliente", text: "Pergunte em que etapa está, o que falta ou o que vence. A resposta vem do que está registrado na plataforma." },
+  { icon: Wallet, title: "Renda fixa e variável", text: "Honorários de RT por mês e projetos em andamento, cliente por cliente. Despesas, carnê-leão e guia do IR." },
   { icon: Send, title: "Quadro do CRQ", text: "Comunicação de início e de baixa de cada RT num kanban. Só sai da coluna pendente com o protocolo." },
   { icon: BellRing, title: "Vigência de TRT, ART e CRT", text: "Alerta no painel e lembrete na sua Google Agenda 28 e 7 dias antes de vencer." },
-  { icon: BookOpenCheck, title: "Diário técnico com IA", text: "Visita, coleta, laudo e orientação registrados por empresa, com data e evidências anexadas." },
+  { icon: BookOpenCheck, title: "Diário técnico com IA", text: "Visita, coleta, laudo e orientação registrados por cliente e por projeto, com data e evidências anexadas." },
   { icon: ClipboardCheck, title: "Conformidade", text: "Checklist por empresa, item a item, com a porcentagem de cada RT." },
   { icon: FileText, title: "15 POPs com fonte normativa", text: "Procedimentos completos que citam RDC, CONAMA, NBR e NR. Adapte à empresa com IA." },
-  { icon: Radar, title: "Radar regulatório", text: "CRQ, CONAMA, MMA e Ibama num lugar só, e a IA explica o que muda para as suas empresas." },
-  { icon: Wallet, title: "Financeiro e imposto de renda", text: "Honorários por empresa, despesas dedutíveis, carnê-leão do mês e guia do IR campo a campo." },
-  { icon: Search, title: "Busca geral", text: "Digite CNPJ, empresa, CRQ ou nome do POP e abra o que precisa em um clique." },
+  { icon: Radar, title: "Radar regulatório", text: "CRQ, CONAMA, MMA e Ibama num lugar só, e a IA explica o que muda para as empresas em que você é RT." },
+  { icon: Search, title: "Busca geral", text: "Digite cliente, projeto, CNPJ, CRQ ou nome do POP e abra o que precisa em um clique." },
+  { icon: UsersRound, title: "Equipe", text: "O titular convida os outros químicos do escritório, e a assinatura vale para todos." },
 ];
 
-// A dor de quem é RT, em uma linha, e o que o RTQuímico faz com ela
+// O que pesa na rotina de quem atende vários clientes, em uma linha, e o que o RTQuímico faz com cada coisa
 const DORES = [
+  { dor: "O cliente pergunta em que pé está a licença.", solucao: "Cada projeto mostra a etapa atual, o % concluído e o que travou. A IA do cliente responde na hora com o que está registrado." },
+  { dor: "Cada cliente numa planilha, numa pasta e numa conversa.", solucao: "A ficha do cliente junta RT, projetos, histórico do diário, documentos e contato. A IA daquele cliente conhece tudo isso." },
+  { dor: "Você não sabe quanto entra de fixo e quanto é de projeto.", solucao: "O painel separa a renda fixa das RTs e a variável dos projetos em andamento, e a ficha mostra as duas de cada cliente." },
+  { dor: "O projeto parou esperando o cliente e ninguém viu.", solucao: "Etapa travada pede o motivo e aparece no painel em \"Projetos travados\". As etapas que vencem na semana ficam à vista." },
   { dor: "A TRT venceu e ninguém avisou.", solucao: "Vigência de TRT, ART e CRT monitorada, com alerta no painel e lembrete na Google Agenda 28 e 7 dias antes." },
   { dor: "Assumiu a RT e esqueceu de comunicar o CRQ.", solucao: "Toda RT nova entra no Quadro do CRQ como \"Comunicar início\" e só sai de lá com o número do protocolo." },
-  { dor: "A fiscalização pediu prova da orientação.", solucao: "Diário técnico datado, por empresa, com fotos e laudos anexados. Você anota do seu jeito e a IA redige o registro formal." },
-  { dor: "Houve derramamento e o POP era genérico.", solucao: "15 POPs com objetivo, procedimento passo a passo e registros, citando RDC 275, CONAMA 430, NBR 14725, NR-20 e outras." },
-  { dor: "Saiu resolução nova e você soube depois.", solucao: "Radar regulatório com CRQ, CONAMA, MMA e Ibama. A IA lê a notícia e diz quais empresas suas são afetadas pelo CNAE." },
+  { dor: "A fiscalização pediu prova da orientação.", solucao: "Diário técnico datado, por cliente, com fotos e laudos anexados. Você anota do seu jeito e a IA redige o registro formal." },
+  { dor: "Saiu resolução nova e você soube depois.", solucao: "Radar regulatório com CRQ, CONAMA, MMA e Ibama. A IA lê a notícia e diz quais das suas empresas com RT são afetadas, pelo CNAE." },
   { dor: "Honorário no CPF e o carnê-leão no fim do mês.", solucao: "Carnê-leão calculado com a tabela vigente e guia do IR em PDF dizendo em qual ficha e em qual campo digitar." },
 ];
 
 // Telas reais do produto, cada uma com a dor que resolve
 const TELAS = [
+  { img: "projeto", rotulo: "Projetos", titulo: "Cada serviço avulso com etapas, prazo e o que travou.", texto: "Licença sanitária, AFE, parecer técnico, FDS, água de poço, piscina ou o serviço que você criar. Você monta as etapas do seu jeito e pode guardar como modelo para o próximo cliente. Marque o que foi feito. Travou? Escreva o motivo: ele fica no painel até você destravar.", itens: ["% concluído calculado pelas etapas", "Prazo por etapa e por projeto", "Honorário do projeto, na entrada e na entrega"] },
+  { img: "clientes", rotulo: "Clientes", titulo: "A ficha do cliente tem tudo o que você fez por ele.", texto: "Dados da empresa ou da pessoa, contato com WhatsApp, a RT se houver, os projetos, o histórico do diário e os documentos. No resumo, a renda fixa e o valor dos projetos daquele cliente, e onde está cada projeto.", itens: ["Empresa com CNPJ ou pessoa com CPF", "Documentos guardados por cliente", "Renda fixa e variável de cada um"] },
+  { img: "ia-cliente", rotulo: "IA do cliente", titulo: "Pergunte em que pé está. A resposta vem do que você registrou.", texto: "Cada cliente tem a sua conversa com a IA. Ela lê os dados, as RTs, os projetos, as etapas, o histórico e os documentos daquele cliente e responde só com isso. Em Projetos, a IA da carteira olha todos os clientes juntos: o que está atrasado, o que travou, o que vence.", itens: ["Uma conversa por cliente, guardada", "IA da carteira para a visão geral", "Responde com o que está na plataforma"] },
   { img: "quadro-crq", rotulo: "Quadro do CRQ", titulo: "Nenhuma comunicação ao conselho esquecida.", texto: "Cada RT aparece na coluna da etapa em que está. Arraste de \"Comunicar início\" para \"Início comunicado\" e informe o protocolo. Encerrou o vínculo? A RT vai para \"Comunicar encerramento\" até você dar a baixa. Atraso fica em vermelho, com os dias contados.", itens: ["Prazo de 24 h à vista", "Protocolo guardado em cada RT", "Lista e quadro sempre iguais"] },
-  { img: "diario-ia", rotulo: "Diário técnico", titulo: "Sua anotação vira registro formal.", texto: "Escreva como você fala: \"conferi o armazenamento, orientei a separar ácidos das bases\". A IA redige em linguagem técnica e aponta o que faltou, como quem acompanhou a visita. Você revisa e salva. O registro fica datado, por empresa, com fotos e laudos anexados.", itens: ["Prova da sua atuação", "Relatório em PDF por período", "Nada é salvo sem a sua revisão"] },
+  { img: "diario-ia", rotulo: "Diário técnico", titulo: "Sua anotação vira registro formal.", texto: "Escreva como você fala: \"conferi o armazenamento, orientei a separar ácidos das bases\". A IA redige em linguagem técnica e aponta o que faltou, como quem acompanhou a visita. Você revisa e salva. O registro fica datado, por cliente, com fotos e laudos anexados.", itens: ["Prova da sua atuação", "Relatório em PDF por período", "Nada é salvo sem a sua revisão"] },
   { img: "pops", rotulo: "Biblioteca de POPs", titulo: "POP com objetivo, procedimento e fonte.", texto: "Calibração de pHmetro, coleta e preservação de amostras, operação de ETE, gestão de resíduos, armazenamento de inflamáveis, controle de pragas. Cada modelo cita as normas em que se baseia. Escolha a empresa e a IA adapta ao CNAE dela.", itens: ["RDC 275, CONAMA 430, NBR 9898, NBR 14725, NR-06, NR-20", "Adaptação por IA para cada empresa", "POPs do escritório salvos à parte"] },
-  { img: "radar", rotulo: "Radar regulatório", titulo: "A leitura do dia, sem garimpar site de órgão.", texto: "As novidades do CRQ, do CONAMA, do MMA e do Ibama chegam juntas, com o título grande e o resumo legível. Em \"Explicar com IA\", você recebe o resumo e a lista das suas empresas que podem ser afetadas, pelo CNAE de cada uma.", itens: ["Fontes oficiais, link para o texto original", "Marca o que você já leu", "Explicação guardada, ver de novo não gasta"] },
-  { img: "financeiro-ir", rotulo: "Financeiro e IR", titulo: "Honorário recebido, imposto resolvido.", texto: "Lance os honorários por empresa e as despesas da atividade com foto do comprovante. Se você recebe no CPF, o carnê-leão do mês sai calculado. Em março, o guia do IR em PDF mostra em qual ficha do programa da Receita clicar e o que digitar em cada campo.", itens: ["Recebimento no CPF ou pela sua empresa", "Despesas dedutíveis do livro-caixa", "Planilha para o seu contador"] },
-  { img: "busca", rotulo: "Busca geral", titulo: "CNPJ, empresa, CRQ ou POP: digitou, achou.", texto: "A busca do topo procura em tudo: RTs, razão social, CNPJ com ou sem pontuação, pessoas da equipe pelo CRQ, POPs, honorários e registros do diário. O resultado abre a página já filtrada.", itens: ["Resultados enquanto você digita", "Setas e Enter para abrir", "No celular, pela lupa"] },
+  { img: "radar", rotulo: "Radar regulatório", titulo: "A leitura do dia, sem garimpar site de órgão.", texto: "As novidades do CRQ, do CONAMA, do MMA e do Ibama chegam juntas, com o título grande e o resumo legível. Em \"Explicar com IA\", você recebe o resumo e a lista das suas empresas com RT que podem ser afetadas, pelo CNAE de cada uma.", itens: ["Fontes oficiais, link para o texto original", "Marca o que você já leu", "Explicação guardada, ver de novo não gasta"] },
+  { img: "financeiro-ir", rotulo: "Financeiro e IR", titulo: "Honorário recebido, imposto resolvido.", texto: "Lance os honorários por cliente, da RT ou do projeto, e as despesas da atividade com foto do comprovante. Se você recebe no CPF, o carnê-leão do mês sai calculado. Em março, o guia do IR em PDF mostra em qual ficha do programa da Receita clicar e o que digitar em cada campo.", itens: ["Recebimento no CPF ou pela sua empresa", "Despesas dedutíveis do livro-caixa", "Planilha para o seu contador"] },
 ];
 
 // Perguntas frequentes: as de limite usam os limites do plano à venda (configurados pela gestão, aba Planos)
 const duvidas = (l: Limites, crq: number) => [
-  { q: "Para quem é o RTQuímico?", a: "Para o profissional da Química que assina como responsável técnico por uma ou mais empresas e precisa controlar vigências, comunicações ao CRQ, registros e procedimentos." },
-  { q: "Quantas empresas posso acompanhar?", a: `Clientes e projetos avulsos (licença sanitária, AFE, parecer, FDS...), quantos precisar. Como responsável técnico, o CRQ permite até ${crq} ${crq === 1 ? "empresa" : "empresas"} ao mesmo tempo: o RTQuímico confere isso ao cadastrar a RT, e o menu mostra quantas você já usa (por exemplo, "RT 3/${crq}").` },
+  { q: "Para quem é o RTQuímico?", a: "Para o profissional da Química que atende clientes: como responsável técnico, em serviços avulsos (licença sanitária, AFE, parecer, FDS, análise de água) ou nos dois. Serve para quem trabalha sozinho e para escritório com equipe." },
+  { q: "Quais serviços posso acompanhar?", a: "Os que você presta. A lista já traz licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço e piscina, e você cria os seus. As etapas são suas: você monta as de cada projeto e pode guardar como modelo para o próximo cliente." },
+  { q: "Quantos clientes posso ter?", a: `Clientes e projetos avulsos, quantos precisar. Como responsável técnico, o CRQ permite até ${crq} ${crq === 1 ? "empresa" : "empresas"} ao mesmo tempo: o RTQuímico confere isso ao cadastrar a RT, e o menu mostra quantas você já usa (por exemplo, "RT 3/${crq}").` },
   { q: "Posso ter uma equipe?", a: l.quimicos === null
     ? "Sim. O titular convida os outros químicos do escritório, e a assinatura vale para a equipe toda."
     : `Sim. O titular convida os outros químicos do escritório, até ${l.quimicos} ${l.quimicos === 1 ? "químico" : "químicos"} no total, e a assinatura vale para a equipe toda.` },
-  { q: "E se eu precisar de mais?", a: "O plano Personalizado aumenta os limites de RTs, de químicos e de pedidos à IA, combinados com você. Escreva para " + EMPRESA.contato + " contando o tamanho do seu escritório." },
+  { q: "E se eu precisar de mais?", a: "O plano Personalizado aumenta os limites de químicos na equipe e de pedidos à IA, combinados com você. Escreva para " + EMPRESA.contato + " contando o tamanho do seu escritório." },
+  { q: "A IA escreve no meu lugar?", a: "Ela redige o rascunho do diário e do POP a partir da sua anotação e responde perguntas sobre os seus clientes com o que está registrado. Nada vai para o diário ou para o POP sem a sua revisão: a responsabilidade técnica continua sendo sua." },
   { q: "Os POPs são documentos oficiais?", a: "Não. São modelos de referência escritos a partir das normas citadas em cada um. Você adapta à empresa e confere a versão vigente de cada norma antes de assinar." },
-  { q: "A IA escreve no meu lugar?", a: "Ela redige o rascunho a partir da sua anotação e aponta o que faltou. Nada vai para o diário ou para o POP sem a sua revisão: a responsabilidade técnica continua sendo sua." },
   { q: "Preciso de cartão para testar?", a: "Não. São 7 dias grátis com todos os recursos, sem cartão de crédito." },
   { q: "Meus dados ficam seguros?", a: "Cada conta só enxerga os próprios dados, com isolamento no banco de dados, e os documentos ficam em pasta privada." },
-  { q: "Posso usar no celular?", a: "Sim. O painel funciona no navegador do celular, inclusive para registrar uma visita na hora, com foto." },
+  { q: "Posso usar no celular?", a: "Sim. O painel funciona no navegador do celular: dá para conferir um projeto, marcar uma etapa ou registrar uma visita na hora, com foto." },
 ];
 
 /** Limites do plano à venda: o pré-render (sem banco) sai com o padrão e, no navegador, troca pelo que a gestão configurou. */
@@ -98,9 +109,9 @@ export function Landing() {
 
       <section className="hero">
         <div className="hero-copy">
-          <span className="pill"><FlaskConical size={14} /> Para químicos responsáveis técnicos</span>
-          <h1>Você assina pela empresa. O RTQuímico <em>protege a sua assinatura.</em></h1>
-          <p>Vigência de TRT e ART, comunicação de início e baixa ao CRQ, registro de cada orientação dada, POP com fonte normativa e o carnê-leão dos honorários. Tudo num painel só, feito para quem responde tecnicamente por várias empresas.</p>
+          <span className="pill"><FlaskConical size={14} /> Para o químico consultor</span>
+          <h1>Seus clientes, projetos e RTs <em>num painel só.</em></h1>
+          <p>A RT que garante a renda fixa e os serviços avulsos que fazem a variável: licença sanitária, AFE, parecer técnico, FDS, água de poço, piscina. Cada projeto com as etapas que você monta, o % concluído e o que travou. Prazos do CRQ, diário técnico, POPs, financeiro e uma IA que conhece cada cliente.</p>
           <div className="hero-actions">
             <Link to={ROTA_CRIAR_CONTA} className="button primary large">Começar teste grátis <ArrowRight size={18} /></Link>
             <a className="button secondary large" href="#telas">Ver as telas</a>
@@ -112,17 +123,17 @@ export function Landing() {
           </div>
         </div>
         <div className="hero-visual">
-          <Tela img="dashboard" alt="Dashboard do RTQuímico com RTs ativas, vencimentos, honorários e comunicação ao CRQ" prioridade />
-          <div className="floating-card deadline"><Clock3 /><span><b>CRT vence em 18 dias</b>QuimNova Indústria</span></div>
+          <Tela img="dashboard" alt="Painel do RTQuímico com empresas com RT, renda fixa por mês, renda variável dos projetos, projetos travados e etapas da semana" prioridade />
+          <div className="floating-card deadline"><FolderKanban /><span><b>Licença sanitária: 50%</b>Travada: aguardando o alvará</span></div>
           <div className="floating-card secure"><Send /><span><b>CRQ: comunicar início</b>Aqua Pura Ambiental</span></div>
         </div>
       </section>
 
       <section className="dores" id="dores" aria-labelledby="dores-titulo">
         <div className="section-head">
-          <span className="pill">A dor de quem é RT</span>
-          <h2 id="dores-titulo">Quando algo dá errado, o CRQ olha para o seu registro, não para a empresa.</h2>
-          <p>Planilha, pasta de e-mail e lembrete no celular não seguram uma fiscalização. Veja o que mais tira o sono de quem é responsável técnico e o que o RTQuímico faz com cada coisa.</p>
+          <span className="pill">A rotina do químico consultor</span>
+          <h2 id="dores-titulo">A RT é a renda fixa. O projeto avulso é a variável. As duas precisam de controle.</h2>
+          <p>Planilha, pasta de e-mail e uma conversa diferente para cada empresa não dão conta de várias frentes ao mesmo tempo. Veja o que mais pesa no dia a dia de quem atende vários clientes e o que o RTQuímico faz com cada coisa.</p>
         </div>
         <div className="dores-grade">
           {DORES.map(({ dor, solucao }) => (
@@ -137,7 +148,7 @@ export function Landing() {
       <section className="vitrine" id="telas" aria-labelledby="telas-titulo">
         <div className="section-head">
           <span className="pill">As telas</span>
-          <h2 id="telas-titulo">Veja como fica o seu dia a dia de RT.</h2>
+          <h2 id="telas-titulo">Veja como fica o seu dia a dia.</h2>
         </div>
         {TELAS.map((t, i) => (
           <article key={t.img} className={`vitrine-linha ${i % 2 ? "invertida" : ""}`}>
@@ -153,10 +164,10 @@ export function Landing() {
         <article className="vitrine-celular">
           <div className="vitrine-texto">
             <span className="vitrine-rotulo">No celular</span>
-            <h3>Registre a visita ainda dentro da empresa.</h3>
-            <p>O painel abre no navegador do celular. Tire a foto do rótulo, da FDS na parede ou do ponto de coleta e anexe ao registro na hora, antes de esquecer o detalhe.</p>
+            <h3>Veja onde parou cada projeto, de onde estiver.</h3>
+            <p>O painel abre no navegador do celular. Confira a etapa, marque o que foi feito e registre a visita com a foto do rótulo, da FDS na parede ou do ponto de coleta, ainda dentro da empresa.</p>
           </div>
-          <div className="celular-moldura"><img src="/telas/celular-dashboard.jpg" alt="RTQuímico no celular" loading="lazy" decoding="async" /></div>
+          <div className="celular-moldura"><img src="/telas/celular-projeto.jpg" alt="Projeto de licença sanitária no RTQuímico, no celular" loading="lazy" decoding="async" /></div>
         </article>
       </section>
 
@@ -182,20 +193,21 @@ export function Landing() {
         <div className="pricing-copy">
           <span className="pill">Plano</span>
           <h2 id="plano-titulo">Um plano, sem surpresa.</h2>
-          <p>Por escritório: quem assina é o titular e vale para a equipe toda. Feito para quem responde por várias empresas e não pode perder um prazo. Cancele quando quiser.</p>
+          <p>Por escritório: quem assina é o titular e vale para a equipe toda. Feito para quem atende vários clientes ao mesmo tempo e não pode perder um prazo. Cancele quando quiser.</p>
         </div>
         <div className="pricing-cards">
           <div className="pricing-card" data-testid="plano-a-venda">
             <span>{ROTULO_PLANO[PLANO_A_VENDA]}</span>
             <p className="pricing-price">{PRECO_A_VENDA}<small>/mês</small></p>
             <ul>
-              <li><CheckCircle2 size={17} /> Clientes, projetos com etapas e {crq === 1 ? "a RT" : `as ${crq} RTs`} que o CRQ permite</li>
+              <li><CheckCircle2 size={17} /> Clientes e projetos com etapas sem limite, e {crq === 1 ? "a RT" : `as ${crq} RTs`} que o CRQ permite</li>
+              <li><CheckCircle2 size={17} /> IA de cada cliente e da carteira</li>
               <li><CheckCircle2 size={17} /> Quadro do CRQ e alertas de vigência na Google Agenda</li>
               <li><CheckCircle2 size={17} /> Diário técnico com IA e anexos</li>
               <li><CheckCircle2 size={17} /> 15 POPs com fonte normativa e conformidade por empresa</li>
               <li><CheckCircle2 size={17} /> Radar regulatório com explicação por IA</li>
               <li><CheckCircle2 size={17} /> {limites.ia_pedidos_mes === null ? "IA sem limite de pedidos" : `${limites.ia_pedidos_mes} pedidos à IA por químico no mês`}</li>
-              <li><CheckCircle2 size={17} /> Financeiro, carnê-leão e guia do IR em PDF</li>
+              <li><CheckCircle2 size={17} /> Renda fixa e variável, carnê-leão e guia do IR em PDF</li>
               <li><CheckCircle2 size={17} /> {limites.quimicos === null ? "Equipe: convide outros químicos do escritório" : `Equipe: até ${limites.quimicos} ${limites.quimicos === 1 ? "químico" : "químicos"} no escritório`}</li>
             </ul>
             <Link to={ROTA_CRIAR_CONTA} className="button primary full large">Começar 7 dias grátis</Link>
@@ -231,7 +243,7 @@ export function Landing() {
 
       <section className="landing-cta" aria-labelledby="cta-titulo">
         <span className="pill">7 dias grátis • sem cartão de crédito</span>
-        <h2 id="cta-titulo">Sua assinatura vale o seu registro. Trate os prazos dela com o mesmo cuidado.</h2>
+        <h2 id="cta-titulo">Cada cliente, cada projeto e cada prazo no mesmo lugar.</h2>
         <Link to={ROTA_CRIAR_CONTA} className="button light large">Criar minha conta <ArrowRight size={18} /></Link>
       </section>
 

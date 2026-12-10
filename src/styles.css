@@ -624,6 +624,9 @@ label.upload-zone:focus-within { outline: 3px solid rgba(11, 58, 99, .35); outli
 /* Celular: valores em reais inteiros (sem quebrar no meio) e abas do Financeiro em grade 2x2 */
 @media (max-width: 600px) {
   .stat-card strong { grid-column: 1 / -1; white-space: nowrap; font-size: 22px; }
+  /* Cartões em duas colunas: o ícone vai para cima do título, que fica com a largura toda ("Conformidade média" não encosta no ícone) */
+  .stat-card { grid-template-columns: minmax(0, 1fr); align-content: start; }
+  .stat-card .stat-icon { grid-column: 1; grid-row: 1; width: 32px; height: 32px; margin-bottom: 10px; }
   .fin-topo .filter-tabs { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
   .fin-topo .filter-tabs button { white-space: normal; }
 }

@@ -14,12 +14,12 @@ interface Cabecalho {
 
 export const CABECALHOS: Record<RotaPublica, Cabecalho> = {
   "/": {
-    titulo: "RTQuímico | Gestão de responsabilidade técnica para químicos",
-    descricao: "Vigência de TRT, ART e CRT, comunicação ao CRQ, diário técnico com IA, POPs com fonte normativa e honorários. Para quem assina como RT. 7 dias grátis.",
+    titulo: "RTQuímico | Clientes, projetos e RT para o químico consultor",
+    descricao: "Clientes, projetos com etapas (licença, AFE, parecer, FDS), RT e prazos do CRQ, diário técnico e IA de cada cliente. Para o químico consultor. 7 dias grátis.",
   },
   [ROTA_CRIAR_CONTA]: {
     titulo: "Criar conta grátis | RTQuímico",
-    descricao: "Teste o RTQuímico por 7 dias, sem cartão: prazos de TRT, ART e CRT, Quadro do CRQ, diário técnico e POPs para o responsável técnico da Química.",
+    descricao: "Teste o RTQuímico por 7 dias, sem cartão: clientes, projetos com etapas, RT com os prazos do CRQ, diário técnico e IA de cada cliente. Para o químico consultor.",
   },
   [ROTA_ENTRAR]: {
     titulo: "Entrar | RTQuímico",
@@ -40,7 +40,7 @@ export const CABECALHOS: Record<RotaPublica, Cabecalho> = {
 };
 
 /** Painel, /definir-senha e qualquer outra URL: fora do Google. */
-const FORA_DO_INDICE: Cabecalho = { titulo: EMPRESA.produto, descricao: "Gestão de responsabilidade técnica para profissionais da Química." };
+const FORA_DO_INDICE: Cabecalho = { titulo: EMPRESA.produto, descricao: "Clientes, projetos e RT do profissional da Química num painel só." };
 
 /** Dados estruturados da landing (schema.org): o produto e o preço, para o resultado de busca. */
 export function dadosEstruturados() {

@@ -2,7 +2,7 @@
   "id": "/painel",
   "name": "RTQuímico",
   "short_name": "RTQuímico",
-  "description": "Gestão de responsabilidade técnica para profissionais da Química.",
+  "description": "Clientes, projetos e RT do profissional da Química num painel só.",
   "lang": "pt-BR",
   "start_url": "/painel",
   "scope": "/",

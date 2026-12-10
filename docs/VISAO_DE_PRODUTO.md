@@ -738,7 +738,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### Fase 2 — Expansão (colaboração e escala)
 - **Objetivos:** atender assessorias e ampliar o valor colaborativo.
-- **Funcionalidades:** múltiplos membros por workspace, portal do cliente aprimorado, POPs colaborativos (RN-010), conformidade avançada (RN-009). **Entregue em 10/12/2026 (portal do químico consultor):** clientes, projetos com etapas, honorário fixo × variável e IA do cliente e da carteira (RN-015 a RN-021). Também a aba **Serviços** na gestão (catálogo e etapas padrão). **Falta:** alertas gravados de etapa vencida e projeto travado, posicionamento da landing e do SEO como portal do químico.
+- **Funcionalidades:** múltiplos membros por workspace, portal do cliente aprimorado, POPs colaborativos (RN-010), conformidade avançada (RN-009). **Entregue em 10/12/2026 (portal do químico consultor):** clientes, projetos com etapas, honorário fixo × variável e IA do cliente e da carteira (RN-015 a RN-021). Também a aba **Serviços** na gestão (catálogo e etapas padrão). **Falta:** alertas gravados de etapa vencida e projeto travado, e o nome do produto (a landing e o SEO já falam com o químico consultor desde 10/12/2026).
 - **Resultado Esperado:** crescimento da base via assessorias e maior retenção.
 
 ### Fase 3 — Escala (inteligência e integrações)

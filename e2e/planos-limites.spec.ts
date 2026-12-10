@@ -101,12 +101,12 @@ test("landing: mostra os limites do plano à venda e o cartão Personalizado", a
   const plano = visitante.getByTestId("plano-a-venda");
   await expect(plano).toContainText("Profissional");
   await expect(plano).toContainText("R$ 79,90");
-  await expect(plano).toContainText(`Clientes, projetos com etapas e as ${crqOriginal} RTs que o CRQ permite`);
+  await expect(plano).toContainText(`Clientes e projetos com etapas sem limite, e as ${crqOriginal} RTs que o CRQ permite`);
   await expect(plano).toContainText("Equipe: até 5 químicos no escritório");
   const personalizado = visitante.getByTestId("plano-personalizado");
   await expect(personalizado).toContainText("Sob consulta");
   await expect(personalizado.getByRole("link", { name: "Falar com a gente" })).toHaveAttribute("href", /^mailto:contato@appleads\.com\.br\?subject=Plano%20Personalizado/);
-  await visitante.getByText("Quantas empresas posso acompanhar?").click();
+  await visitante.getByText("Quantos clientes posso ter?").click();
   await expect(visitante.getByText(`o CRQ permite até ${crqOriginal} empresas ao mesmo tempo`, { exact: false })).toBeVisible();
   await visitante.close();
 });
