@@ -32,7 +32,7 @@ Tom: **profissional, confiável, "tech de saúde/compliance"** — sério, limpo
 - **Alertas automáticos** (30 e 7 dias antes do vencimento; comunicação pendente ao CRQ).
 - **Diário técnico auditável** (registro de visitas, análises, orientações + evidências) que protege o profissional.
 - **Checklist de conformidade** e **biblioteca de POPs** (procedimentos).
-- Regra do CRQ: até **6 empresas com RT em vigor** por profissional (número ajustável pelo superadmin; vale em todos os planos) exposta na UI.
+- Regra do CRQ: até **N empresas com RT em vigor** por profissional (N ajustável pelo superadmin; vale em todos os planos) exposta na UI.
 - Desde 10/12/2026: **clientes**, **projetos com etapas** e **IA do cliente** (portal do químico consultor); ver `docs/PLANO_PORTAL_DO_QUIMICO.md`.
 
 **Modelo de negócio:** assinatura (plano Profissional ~R$ 79/mês). Trial de 7 dias sem cartão.
@@ -155,7 +155,7 @@ Esta lista define **exatamente** as telas a desenhar e implementar no frontend.
 - **Objetivo:** converter visitante em trial.
 - **Blocos:**
   - **Nav** (marca RTQuímico, links âncora: Benefícios, Planos, Segurança; toggle de tema; botões "Entrar" e "Teste grátis").
-  - **Hero** split: à esquerda copy + CTA + *trust row* (Alertas automáticos • Até 6 empresas • Registros auditáveis) + **card de autenticação** (ver 5.2); à direita **mockup do painel** (janela com preview do dashboard + cards flutuantes "Dados protegidos / RLS por usuário" e "Prazo monitorado / 18 dias restantes" + elementos decorativos de "molécula").
+  - **Hero** split: à esquerda copy + CTA + *trust row* (Alertas automáticos • Limite do CRQ sob controle • Registros auditáveis) + **card de autenticação** (ver 5.2); à direita **mockup do painel** (janela com preview do dashboard + cards flutuantes "Dados protegidos / RLS por usuário" e "Prazo monitorado / 18 dias restantes" + elementos decorativos de "molécula").
   - **Benefícios** (3 cards com ícone): Antecipe os prazos / Documente sua atuação / Veja tudo em um lugar.
   - **CTA final** (bloco azul destacado, plano + botão).
   - **Footer** (marca, tagline, copyright).
@@ -214,7 +214,7 @@ Esta lista define **exatamente** as telas a desenhar e implementar no frontend.
 - **Blocos:**
   - **Cabeçalho de página** (eyebrow com data, saudação, subtítulo) + botão primário **Nova RT**.
   - **4 stat cards:** RTs ativas (+ vagas disponíveis), Documentos a vencer (próx. 30 dias), Alertas pendentes (+ prioridade), Conformidade média (%). *Valores derivados dos dados reais.*
-  - **Panorama das RTs** (painel largo): "donut" com total + legenda (Ativas / Pendente / Vencidas / Limite disponível) + nota de capacidade (% do limite de 6).
+  - **Panorama das RTs** (painel largo): "donut" com total + legenda (Ativas / Pendente / Vencidas / Limite disponível) + nota de capacidade (% do limite do CRQ).
   - **Próximas renovações:** lista ordenada por prazo (bloco de data + empresa + "X dias"); item mais urgente destacado.
   - **Responsabilidades recentes:** 3 linhas resumidas de RT.
   - **Requer atenção:** top 3 alertas não lidos (clicáveis → Alertas).
@@ -315,7 +315,7 @@ Esta lista define **exatamente** as telas a desenhar e implementar no frontend.
 
 ## 7. Regras de negócio que afetam a UI
 
-1. **Regra do CRQ: até 6 empresas com RT em vigor por químico** (não por tenant, não é limite do plano) — mostrar uso ("X de 6") e vagas disponíveis; o número vem de `meus_limites().crq_empresas`.
+1. **Regra do CRQ: até N empresas com RT em vigor por químico** (não por tenant, não é limite do plano) — mostrar uso ("X de N") e vagas disponíveis; o número vem de `meus_limites().crq_empresas`.
 2. **Alerta automático de comunicação ao CRQ** ao criar/cancelar RT (prazo 24h).
 3. **Segregação de domínio por papel (obrigatória):**
   - `superadmin` usa apenas `/platform/*`.

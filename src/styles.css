@@ -1441,3 +1441,27 @@ textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
 @media (min-width: 821px) {
   .pq-tabela-servicos .pq-cabeca, .pq-tabela-servicos .pq-linha { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, .7fr) 40px; column-gap: 14px; }
 }
+
+/* Proposta comercial e prospecção */
+.status.pq-sit-proposta { color: var(--amber); background: var(--amber-soft); }
+.status.pq-sit-recusada { color: var(--muted); background: var(--surface-2); }
+.modal form > .pq-escolha { margin: 16px 24px 0; }
+.pq-escolha { padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; border: 0; }
+.pq-escolha label { padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.pq-escolha label.ativo { background: var(--blue-soft); border-color: var(--primary); }
+.pq-escolha input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--primary); }
+.pq-escolha span { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+.pq-escolha b { color: var(--text); font-size: 15px; }
+.pq-proposta-dados { margin: 12px 0 0; display: grid; gap: 14px; }
+.pq-proposta-dados div { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 12px; }
+.pq-proposta-dados dt { color: var(--muted); font-size: 14px; font-weight: 700; }
+.pq-proposta-dados dd { margin: 0; font-size: 15px; line-height: 1.5; }
+.pq-proposta .pq-nota, .pq-prospeccao .pq-nota { margin: 14px 0 0; }
+.pq-prospeccao { border-left: 4px solid var(--amber); }
+.pq-prospeccao .pq-h2 { display: flex; align-items: center; gap: 8px; }
+.pq-sugeridos { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.pq-necessidade { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text) !important; }
+@media (max-width: 600px) {
+  .pq-escolha { grid-template-columns: minmax(0, 1fr); }
+  .pq-proposta-dados div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+}

@@ -19,7 +19,7 @@ A aplicação abre em modo demonstrativo, com dados locais e fluxos navegáveis.
 4. Preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`.
 
 O esquema (fonte única em `supabase/migrations/`) inclui tabelas, RLS, bucket
-privado de documentos, limite de seis RTs ativas e geração automática do alerta
+privado de documentos, limite configurável de RTs ativas (regra do CRQ) e geração automática do alerta
 de comunicação ao CRQ.
 
 ## Funcionalidades implementadas

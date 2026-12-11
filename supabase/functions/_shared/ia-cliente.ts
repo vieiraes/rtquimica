@@ -25,17 +25,20 @@ export function validarConversa(dados: unknown, comCliente: boolean): { ok: true
 
 // ---------- Contexto (linhas do banco → texto curto e legível) ----------
 
-export interface LinhaCliente { name: string; trade_name?: string | null; document_kind?: string | null; document?: string | null; cnae_description?: string | null; city?: string | null; state?: string | null; contact_name?: string | null; notes?: string | null; active?: boolean | null }
+export interface LinhaCliente { name: string; trade_name?: string | null; document_kind?: string | null; document?: string | null; cnae_description?: string | null; city?: string | null; state?: string | null; contact_name?: string | null; notes?: string | null; active?: boolean | null; segment?: string | null; prospect?: boolean | null; need?: string | null }
 export interface LinhaRt { company_name?: string | null; document_type: string; document_number?: string | null; status: string; start_date: string; end_date: string; crq_region?: string | null; monthly_fee_cents?: number | null; crq_start_communicated_at?: string | null; client_id?: string | null }
 export interface LinhaEtapa { position: number; name: string; status: string; due_date?: string | null; blocked_reason?: string | null; blocked_at?: string | null; done_at?: string | null; notes?: string | null }
-export interface LinhaProjeto { id: string; client_id: string; title: string; status: string; price_cents?: number | null; billing_note?: string | null; start_date: string; due_date?: string | null; done_at?: string | null; notes?: string | null; servico: string; recurring?: boolean | null; ehRt?: boolean; service_stages?: LinhaEtapa[] | null }
+export interface LinhaProjeto { id: string; client_id: string; title: string; status: string; price_cents?: number | null; billing_note?: string | null; start_date: string; due_date?: string | null; done_at?: string | null; notes?: string | null; servico: string; recurring?: boolean | null; ehRt?: boolean; scope?: string | null; conditions?: string | null; valid_until?: string | null; service_stages?: LinhaEtapa[] | null }
 export interface LinhaAcao { action_date: string; category: string; description: string; service_id?: string | null; rt_id?: string | null }
 export interface LinhaDocumento { name: string; uploaded_at: string; service_id?: string | null }
 export interface LinhaFinanceiro { description: string; amount_cents: number; due_date: string; paid_on?: string | null; service_id?: string | null }
 
 const STATUS_RT: Record<string, string> = { active: "Ativa", pending: "Pendente (início ainda não comunicado ao CRQ)", expired: "Vencida", canceled: "Encerrada" };
-const STATUS_PROJETO: Record<string, string> = { active: "em andamento", done: "concluído", canceled: "cancelado" };
-const STATUS_RECORRENTE: Record<string, string> = { active: "ativo", done: "encerrado", canceled: "cancelado" };
+const STATUS_PROPOSTA: Record<string, string> = { proposal: "PROPOSTA enviada, aguardando o cliente aceitar (ainda não contratado)", declined: "PROPOSTA RECUSADA pelo cliente (não contratado)" };
+const STATUS_PROJETO: Record<string, string> = { ...STATUS_PROPOSTA, active: "em andamento", done: "concluído", canceled: "cancelado" };
+const STATUS_RECORRENTE: Record<string, string> = { ...STATUS_PROPOSTA, active: "ativo", done: "encerrado", canceled: "cancelado" };
+/** Proposta (aguardando ou recusada): a de RT ainda não tem RT, então entra como serviço */
+const ehProposta = (p: { status: string }) => p.status === "proposal" || p.status === "declined";
 const STATUS_ETAPA: Record<string, string> = { todo: "a fazer", doing: "em andamento", blocked: "TRAVADA", done: "concluída" };
 const CATEGORIA: Record<string, string> = { visita: "Visita técnica", coleta: "Coleta", analise: "Análise", laudo: "Laudo", orientacao: "Orientação", outro: "Outro" };
 
@@ -62,6 +65,11 @@ export function textoProjeto(p: LinhaProjeto, hoje: string, detalhado = true): s
     + `${p.start_date ? ` Início ${data(p.start_date)}.` : ""}${prazo}`
     + `${p.done_at ? ` ${rec ? "Encerrado" : "Concluído"} em ${data(p.done_at)}.` : ""}${p.price_cents != null ? ` Valor ${reais(p.price_cents)}${rec ? "/mês" : ""}${p.billing_note ? ` (${corta(p.billing_note, 80)})` : ""}.` : ""}`,
   ];
+  if (ehProposta(p)) {
+    if (p.valid_until) linhas.push(`  Proposta válida até ${data(p.valid_until)}.`);
+    if (p.scope) linhas.push(`  O que será entregue: ${corta(p.scope, 400)}`);
+    if (p.conditions) linhas.push(`  Condições: ${corta(p.conditions, 300)}`);
+  } else if (p.scope && detalhado) linhas.push(`  Escopo contratado: ${corta(p.scope, 300)}`);
   if (travada) linhas.push(`  Travado na etapa "${travada.name}" desde ${data(travada.blocked_at) || "data não registrada"}. Motivo: ${corta(travada.blocked_reason, 200)}`);
   else if (p.status === "active" && atual) linhas.push(`  Etapa atual: "${atual.name}" (${STATUS_ETAPA[atual.status] ?? atual.status}${atual.due_date ? `, prazo ${data(atual.due_date)}` : ""}).`);
   if (detalhado) {
@@ -87,15 +95,16 @@ export interface ContextoCliente {
 }
 
 export function contextoDoCliente(c: ContextoCliente): string {
-  const titulo = (p?: string | null) => (p ? c.projetos.find((x) => x.id === p && !x.ehRt)?.title ?? null : null);
+  const titulo = (p?: string | null) => (p ? c.projetos.find((x) => x.id === p && (!x.ehRt || ehProposta(x)))?.title ?? null : null);
   // O serviço da RT já aparece no bloco da RT
-  const servicos = c.projetos.filter((p) => !p.ehRt);
+  const servicos = c.projetos.filter((p) => !p.ehRt || ehProposta(p));
   const partes = [
     `Hoje: ${data(c.hoje)}.`,
     `CLIENTE: ${nome(c.cliente)}${c.cliente.trade_name && c.cliente.trade_name !== c.cliente.name ? ` (razão social: ${c.cliente.name})` : ""}`
     + `${c.cliente.document ? `, ${c.cliente.document_kind === "cpf" ? "CPF" : "CNPJ"} ${c.cliente.document}` : ""}${c.cliente.cnae_description ? `, atividade: ${c.cliente.cnae_description}` : ""}`
-    + `${c.cliente.city ? `, ${c.cliente.city}${c.cliente.state ? `/${c.cliente.state}` : ""}` : ""}${c.cliente.contact_name ? `, contato: ${c.cliente.contact_name}` : ""}${c.cliente.active === false ? " (cliente desativado)" : ""}.`,
+    + `${c.cliente.city ? `, ${c.cliente.city}${c.cliente.state ? `/${c.cliente.state}` : ""}` : ""}${c.cliente.contact_name ? `, contato: ${c.cliente.contact_name}` : ""}${c.cliente.segment ? `, segmento: ${c.cliente.segment}` : ""}${c.cliente.active === false ? " (cliente desativado)" : ""}.`,
   ];
+  if (c.cliente.prospect) partes.push(`EMPRESA EM PROSPECÇÃO: ainda não contratou nenhum serviço.${c.cliente.need ? ` Necessidade anotada: ${corta(c.cliente.need, 400)}` : ""}`);
   if (c.cliente.notes) partes.push(`Observações do cliente: ${corta(c.cliente.notes, 600)}`);
   partes.push(c.rts.length ? `RESPONSABILIDADE TÉCNICA (serviço recorrente):\n${c.rts.map(textoRt).join("\n")}` : "RESPONSABILIDADE TÉCNICA: nenhuma RT com este cliente.");
   partes.push(servicos.length ? `OUTROS SERVIÇOS:\n${servicos.map((p) => textoProjeto(p, c.hoje)).join("\n")}` : "OUTROS SERVIÇOS: nenhum outro serviço com este cliente.");
@@ -119,14 +128,16 @@ export interface ContextoCarteira {
 /** Visão da carteira: todos os clientes ativos, RTs e demais serviços (os concluídos ou encerrados há mais de 90 dias ficam de fora). */
 export function contextoDaCarteira(c: ContextoCarteira): string {
   const limite = new Date(Date.parse(c.hoje) - 90 * 86_400_000).toISOString().slice(0, 10);
-  const projetos = c.projetos.filter((p) => !p.ehRt).filter((p) => p.status === "active" || (p.done_at ?? p.start_date) >= limite);
+  const projetos = c.projetos.filter((p) => !p.ehRt || ehProposta(p)).filter((p) => p.status === "active" || p.status === "proposal" || (p.done_at ?? p.start_date) >= limite);
   const blocos = c.clientes
     .filter((cl) => cl.active !== false || c.rts.some((r) => r.client_id === cl.id) || projetos.some((p) => p.client_id === cl.id))
     .map((cl) => {
       const rts = c.rts.filter((r) => r.client_id === cl.id && (r.status === "active" || r.status === "pending"));
       const ps = projetos.filter((p) => p.client_id === cl.id);
-      if (!rts.length && !ps.length) return `CLIENTE ${nome(cl)}${cl.city ? ` (${cl.city})` : ""}: sem RT em vigor nem outro serviço.`;
-      return [`CLIENTE ${nome(cl)}${cl.cnae_description ? ` (${cl.cnae_description})` : ""}${cl.city ? `, ${cl.city}` : ""}:`, ...rts.map(textoRt), ...ps.map((p) => textoProjeto(p, c.hoje, ps.length <= 3))].join("\n");
+      const rotulo = cl.prospect ? "EMPRESA EM PROSPECÇÃO" : "CLIENTE";
+      const extra = `${cl.segment ? ` [${cl.segment}]` : ""}${cl.prospect && cl.need ? ` Necessidade: ${corta(cl.need, 160)}.` : ""}`;
+      if (!rts.length && !ps.length) return `${rotulo} ${nome(cl)}${cl.city ? ` (${cl.city})` : ""}${extra}: sem RT em vigor nem outro serviço.`;
+      return [`${rotulo} ${nome(cl)}${extra}${cl.cnae_description ? ` (${cl.cnae_description})` : ""}${cl.city ? `, ${cl.city}` : ""}:`, ...rts.map(textoRt), ...ps.map((p) => textoProjeto(p, c.hoje, ps.length <= 3))].join("\n");
     });
   const ativos = projetos.filter((p) => p.status === "active");
   const recorrentes = ativos.filter((p) => p.recurring === true);

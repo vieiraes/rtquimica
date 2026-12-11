@@ -117,7 +117,7 @@ Pontos **positivos**:
 - **RLS habilitada** em todas as tabelas com isolamento por tenant via `current_user_tenant()` e escalada de `superadmin`.
 - **Storage privado** (`documentos`, `public = false`) com políticas por pasta = `tenant_id`.
 - Trigger de perfil com `set search_path = ''` (boa prática de segurança contra hijack de search_path).
-- Regras de negócio no banco (limite de 6 RTs ativas, alerta automático de comunicação ao CRQ) — resiliente independentemente do cliente.
+- Regras de negócio no banco (limite de RTs ativas do CRQ, alerta automático de comunicação ao CRQ) — resiliente independentemente do cliente.
 
 Pontos de **atenção**:
 

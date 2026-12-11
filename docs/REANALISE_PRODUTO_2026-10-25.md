@@ -12,7 +12,7 @@
 
 ### Resumo do que entendi
 
-O RTQuímico é um SaaS para **químicos que são responsáveis técnicos (RT) de empresas**: cadastrar as RTs (até 6 ativas), não perder prazo com o CRQ, registrar a atuação num diário que serve de prova, organizar honorários e imposto de renda, e acompanhar a norma que muda. Desde 24/10/2026 o público é **só o químico** (titular, com equipe opcional); empresa contratante saiu. Está no ar em produção, com plano único de R$ 79/mês por escritório e 7 dias grátis, mas **sem cobrança ligada e sem nenhum usuário real**.
+O RTQuímico é um SaaS para **químicos que são responsáveis técnicos (RT) de empresas**: cadastrar as RTs (dentro do limite do CRQ), não perder prazo com o CRQ, registrar a atuação num diário que serve de prova, organizar honorários e imposto de renda, e acompanhar a norma que muda. Desde 24/10/2026 o público é **só o químico** (titular, com equipe opcional); empresa contratante saiu. Está no ar em produção, com plano único de R$ 79/mês por escritório e 7 dias grátis, mas **sem cobrança ligada e sem nenhum usuário real**.
 
 ### O que mudou desde a análise de 22/07/2026
 
@@ -32,7 +32,7 @@ O RTQuímico é um SaaS para **químicos que são responsáveis técnicos (RT) d
 
 ### O que faz sentido aqui
 
-- **O núcleo está feito e é coerente com a dor.** RT com limite de 6 ativas no banco, alerta de comunicação ao CRQ por trigger, diário com evidências, checklist por RT, isolamento entre escritórios. É o que um químico RT reconheceria como "o meu problema".
+- **O núcleo está feito e é coerente com a dor.** RT com limite de ativas no banco, alerta de comunicação ao CRQ por trigger, diário com evidências, checklist por RT, isolamento entre escritórios. É o que um químico RT reconheceria como "o meu problema".
 - **O Financeiro é a melhor ideia nova do produto, e foi a que menos apareceu na comunicação.** O químico autônomo (que recebe no CPF ou pela empresa) tem uma dor mensal e com data: carnê-leão até o último dia útil do mês, e o IR todo ano. O guia do IR em PDF com "onde clicar e o que digitar" é concreto, útil e difícil de copiar com IA genérica, porque exige a regra e o programa da Receita. Lembrete mensal com data é o que cria hábito. Atenção ao ponto fraco: os nomes das fichas foram conferidos por guias de terceiros, não pelo manual oficial (o `CLAUDE.md` já avisa).
 - **A Google Agenda foi a decisão certa para o alerta.** Resolve o "me avise" sem depender de SMTP (hoje 2 e-mails por hora) e vai onde o químico já olha. Escopo `calendar.app.created` (só a agenda que o app criou) é uma boa história de confiança.
 - **A IA está desenhada com cuidado:** prompt no servidor, cota e teto de tokens, o navegador só manda dados, texto sempre como rascunho que o químico revisa, nada assinado pela IA. Para um público que assina laudo com o próprio nome, isso é a postura certa.
@@ -69,7 +69,7 @@ O RTQuímico é um SaaS para **químicos que são responsáveis técnicos (RT) d
 - O Diário Oficial depende da conta no INLABS.
 - MMA e Ibama em RSS de notícia tendem a trazer ruído. "Leitura do dia" como destaque vira hábito só se o que aparece for útil; se for ruído, ensina o químico a ignorar.
 
-**9. Textos regulatórios do produto precisam de conferência com a norma de hoje.** Comunicação ao CRQ em 24 h, tipos TRT/ART/CRT e o "limite de 6" vieram de documento de julho. O CFQ publicou muita coisa depois (resoluções 332, 334, 339, 340, 342 e 344, segundo minha busca de hoje, que **não** abri uma a uma). O `VISAO_DE_PRODUTO.md` já lista como pendência validar o limite por escritório ou por profissional. Se o texto da comunicação ao CRQ estiver desatualizado, o produto erra justamente na frase que o químico copia e envia.
+**9. Textos regulatórios do produto precisam de conferência com a norma de hoje.** Comunicação ao CRQ em 24 h, tipos TRT/ART/CRT e o limite de RTs vieram de documento de julho. O CFQ publicou muita coisa depois (resoluções 332, 334, 339, 340, 342 e 344, segundo minha busca de hoje, que **não** abri uma a uma). O `VISAO_DE_PRODUTO.md` já lista como pendência validar o limite por escritório ou por profissional. Se o texto da comunicação ao CRQ estiver desatualizado, o produto erra justamente na frase que o químico copia e envia.
 
 ### Alternativas com melhor relação custo x retorno
 
@@ -112,7 +112,7 @@ O RTQuímico é um SaaS para **químicos que são responsáveis técnicos (RT) d
 
 - **R$ 79/mês por escritório, plano único, equipe incluída:** simples e coerente com "um escritório, uma assinatura". Para quem cuida de 4 a 6 RTs, parece pouco perto do que o químico provavelmente cobra por RT (não sei quanto; **a confirmar nas conversas**). Para quem tem 1 RT, pode parecer alto. Hoje o preço não vem de nenhum teste; vem de uma "faixa de ~R$ 79" no documento de julho.
 - **Não mexer no preço antes de falar com 10 químicos.** Perguntar nas conversas, sem oferecer número primeiro: "quanto você pagaria?" e "a que preço você diria que é caro demais?"; depois mostrar R$ 79.
-- **Hipóteses para testar (não verificadas):** (a) plano anual com desconto (ex.: 10 meses pelo preço de 12); (b) preço de fundador para os 10 primeiros, mantido enquanto a assinatura continuar; (c) o teto de 6 RTs é natural para segmentar: escritório com equipe maior é outro público.
+- **Hipóteses para testar (não verificadas):** (a) plano anual com desconto (ex.: 10 meses pelo preço de 12); (b) preço de fundador para os 10 primeiros, mantido enquanto a assinatura continuar; (c) o teto de RTs do CRQ é natural para segmentar: escritório com equipe maior é outro público.
 - **Trial:** 7 dias é curto para um produto cujo valor aparece em semanas. Para os pilotos, 30 dias (já existe o "Liberar 30 dias"). Para o público geral, decidir depois de ver o que o piloto fez nos primeiros 7 dias. Uma regra melhor, a avaliar: **o trial começar na primeira RT cadastrada**, não na criação da conta (exigiria mudança de código, então só se o piloto mostrar que gente cria conta e some).
 
 ### O que cortar ou congelar
@@ -161,7 +161,7 @@ A tese que eu apostaria, para ser testada e não aceita: **o químico entra pelo
 ### O que eu investigaria antes de decidir
 
 1. **Quantos químicos RT o Bruno realmente consegue alcançar em 3 semanas e quanto tempo por semana ele tem a partir de novembro.** Sem isso, qualquer plano é chute. (Nos docs: a confirmar.)
-2. **A norma vigente.** Abrir as resoluções CFQ de 2025 e 2026 (332, 334, 339, 340, 342 e 344) e conferir: prazo de comunicação ao CRQ, tipos de documento e se o limite de 6 RTs é por escritório ou por profissional. Se possível, uma conversa com alguém do CRQ ou do CFQ. Fontes que achei na busca de hoje (não li inteiras): [Res. CFQ 339/2025](https://crqsp.org.br/wp-content/uploads/2025/12/RESOLUCAO-CFQ-No-339-DE-22-DE-OUTUBRO-DE-2025-RESOLUCAO-CFQ-No-339-DE-22-DE-OUTUBRO-DE-2025-DOU-Imprensa-Nacional.pdf), [Res. CFQ 334/2025](https://crqsp.org.br/wp-content/uploads/2025/11/SEI_0245266_Resolucao_334_.pdf), [Res. CFQ 344/2026](https://crqsp.org.br/wp-content/uploads/2026/02/RESOLUCAO-CFQ-No-344_2026.pdf). A busca também mostrou que a Res. 332/2025 é contestada pela OAB-SP no tema condomínios; trato como disputa, não como regra.
+2. **A norma vigente.** Abrir as resoluções CFQ de 2025 e 2026 (332, 334, 339, 340, 342 e 344) e conferir: prazo de comunicação ao CRQ, tipos de documento e se o limite de RTs é por escritório ou por profissional. Se possível, uma conversa com alguém do CRQ ou do CFQ. Fontes que achei na busca de hoje (não li inteiras): [Res. CFQ 339/2025](https://crqsp.org.br/wp-content/uploads/2025/12/RESOLUCAO-CFQ-No-339-DE-22-DE-OUTUBRO-DE-2025-RESOLUCAO-CFQ-No-339-DE-22-DE-OUTUBRO-DE-2025-DOU-Imprensa-Nacional.pdf), [Res. CFQ 334/2025](https://crqsp.org.br/wp-content/uploads/2025/11/SEI_0245266_Resolucao_334_.pdf), [Res. CFQ 344/2026](https://crqsp.org.br/wp-content/uploads/2026/02/RESOLUCAO-CFQ-No-344_2026.pdf). A busca também mostrou que a Res. 332/2025 é contestada pela OAB-SP no tema condomínios; trato como disputa, não como regra.
 3. **O que o químico usa hoje** para controlar prazo e imposto (planilha? agenda? contador? sistema da consultoria?) e **quanto cobra por RT**. É isso que define concorrência real (hoje o repositório não cita nenhum concorrente) e se R$ 79 é pouco ou muito.
 4. **A leitura do CFQ em produção.** Abrir o Radar em https://rtquimico.web.app e ver se o `cfq-documentos` traz itens (o teste do `CLAUDE.md` foi só da rede de desenvolvimento). Barato e define se o Radar vale como destaque.
 5. **Custo real por escritório**: tokens da DeepSeek no mês (`ai_usage_log`) e o plano do Supabase e do Firebase. O dado não está nos docs: a confirmar com o Bruno.

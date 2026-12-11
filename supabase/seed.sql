@@ -96,6 +96,48 @@ values
     'Consultoria mensal: Essenza', 120000, 'Todo dia 10', current_date - 90, null, true)
 on conflict (id) do nothing;
 
+-- Segmento de cada cliente e duas empresas em prospecção (ainda não contrataram), com as propostas em aberto.
+-- A proposta de RT não conta no limite do CRQ: só vira RT quando o cliente aceita.
+update public.clients c set segment = v.segmento
+  from (values
+    ('c0000001-0000-0000-0000-000000000001'::uuid, 'Laboratório'),
+    ('c0000001-0000-0000-0000-000000000002'::uuid, 'Tratamento de água'),
+    ('c0000001-0000-0000-0000-000000000003'::uuid, 'Indústria'),
+    ('c0000001-0000-0000-0000-000000000004'::uuid, 'Tratamento de água'),
+    ('c0000001-0000-0000-0000-000000000005'::uuid, 'Transportadora'),
+    ('c0000001-0000-0000-0000-000000000006'::uuid, 'Transportadora'),
+    ('c0000001-0000-0000-0000-000000000007'::uuid, 'Cosméticos')
+  ) as v(id, segmento)
+ where c.id = v.id;
+
+insert into public.clients (id, tenant_id, document_kind, document, name, trade_name, cnae_description, city, state, contact_name, contact_phone, segment, prospect, need)
+values
+  ('c0000001-0000-0000-0000-000000000009', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '61472358000101', 'Limpa Bem Indústria de Saneantes Ltda', 'Limpa Bem Saneantes',
+   'Fabricação de sabões e detergentes sintéticos', 'Hortolândia', 'SP', 'Paulo Mendes', '5511900000109', 'Saneantes e produtos de limpeza', true,
+   'Vai começar a fabricar desinfetante e precisa de AFE na Anvisa, rótulos no padrão GHS e um responsável técnico.'),
+  ('c0000001-0000-0000-0000-000000000010', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'cnpj', '45819027000149', 'Condomínio Residencial Parque das Águas', 'Condomínio Parque das Águas',
+   'Condomínios prediais', 'Valinhos', 'SP', 'Marta Ribeiro', null, 'Piscina e condomínio', true,
+   'A vigilância sanitária pediu responsável técnico para a piscina coletiva.')
+on conflict (id) do nothing;
+
+insert into public.services (id, tenant_id, client_id, service_type_id, user_id, title, status, price_cents, billing_note, start_date, due_date, recurring, scope, conditions, valid_until)
+values
+  ('f0000001-0000-0000-0000-000000000007', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000009',
+    (select id from public.service_types where tenant_id is null and name = 'AFE Anvisa'), '22222222-2222-2222-2222-222222222222',
+    'AFE Anvisa: Limpa Bem Saneantes', 'proposal', 520000, '50% no aceite, 50% no protocolo', current_date + 7, current_date + 90, false,
+    E'Levantamento dos documentos da empresa\nPetição de AFE no sistema da Anvisa\nAcompanhamento até a publicação no Diário Oficial',
+    'Taxas da Anvisa por conta do cliente. Visitas na fábrica incluídas.', current_date + 5),
+  ('f0000001-0000-0000-0000-000000000008', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000009',
+    (select id from public.service_types where tenant_id is null and name = 'GHS e rotulagem'), '22222222-2222-2222-2222-222222222222',
+    'Rotulagem GHS: Limpa Bem Saneantes', 'proposal', 180000, null, current_date + 7, current_date + 30, false,
+    E'Classificação de perigos dos 4 produtos\nTexto dos rótulos conforme o GHS', null, current_date + 15),
+  ('f0000001-0000-0000-0000-000000000009', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000010',
+    (select id from public.service_types where is_rt), '22222222-2222-2222-2222-222222222222',
+    'Responsabilidade técnica: Condomínio Parque das Águas', 'proposal', 90000, 'Todo dia 5, por boleto', current_date + 3, null, true,
+    E'Responsabilidade técnica pela piscina coletiva\nVisita mensal com análise da água\nOrientação ao zelador sobre o tratamento',
+    'Reagentes das análises por conta do condomínio.', current_date + 20)
+on conflict (id) do nothing;
+
 insert into public.service_stages (tenant_id, service_id, position, name, status, due_date, blocked_reason)
 values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'f0000001-0000-0000-0000-000000000001', 1, 'Levantar documentos da empresa', 'done', null, null),

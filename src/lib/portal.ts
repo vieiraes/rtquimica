@@ -6,9 +6,11 @@ import { diasSemComunicar, etapaCrq } from "./comunicacao-crq";
 export const ROTULO_ETAPA: Record<StatusEtapa, string> = { todo: "A fazer", doing: "Em andamento", blocked: "Travada", done: "Concluída" };
 
 /** Situação que a tela mostra: "travado" e "atrasado" saem das etapas e do prazo, não são gravados. */
-export type SituacaoProjeto = "andamento" | "travado" | "atrasado" | "concluido" | "cancelado";
+export type SituacaoProjeto = "proposta" | "recusada" | "andamento" | "travado" | "atrasado" | "concluido" | "cancelado";
 
 export const ROTULO_SITUACAO: Record<SituacaoProjeto, string> = {
+  proposta: "Proposta",
+  recusada: "Recusada",
   andamento: "Em andamento",
   travado: "Travado",
   atrasado: "Atrasado",
@@ -36,16 +38,24 @@ export const ordenar = (etapas: Etapa[]) => [...etapas].sort((a, b) => a.posicao
 /** Ids dos tipos "Responsabilidade técnica": o serviço da RT aparece pela própria RT (rts), não pela lista de serviços. */
 export const idsDeRt = (servicos: Pick<TipoServico, "id" | "ehRt">[]) => new Set(servicos.filter((s) => s.ehRt).map((s) => s.id));
 
-/** Serviços que não são RT (a RT tem tela, dados e regras próprias). */
+/** Proposta comercial (aguardando o cliente ou recusada): ainda não é serviço contratado. */
+export const ehProposta = (p: Pick<Projeto, "status">) => p.status === "proposal" || p.status === "declined";
+
+/**
+ * Serviços que não vêm de uma RT (a RT contratada aparece pelos dados dela). A proposta de RT fica: ela ainda não tem
+ * RT e só existe como serviço.
+ */
 export const semRt = (projetos: Projeto[], servicos: Pick<TipoServico, "id" | "ehRt">[]) => {
   const rt = idsDeRt(servicos);
-  return projetos.filter((p) => !rt.has(p.servicoId));
+  return projetos.filter((p) => !rt.has(p.servicoId) || ehProposta(p));
 };
 
 /** Situação do serviço recorrente: ele não "conclui", fica ativo até ser encerrado. */
-export const ROTULO_RECORRENTE: Record<Projeto["status"], string> = { active: "Ativo", done: "Encerrado", canceled: "Cancelado" };
+export const ROTULO_RECORRENTE: Record<Projeto["status"], string> = { proposal: "Proposta", declined: "Recusada", active: "Ativo", done: "Encerrado", canceled: "Cancelado" };
 
 export function situacao(p: Projeto, hoje = hojeIso()): SituacaoProjeto {
+  if (p.status === "proposal") return "proposta";
+  if (p.status === "declined") return "recusada";
   if (p.status === "canceled") return "cancelado";
   if (p.status === "done") return "concluido";
   if (etapaTravada(p)) return "travado";
@@ -118,7 +128,7 @@ export function resumoServicos(rts: RT[], projetos: Projeto[], hoje = hojeIso())
 /** Um item de "O que fazer agora" no painel: sempre aponta para a ficha de um serviço (a RT inclusa). */
 export interface Pendencia {
   chave: string;
-  tipo: "travado" | "crq" | "etapa" | "prazo" | "termino";
+  tipo: "travado" | "crq" | "etapa" | "prazo" | "termino" | "proposta";
   /** Serviço a abrir; null só para RT antiga sem serviço */
   servicoId: string | null;
   titulo: string;
@@ -134,7 +144,7 @@ const emDias = (dias: number, passou: string, hoje: string, falta: string) =>
 
 /**
  * O que pede ação, de todos os serviços, numa lista só: travados, comunicação ao CRQ pendente (RT), etapas e prazos
- * da semana e contratos ou vigências que terminam em até 30 dias. `projetos` sem o serviço da RT (use semRt): a RT
+ * da semana, contratos ou vigências que terminam em até 30 dias e propostas cuja validade acaba na semana. `projetos` sem o serviço da RT (use semRt): a RT
  * entra pelos dados dela. Ordem: travado, CRQ, o que já venceu, depois o mais próximo.
  */
 export function pendencias({ rts, projetos, clientes = [], hoje = hojeIso(), agora = Date.now(), diasPrazo = 7, diasTermino = 30 }: {
@@ -168,6 +178,11 @@ export function pendencias({ rts, projetos, clientes = [], hoje = hojeIso(), ago
     } else if (dias <= diasPrazo) {
       itens.push({ grupo: dias < 0 ? 2 : 3, chave: `prazo-${p.id}`, tipo: "prazo", servicoId: p.id, titulo: p.titulo, detalhe: `${cliente(p.clienteId)} · prazo do serviço ${emDias(dias, "venceu", "vence hoje", "vence em")}`, urgente: dias < 0, dias });
     }
+  }
+  for (const p of projetos) {
+    if (p.status !== "proposal" || !p.validade) continue;
+    const dias = diasEntre(hoje, p.validade);
+    if (dias <= diasPrazo) itens.push({ grupo: dias < 0 ? 2 : 3, chave: `proposta-${p.id}`, tipo: "proposta", servicoId: p.id, titulo: `Proposta: ${p.titulo}`, detalhe: `${cliente(p.clienteId)} · sem resposta, validade ${emDias(dias, "venceu", "vence hoje", "vence em")}`, urgente: dias < 0, dias });
   }
   for (const rt of rts) {
     if (!rtEmVigor(rt) || !rt.vigenciaIso) continue;

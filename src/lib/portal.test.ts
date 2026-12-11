@@ -4,6 +4,7 @@ import {
   diasEntre, empresasComRt, etapaAtual, etapasComPrazo, etapasDoTexto, etapaTravada, formatarDocumento, nomeCliente,
   normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, situacao,
 } from "./portal";
+import { servicosSugeridos } from "./segmentos";
 
 const etapa = (posicao: number, status: StatusEtapa, extra: Partial<Etapa> = {}): Etapa => ({
   id: `e${posicao}`, projetoId: "p1", posicao, nome: `Etapa ${posicao}`, status, prazo: null, motivoTrava: null,
@@ -13,7 +14,7 @@ const etapa = (posicao: number, status: StatusEtapa, extra: Partial<Etapa> = {})
 const projeto = (etapas: Etapa[], extra: Partial<Projeto> = {}): Projeto => ({
   id: "p1", clienteId: "c1", servicoId: "s1", responsavelId: "u1", titulo: "Licença sanitária", recorrente: false, status: "active",
   valor: null, cobranca: null, inicio: "2026-11-01", prazo: null, concluidoEm: null, canceladoEm: null,
-  observacoes: null, criadoEm: "2026-11-01T10:00:00Z", etapas, ...extra,
+  observacoes: null, escopo: null, condicoes: null, validade: null, propostaEm: null, aceitaEm: null, recusadaEm: null, criadoEm: "2026-11-01T10:00:00Z", etapas, ...extra,
 });
 
 const rt = (extra: Partial<RT>): RT => ({ id: "r1", empresa: "Empresa", status: "Ativa", responsavelId: "u1", clienteId: "c1", ...extra } as RT);
@@ -178,5 +179,53 @@ describe("Painel: o que fazer agora", () => {
     const tranquilo = projeto([etapa(1, "todo")], { prazo: "2027-03-01" });
     const emDia = rt({ status: "Ativa", crqInicioEm: "2026-01-10", vigenciaIso: "2027-10-01" });
     expect(pendencias({ rts: [emDia], projetos: [tranquilo], hoje, agora })).toEqual([]);
+  });
+});
+
+describe("Proposta comercial e prospecção", () => {
+  it("proposta e recusada têm situação própria e não entram no recorrente nem no em andamento", () => {
+    const p = projeto([], { status: "proposal", valor: 500000 });
+    expect(situacao(p)).toBe("proposta");
+    expect(situacao({ ...p, status: "declined" })).toBe("recusada");
+    const r = resumoServicos([], [p, projeto([], { id: "p2", status: "proposal", recorrente: true, valor: 90000 })]);
+    expect(r.recorrenteMensal).toBe(0);
+    expect(r.emAndamento).toBe(0);
+  });
+
+  it("a proposta de RT fica na lista (ainda não tem RT); o serviço da RT contratada sai", () => {
+    const tipos = [{ id: "rt", ehRt: true }, { id: "s1", ehRt: false }];
+    const lista = semRt([
+      projeto([], { id: "a", servicoId: "rt", status: "active" }),
+      projeto([], { id: "b", servicoId: "rt", status: "proposal" }),
+      projeto([], { id: "c", servicoId: "s1" }),
+    ], tipos);
+    expect(lista.map((p) => p.id)).toEqual(["b", "c"]);
+  });
+
+  it("proposta sem resposta com validade na semana entra em O que fazer agora; vencida fica vermelha", () => {
+    const itens = pendencias({
+      rts: [],
+      projetos: [
+        projeto([], { id: "v", titulo: "AFE Anvisa: Limpa Bem", status: "proposal", validade: "2026-12-15" }),
+        projeto([], { id: "x", titulo: "Rotulagem", status: "proposal", validade: "2026-12-09" }),
+        projeto([], { id: "y", titulo: "Treinamento", status: "proposal", validade: "2027-01-30" }),
+        projeto([], { id: "z", titulo: "Recusada", status: "declined", validade: "2026-12-12" }),
+      ],
+      hoje: "2026-12-10",
+    });
+    expect(itens.map((i) => [i.chave, i.urgente, i.detalhe])).toEqual([
+      ["proposta-x", true, "Cliente removido · sem resposta, validade venceu há 1 dia"],
+      ["proposta-v", false, "Cliente removido · sem resposta, validade vence em 5 dias"],
+    ]);
+  });
+
+  it("sugere os serviços do segmento que existem e estão ativos no catálogo, sem depender de acento ou maiúscula", () => {
+    const catalogo = [
+      { nome: "Responsabilidade técnica", ativo: true }, { nome: "AFE Anvisa", ativo: true }, { nome: "GHS e rotulagem", ativo: false },
+      { nome: "Regularização no CRQ", ativo: true }, { nome: "Elaboração e revisão de FDS", ativo: true },
+    ];
+    expect(servicosSugeridos("saneantes e produtos de limpeza", catalogo).map((t) => t.nome)).toEqual(["Responsabilidade técnica", "Regularização no CRQ", "AFE Anvisa", "Elaboração e revisão de FDS"]);
+    expect(servicosSugeridos("Padaria", catalogo)).toEqual([]);
+    expect(servicosSugeridos(null, catalogo)).toEqual([]);
   });
 });

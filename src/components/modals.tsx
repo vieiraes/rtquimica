@@ -24,11 +24,16 @@ const CRQS: Array<[string, string]> = ["I", "II", "III", "IV", "V", "VI", "VII",
 const centavosEmTexto = (c: number | null | undefined) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
 
 /** `aviso`: a conta da regra do CRQ, mostrada só no cadastro (o limite aparece aqui e na ficha da RT, não no painel). */
-export function NewRtModal({ rt, cliente, aviso, onClose, onSave }: { rt?: RT; cliente?: Cliente | null; aviso?: string | null; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
+export function NewRtModal({ rt, cliente, proposta, aviso, onClose, onSave }: {
+  rt?: RT; cliente?: Cliente | null;
+  /** Proposta de RT aceita pelo cliente: o honorário vem dela e a RT ocupa o serviço da proposta */
+  proposta?: { id: string; valor: number | null } | null;
+  aviso?: string | null; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void>;
+}) {
   const editando = Boolean(rt);
   const [company, setCompany] = useState(rt?.empresa ?? (cliente ? cliente.nomeFantasia || cliente.nome : ""));
   const [cnpj, setCnpj] = useState(rt ? formatarCnpj(rt.cnpj ?? "") : cliente?.tipoDocumento === "cnpj" && cliente.documento ? formatarCnpj(cliente.documento) : "");
-  const [honorario, setHonorario] = useState(centavosEmTexto(rt?.honorarioMensal));
+  const [honorario, setHonorario] = useState(centavosEmTexto(rt?.honorarioMensal ?? proposta?.valor));
   const leituraHonorario = lerReais(honorario, { obrigatorio: false, permitirZero: true });
   const [consulta, setConsulta] = useState<Consulta>({ estado: "parado" });
   const [documento, setDocumento] = useState<"TRT" | "ART" | "CRT">(rt?.documento ?? "TRT");
@@ -77,6 +82,7 @@ export function NewRtModal({ rt, cliente, aviso, onClose, onSave }: { rt?: RT; c
       observacoes,
       jaComunicada: editando ? undefined : jaComunicada,
       clienteId: editando ? undefined : cliente?.id ?? null,
+      propostaId: editando ? undefined : proposta?.id ?? null,
       honorarioMensal: leituraHonorario.ok && honorario.trim() ? Math.round(leituraHonorario.valor * 100) : null,
       empresaDados: d && { razaoSocial: d.razaoSocial, cnae: d.cnae, cnaeDescricao: d.cnaeDescricao, municipio: d.municipio, uf: d.uf },
     };
@@ -99,8 +105,8 @@ export function NewRtModal({ rt, cliente, aviso, onClose, onSave }: { rt?: RT; c
     try { await onSave(payload()); } finally { setSalvando(false); }
   };
   const d = consulta.dados;
-  const titulo = editando ? "Editar RT" : "Nova RT";
-  const subtitulo = !rt ? "Digite o CNPJ: a empresa é preenchida sozinha."
+  const titulo = editando ? "Editar RT" : proposta ? "RT da proposta aceita" : "Nova RT";
+  const subtitulo = !rt ? (proposta ? "Complete o documento e a vigência: a proposta vira a RT, e o prazo de 24 h para comunicar ao CRQ começa agora." : "Digite o CNPJ: a empresa é preenchida sozinha.")
     : rt.status === "Cancelada" ? "RT encerrada: só as observações podem mudar."
     : rt.crqInicioEm ? "O início já foi comunicado ao CRQ: as mudanças ficam registradas no diário técnico."
     : "O início ainda não foi comunicado ao CRQ: corrija o que precisar.";

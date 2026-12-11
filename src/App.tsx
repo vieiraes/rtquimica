@@ -44,7 +44,7 @@ import { Equipe } from "./components/gestao";
 import { Plataforma } from "./components/plataforma";
 import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel, ROTULO_PAPEL } from "./lib/papeis";
 import { normalizarCelular } from "../supabase/functions/_shared/celular";
-import type { ActionInsertPayload, Alert, AuthPayload, Cliente, Page, RT, RtInsertPayload, TechnicalAction } from "./types";
+import type { ActionInsertPayload, Alert, AuthPayload, Cliente, Page, Projeto, RT, RtInsertPayload, TechnicalAction } from "./types";
 import type { Session } from "@supabase/supabase-js";
 
 interface Profile {
@@ -92,6 +92,10 @@ function App() {
   const [rtDoCliente, setRtDoCliente] = useState<Cliente | null>(null);
   const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null } | undefined>(undefined);
   const [projetoDoCliente, setProjetoDoCliente] = useState<string | null>(null);
+  // Novo serviço já como proposta (e com o tipo escolhido, quando vem de uma sugestão do segmento)
+  const [opcoesServico, setOpcoesServico] = useState<{ proposta?: boolean; servicoId?: string }>({});
+  // Proposta de RT aceita: o formulário da RT ocupa o serviço dela
+  const [propostaRt, setPropostaRt] = useState<Projeto | null>(null);
   const [comunicacao, setComunicacao] = useState<{ rt: RT; tipo: TipoComunicacao } | null>(null);
   const [editandoRt, setEditandoRt] = useState<RT | null>(null);
   const [toast, setToast] = useState("");
@@ -436,6 +440,8 @@ function App() {
         notes: payload.observacoes,
         // Da ficha do cliente vai o cliente; do formulário da RT, o banco acha ou cria o cliente pelo CNPJ
         client_id: payload.clienteId ?? null,
+        // Proposta de RT aceita: o gatilho aproveita o serviço da proposta em vez de criar outro
+        service_id: payload.propostaId ?? null,
         monthly_fee_cents: payload.honorarioMensal ?? null,
         company_legal_name: payload.empresaDados?.razaoSocial ?? null,
         company_cnae: payload.empresaDados?.cnae ?? null,
@@ -448,8 +454,8 @@ function App() {
 
     if (error) throw error;
     setRts((current) => [mapRt(data), ...current]);
-    // RT de CNPJ novo cria o cliente no banco: a lista de clientes precisa saber
-    if (!portal.clientes.some((c) => c.id === data.client_id)) void portal.recarregar();
+    // RT de CNPJ novo cria o cliente no banco, e a proposta aceita muda de situação: as listas precisam saber
+    if (payload.propostaId || !portal.clientes.some((c) => c.id === data.client_id)) void portal.recarregar();
     await refreshAlerts();
     atualizarAgendaEmSegundoPlano();
   };
@@ -805,14 +811,16 @@ function App() {
             </div>
           )}
           {page === "dashboard" && <Dashboard rts={rts} actions={actions} projetos={servicosSemRt} clientes={portal.clientes} tipos={portal.servicos} />}
-          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNavigate={goTo} acoes={{ onNovoServico: (cid) => { setProjetoDoCliente(cid); setModal("projeto"); }, onRegistrar: registrar }} />}
+          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNavigate={goTo} acoes={{ onNovoServico: (cid, opcoes) => { setProjetoDoCliente(cid); setOpcoesServico(opcoes ?? {}); setModal("projeto"); }, onRegistrar: registrar }} />}
           {(page === "servicos" || page === "projetos" || page === "rts" || page === "checklist") && (
             // Os endereços antigos da RT (/responsabilidades, /conformidade) abrem a lista já filtrada pelo tipo
             <Servicos key={`${page}-${tipoDaRota}`} portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} acoesRt={acoesRt}
               tipoInicial={tipoDaRota}
               crq={{ minhas: minhasRtsAtivas, limite: limites.crq_empresas }}
+              quimico={{ nome: displayName, crq: crq || null, email: profile?.email ?? session?.user.email ?? null, celular: profile?.phone ?? null }}
               onConformidadeSalva={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))}
-              onNavigate={goTo} showToast={showToast} onNovoServico={(cid) => { setProjetoDoCliente(cid ?? null); setModal("projeto"); }} onRegistrar={registrar} />
+              onNavigate={goTo} showToast={showToast} onNovoServico={(cid, opcoes) => { setProjetoDoCliente(cid ?? null); setOpcoesServico(opcoes ?? {}); setModal("projeto"); }} onRegistrar={registrar}
+              onAceitarRt={(p) => { setPropostaRt(p); setRtDoCliente(portal.clientes.find((c) => c.id === p.clienteId) ?? null); setModal("rt"); }} />
           )}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
           {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
@@ -856,12 +864,15 @@ function App() {
         <ServicoModal
           portal={portal}
           clienteInicial={projetoDoCliente}
-          onEscolherRt={(cid) => { setProjetoDoCliente(null); setRtDoCliente(cid ? portal.clientes.find((c) => c.id === cid) ?? null : null); setModal("rt"); }}
-          onClose={() => { setModal(null); setProjetoDoCliente(null); }}
+          propostaInicial={opcoesServico.proposta}
+          tipoInicial={opcoesServico.servicoId}
+          onEscolherRt={(cid) => { setProjetoDoCliente(null); setOpcoesServico({}); setRtDoCliente(cid ? portal.clientes.find((c) => c.id === cid) ?? null : null); setModal("rt"); }}
+          onClose={() => { setModal(null); setProjetoDoCliente(null); setOpcoesServico({}); }}
           onSalvo={(p) => {
             setModal(null);
             setProjetoDoCliente(null);
-            showToast("Serviço criado.");
+            setOpcoesServico({});
+            showToast(p?.status === "proposal" ? "Proposta criada. Baixe o PDF na ficha para mandar ao cliente." : "Serviço criado.");
             if (p) abrirFicha("servicos", p.id);
           }}
         />
@@ -869,14 +880,16 @@ function App() {
       {modal === "rt" && (
         <NewRtModal
           cliente={rtDoCliente}
+          proposta={propostaRt ? { id: propostaRt.id, valor: propostaRt.valor } : null}
           aviso={limites.crq_empresas === null ? null : `Regra do CRQ: você é RT de ${minhasRtsAtivas} de ${limites.crq_empresas} empresas ao mesmo tempo.`}
-          onClose={() => { setModal(null); setRtDoCliente(null); }}
+          onClose={() => { setModal(null); setRtDoCliente(null); setPropostaRt(null); }}
           onSave={async (rt) => {
             try {
               await saveRt(rt);
               setModal(null);
               setRtDoCliente(null);
-              showToast(rt.jaComunicada ? "RT cadastrada como Ativa: o início já foi comunicado ao CRQ." : "RT cadastrada. Alerta de comunicação ao CRQ criado.");
+              setPropostaRt(null);
+              showToast(rt.propostaId ? "Proposta aceita: a RT foi cadastrada. Alerta de comunicação ao CRQ criado." : rt.jaComunicada ? "RT cadastrada como Ativa: o início já foi comunicado ao CRQ." : "RT cadastrada. Alerta de comunicação ao CRQ criado.");
             } catch (error) {
               console.error(error);
               const mensagem = (error as { message?: string } | null)?.message;

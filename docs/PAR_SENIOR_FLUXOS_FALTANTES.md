@@ -19,7 +19,7 @@ O RTQuímico já cobre o caminho feliz do químico RT: cadastra a RT, comunica o
 
 - **Seis dos oito itens são buracos de confiança, não funcionalidade nova.** Num produto cuja promessa é "à prova de esquecimento" e "auditável", o químico que erra e fica sem saída (ou que clica em Salvar e nada acontece) perde a confiança rápido. Corrigir isso custa pouco e protege a retenção.
 - **O item 8 (diário) está certo como está, na essência.** O registro serve de prova. Não editar nem excluir é a decisão correta; falta só dar uma saída para o erro (adendo) e avisar o usuário antes de salvar.
-- **O banco já ajuda.** O limite de 6 RTs (RN-001, ajustado hoje) é aplicado pelo banco, então reativar e editar herdam a regra sem trabalho extra. O botão "Desfazer comunicação" e o quadro do CRQ já existem e servem de base para o status e a reativação.
+- **O banco já ajuda.** O limite de RTs do CRQ (RN-001, ajustado hoje) é aplicado pelo banco, então reativar e editar herdam a regra sem trabalho extra. O botão "Desfazer comunicação" e o quadro do CRQ já existem e servem de base para o status e a reativação.
 - **A tela já tem as peças.** Menu ⋮, janelas de cadastro, texto de aviso e a consulta de CNPJ são reaproveitáveis. A maior parte é reaproveitar, não construir do zero.
 
 ### O que me preocupa (visão de produto/mercado)
@@ -36,7 +36,7 @@ O RTQuímico já cobre o caminho feliz do químico RT: cadastra a RT, comunica o
 
 6. **O diário tem uma proteção só na tela.** As regras do banco hoje deixam qualquer usuário do escritório alterar ou apagar registros do diário (a regra é "tudo" para o escritório). A tela não oferece, mas a proteção não é de fato. Para vender "auditável por padrão" e, depois, o Kit de Defesa em Fiscalização (§13.7 da visão), a prova precisa ser protegida de verdade. Também notei: **"Desfazer comunicação" não deixa rastro no diário**, e o diário continua dizendo "comunicação enviada". O histórico se contradiz.
 
-7. **O limite de 6 RTs pode não ser regra nacional.** Procurei confirmação e não achei: uma fonte não oficial diz que o CRQ-X aceita até 6 empresas por profissional; uma proposta de critérios do Confea fala em definir caso a caso (porte, complexidade, distância). Como o banco **barra** a 7ª RT, um químico pagante, de regional com regra diferente, não consegue cadastrar uma RT legítima. É risco de churn. Não muda o pacote abaixo, mas pesa no que fazer ao reativar (item 3).
+7. **O limite de RTs pode não ser regra nacional.** Procurei confirmação e não achei: uma fonte não oficial diz que o CRQ-X tem um número fixo de empresas por profissional; uma proposta de critérios do Confea fala em definir caso a caso (porte, complexidade, distância). Como o banco **barra** a RT que passa do limite, um químico pagante, de regional com regra diferente, não consegue cadastrar uma RT legítima. É risco de churn. Não muda o pacote abaixo, mas pesa no que fazer ao reativar (item 3).
 
 ### Alternativas com melhor relação custo x retorno
 
@@ -52,7 +52,7 @@ Cada item abaixo traz: se vale agora, o comportamento recomendado e a alternativ
   - Desfazer a comunicação do início → volta a **Pendente**.
   - **Não** criar botão "Marcar como ativa". "Ativa sem comunicar" é exatamente o erro que o produto existe para evitar.
   - Regra num lugar só, para o quadro, a lista e o Dashboard nunca discordarem. Se a regra ficar em três telas, vai divergir de novo.
-  - O limite de 6 não é afetado: ativa e pendente já contam igual.
+  - O limite do CRQ não é afetado: ativa e pendente já contam igual.
 - **Alternativa A (mais barata): só trocar o rótulo.** Chamar "Pendente" de "Comunicar ao CRQ" e não mexer no status do banco. Esforço P-, mas deixa "Ativas" e "Pendentes" do Dashboard sem sentido. Eu não faria.
 - **Extra recomendado, no mesmo pacote: "RT já em andamento" no cadastro.** No Nova RT, uma opção "Esta RT já foi comunicada ao CRQ" (com data e protocolo opcionais). Se marcada, a RT nasce **Ativa**, já com a comunicação registrada, e **não gera alerta de 24 horas**. Esforço M (o aviso hoje nasce sozinho no banco ao cadastrar; é preciso fechá-lo ou deixar de criá-lo). Retorno: tira o ruído do primeiro uso da persona principal e ajuda a métrica de ativação. Exemplo de mercado: não achei um caso direto; é analogia com ferramentas de gestão que oferecem "importar o que já existe" para não forçar o usuário a refazer histórico. É hipótese.
 
@@ -78,7 +78,7 @@ Cada item abaixo traz: se vale agora, o comportamento recomendado e a alternativ
   - **Registro automático no diário**, só quando a RT já foi comunicada. Texto sugerido: "Dados da RT corrigidos em 08/12/2026 às 09:51 por Mariana Tavares: vigência de 10/03/2027 para 10/03/2028; número de (vazio) para TRT-2026-0182." Sempre com antes e depois, quem e quando. Para RT ainda não comunicada, **não registrar** (não há o que provar ainda, e vira ruído).
   - **Datas:** valem as mesmas regras do cadastro (vigência não pode ser antes do início). Depois de salvar, atualizar a Agenda do Google, como o cadastro já faz.
   - **Alertas de vencimento:** hoje não existe geração de alerta de 30 e 7 dias (RN-003, correção de 22/07), então mudar a data não precisa "refazer" alerta nenhum. Quando o motor de vencimento existir, ele lê a data nova.
-  - **Limite de 6:** editar não muda o status nem o responsável, então não afeta.
+  - **Limite do CRQ:** editar não muda o status nem o responsável, então não afeta.
   - **CNPJ mudado** não deve reescrever os honorários antigos (cada lançamento guarda o documento de quando foi feito); isso é desejável, e só vale deixar claro no texto.
 - **Alternativa A (mais barata):** editar só **número do documento, vigência e observações** (os campos de rotina: preencher o número depois, renovar). Esforço P. Resolve a maioria dos usos reais e deixa a decisão difícil (empresa, CNPJ, regional) para depois. Trade-off: quem errou o CNPJ continua sem saída.
 - **Alternativa B: "Excluir RT cadastrada por engano".** Só permitida se nunca foi comunicada e não tem diário (fora os registros automáticos). Não foi pedida e eu **não faria agora**: com editar RT, ela perde a razão de ser. Fica como ideia se aparecerem usuários com RT duplicada.
@@ -91,7 +91,7 @@ Cada item abaixo traz: se vale agora, o comportamento recomendado e a alternativ
 - **Vale agora?** Sim, em versão restrita. Prioridade **Média**, esforço **P a M**.
 - **Comportamento recomendado:** chamar de **"Desfazer encerramento"** (não "Reativar", que promete mais do que entrega). No menu ⋮ da RT cancelada.
   - **Só aparece habilitado se o encerramento ainda NÃO foi comunicado ao CRQ.** Se já foi, o menu mostra o item desabilitado com a explicação: "O CRQ já foi informado da baixa. Para voltar a assumir a empresa, cadastre uma nova RT. Se você marcou como comunicado sem ter enviado, primeiro use Desfazer comunicação do encerramento."
-  - **Respeita o limite de 6.** Se o químico já tem 6 RTs em vigor, a ação falha com a mensagem que já existe no cadastro da 7ª RT, mais a saída: "Você já tem 6 RTs em vigor. Encerre uma antes de desfazer este encerramento."
+  - **Respeita o limite do CRQ.** Se o químico já está no limite de RTs em vigor, a ação falha com a mensagem que já existe no cadastro da RT que passa do limite, mais a saída: "Você já tem N RTs em vigor. Encerre uma antes de desfazer este encerramento."
   - Volta como **Ativa** se o início já foi comunicado, ou **Pendente** se não foi (mesma regra do item 1).
   - **Fecha o alerta** de comunicação do encerramento que nasceu quando a RT foi encerrada. Sem isso sobra um alerta fantasma.
   - **Registro no diário:** "Encerramento da RT desfeito em dd/mm por fulano." Vale também registrar o encerramento no diário (hoje não registra). Pequeno, e fecha a trilha.
@@ -219,7 +219,7 @@ Por que nessa ordem: do menor risco ao maior; cada passo se testa sozinho; e Edi
 
 ### O que eu investigaria antes de decidir
 
-1. **Uma conversa de 20 minutos com um químico RT ou com o CRQ-SP (ou o regional de maior parte dos clientes).** Quatro perguntas: (a) corrigir CNPJ, regional ou data de uma RT já comunicada exige nova comunicação? (b) o prazo de 24 h vale para toda RT, inclusive as que já existiam? (c) existe "desfazer baixa" ou sempre é nova inclusão? (d) o limite de 6 vale em todo o país? Sem essa resposta, as regras de campo do item 2 e a trava de 6 ficam como hipótese. A própria visão de produto já lista isso como pergunta aberta (§19).
+1. **Uma conversa de 20 minutos com um químico RT ou com o CRQ-SP (ou o regional de maior parte dos clientes).** Quatro perguntas: (a) corrigir CNPJ, regional ou data de uma RT já comunicada exige nova comunicação? (b) o prazo de 24 h vale para toda RT, inclusive as que já existiam? (c) existe "desfazer baixa" ou sempre é nova inclusão? (d) o limite do CRQ vale em todo o país? Sem essa resposta, as regras de campo do item 2 e a trava do limite ficam como hipótese. A própria visão de produto já lista isso como pergunta aberta (§19).
 2. **O que o uso real mostra.** Antes de mexer: no banco de produção, quantas RTs estão canceladas pouco depois de criadas (indício de erro de cadastro), quantas ficam "Pendente" mesmo comunicadas, e quantos "recebido" foram marcados com data de hoje em lançamentos criados semanas antes. São três consultas simples e dizem se os itens 1, 2, 3 e 4 doem de verdade, ou só no teste.
 3. **Quantas RTs os primeiros assinantes já tinham ao entrar.** Se a maioria cadastra RTs antigas, o "RT já em andamento" sobe para o topo e talvez valha mais do que Editar RT.
 
@@ -239,7 +239,7 @@ Por que nessa ordem: do menor risco ao maior; cada passo se testa sozinho; e Edi
 | 8 | CNPJ inválido: bloquear ou só avisar? | (a) bloquear e aceitar letras; (b) só avisar | **(a)**. Nunca bloquear sem aceitar letras. |
 | 9 | Financeiro: travar lançamento de mês já fechado? | (a) só avisar; (b) travar; (c) nada | **(a)**. |
 | 10 | POP do zero: fazer? | (a) não por ora; (b) modelo com as seis seções e "colar texto"; (c) importar arquivo | **(a)**. Se pedirem, **(c)** antes de **(b)** (confirmar com 3 químicos). |
-| 11 | O limite de 6 RTs continua barrando duro em todas as regionais? | (a) mantém; (b) vira aviso forte e deixa passar até confirmar a regra com cada CRQ | **(b) até confirmar.** Barrar um pagante por regra que talvez não seja a do regional dele custa mais do que avisar. É a minha dúvida mais cara. |
+| 11 | O limite de RTs do CRQ continua barrando duro em todas as regionais? | (a) mantém; (b) vira aviso forte e deixa passar até confirmar a regra com cada CRQ | **(b) até confirmar.** Barrar um pagante por regra que talvez não seja a do regional dele custa mais do que avisar. É a minha dúvida mais cara. |
 
 ---
 
@@ -249,6 +249,6 @@ Por que nessa ordem: do menor risco ao maior; cada passo se testa sozinho; e Edi
 - Os casos de mercado e de saúde citados são **analogias**, sem estudo próprio. Os nomes de apps de finanças são exemplos conhecidos; não conferi o comportamento de cada um.
 - Fatos externos que usei:
   - Prática do CRQ-SP (serviços online de Inclusão, Substituição e Baixa; prazo de 24 h para formalizar a indicação, Res. CFQ 334/2025): [Tutorial MeuCRQSP PJ](https://crqsp.org.br/wp-content/uploads/2023/02/Tutorial-MeuCRQSP-PJ.pdf) e [Resolução CFQ nº 334/2025](https://www.normasbrasil.com.br/norma/resolucao-334-2025_485062.html). Eu não consegui abrir o PDF do tutorial; usei o resumo de busca. **Confirmar no texto integral.**
-  - Limite de empresas por químico: não achei regra nacional. Fonte não oficial dizendo 6 no CRQ-X: [Auditório Ibirapuera](https://www.auditorioibirapuera.com.br/quais-sao-as-atribuicoes-do-responsavel-tecnico-quimico/). Proposta do Confea falando em critério caso a caso: [SEI Confea 0598176](https://www.confea.org.br/midias/uploads-imce/CCEEQ/SEI_Confea%20-%200598176%20-%20Proposta%203.pdf).
+  - Limite de empresas por químico: não achei regra nacional. Fonte não oficial com um número fixo no CRQ-X: [Auditório Ibirapuera](https://www.auditorioibirapuera.com.br/quais-sao-as-atribuicoes-do-responsavel-tecnico-quimico/). Proposta do Confea falando em critério caso a caso: [SEI Confea 0598176](https://www.confea.org.br/midias/uploads-imce/CCEEQ/SEI_Confea%20-%200598176%20-%20Proposta%203.pdf).
   - CNPJ alfanumérico (primeiro emitido em 31/07/2026; dígitos verificadores continuam numéricos; CNPJs antigos não mudam): [Receita Federal / Fazenda](https://www.gov.br/fazenda/pt-br/assuntos/noticias/2026/julho/receita-federal-gera-o-primeiro-cnpj-em-formato-alfanumerico/) e [Perguntas e respostas da Receita](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/cnpj/cnpj-alfanumerico.pdf).
 - Este relatório é opinião de produto. Não altera código nem outros documentos; se o Bruno decidir executar, o registro vai para o board e a visão de produto pelo owner ou pelo `docs-curator`.

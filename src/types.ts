@@ -97,6 +97,8 @@ export interface RtInsertPayload {
   clienteId?: string | null;
   /** Honorário mensal combinado, em centavos */
   honorarioMensal?: number | null;
+  /** RT de uma proposta aceita: o banco aproveita o serviço da proposta */
+  propostaId?: string | null;
   /** Cadastro de RT que já estava em andamento: o início já foi comunicado ao CRQ (nasce Ativa, sem alerta) */
   jaComunicada?: boolean;
   /** Preenchidos pela consulta de CNPJ, quando ela responde */
@@ -138,6 +140,12 @@ export interface Cliente {
   contatoCelular: string | null;
   contatoEmail: string | null;
   observacoes: string | null;
+  /** Segmento da empresa (transportadora, saneantes...): texto livre, com sugestões em src/lib/segmentos.ts */
+  segmento: string | null;
+  /** Empresa em prospecção: ainda não contratou. Vira cliente quando um serviço dela fica ativo. */
+  prospeccao: boolean;
+  /** O problema ou a necessidade da empresa (licença pendente, exigência de um cliente, fiscalização...) */
+  necessidade: string | null;
   ativo: boolean;
   criadoEm: string;
 }
@@ -183,7 +191,8 @@ export interface Etapa {
   observacoes: string | null;
 }
 
-export type StatusProjeto = "active" | "done" | "canceled";
+/** proposal = proposta aguardando o cliente; declined = proposta recusada; active = contratado */
+export type StatusProjeto = "proposal" | "declined" | "active" | "done" | "canceled";
 
 export interface Projeto {
   id: string;
@@ -203,6 +212,14 @@ export interface Projeto {
   concluidoEm: string | null;
   canceladoEm: string | null;
   observacoes: string | null;
+  /** Proposta comercial: o que será entregue, condições e validade */
+  escopo: string | null;
+  condicoes: string | null;
+  /** AAAA-MM-DD */
+  validade: string | null;
+  propostaEm: string | null;
+  aceitaEm: string | null;
+  recusadaEm: string | null;
   criadoEm: string;
   etapas: Etapa[];
 }
@@ -217,6 +234,11 @@ export interface ProjetoPayload {
   inicio: string;
   prazo: string | null;
   observacoes: string | null;
+  escopo?: string | null;
+  condicoes?: string | null;
+  validade?: string | null;
+  /** Só na criação: nasce como proposta comercial (aguardando o aceite do cliente) */
+  proposta?: boolean;
   /** Só na criação: nomes das etapas em ordem */
   etapas?: string[];
   /** Guardar as etapas como modelo do serviço para o escritório */

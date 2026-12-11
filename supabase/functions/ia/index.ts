@@ -80,7 +80,7 @@ const hojeIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Americ
 
 /** Serviços do escritório com o tipo, se é recorrente, se é a RT e as etapas, no formato do contexto da IA. */
 async function lerProjetos(db: Db, tenantId: string, clienteId?: string): Promise<LinhaProjeto[]> {
-  let consulta = db.from("services").select("id, client_id, title, status, recurring, price_cents, billing_note, start_date, due_date, done_at, notes, service_types(name, is_rt), service_stages(position, name, status, due_date, blocked_reason, blocked_at, done_at, notes)").eq("tenant_id", tenantId);
+  let consulta = db.from("services").select("id, client_id, title, status, recurring, price_cents, billing_note, start_date, due_date, done_at, notes, scope, conditions, valid_until, service_types(name, is_rt), service_stages(position, name, status, due_date, blocked_reason, blocked_at, done_at, notes)").eq("tenant_id", tenantId);
   if (clienteId) consulta = consulta.eq("client_id", clienteId);
   const { data } = await consulta.order("created_at", { ascending: false }).limit(200);
   return (data ?? []).map((p) => {
@@ -110,7 +110,7 @@ async function prepararConversa(db: Db, userId: string, tenantId: string, operac
     contexto = contextoDoCliente({ cliente, rts: rts.data ?? [], projetos, acoes: acoes.data ?? [], documentos: documentos.data ?? [], financeiro: financeiro.data ?? [], hoje });
   } else {
     const [clientes, rts, projetos] = await Promise.all([
-      db.from("clients").select("id, name, trade_name, cnae_description, city, state, active").eq("tenant_id", tenantId).order("name").limit(300),
+      db.from("clients").select("id, name, trade_name, cnae_description, city, state, active, segment, prospect, need").eq("tenant_id", tenantId).order("name").limit(300),
       db.from("technical_responsibilities").select("company_name, document_type, document_number, status, start_date, end_date, crq_region, monthly_fee_cents, client_id").eq("tenant_id", tenantId),
       lerProjetos(db, tenantId),
     ]);

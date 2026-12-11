@@ -61,7 +61,7 @@ test("cria um serviço não recorrente com as etapas do químico e guarda como m
   await pagina.getByRole("tab", { name: /^Serviços/ }).click();
   await pagina.getByRole("button", { name: "Novo serviço" }).first().click();
   const modal = pagina.getByRole("dialog");
-  await expect(modal.getByLabel("Cliente")).toHaveValue(/.+/); // já vem com o cliente da ficha
+  await expect(modal.getByRole("combobox", { name: "Cliente", exact: true })).toHaveValue(/.+/); // já vem com o cliente da ficha
   await modal.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Licença sanitária" });
   await expect(modal.getByLabel("Nome do serviço")).toHaveValue(SERVICO);
   await expect(modal.getByRole("checkbox", { name: /^Recorrente/ })).not.toBeChecked(); // licença não é recorrente
@@ -144,7 +144,7 @@ test("serviço recorrente: valor por mês no painel, encerra sem etapas e sai do
   await menu("Serviços").click();
   await pagina.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
   const modal = pagina.getByRole("dialog");
-  await modal.getByLabel("Cliente").selectOption({ label: CLIENTE });
+  await modal.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: CLIENTE });
   await modal.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Consultoria mensal" });
   await expect(modal.getByRole("checkbox", { name: /^Recorrente/ })).toBeChecked(); // o tipo já vem recorrente
   await expect(modal.getByLabel("Nome do serviço")).toHaveValue(CONSULTORIA);
@@ -204,7 +204,7 @@ test("a RT é um dos serviços: o serviço dela nasce da RT e o banco não deixa
 test("Novo serviço › Responsabilidade técnica leva ao formulário da RT com o cliente", async () => {
   await pagina.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
   const modal = pagina.getByRole("dialog");
-  await modal.getByLabel("Cliente").selectOption({ label: CLIENTE });
+  await modal.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: CLIENTE });
   await modal.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Responsabilidade técnica (RT)" });
   await modal.getByRole("button", { name: "Continuar no formulário da RT" }).click();
   await expect(pagina.getByRole("dialog").getByRole("heading", { name: "Nova RT" })).toBeVisible();

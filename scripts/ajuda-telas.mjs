@@ -110,6 +110,19 @@ try {
   await page.getByRole("article", { name: "Comunicação ao CRQ" }).waitFor(); await capturar(page, "servico-rt-ficha");
   await rolarAte(page, page.getByRole("region", { name: "Conformidade" })); await capturar(page, "conformidade");
 
+  // Prospecção e proposta comercial: empresa do seed em prospecção (Limpa Bem) e a proposta de AFE dela
+  await ir(page, "/clientes");
+  await page.locator(".filter-tabs").getByRole("button", { name: /^Prospecção/ }).click();
+  await page.locator(".pq-linha", { hasText: "Limpa Bem" }).locator("button.pq-nome").click();
+  await rolarAte(page, page.getByRole("article", { name: "Prospecção" })); await capturar(page, "prospeccao");
+  await page.getByRole("article", { name: "Prospecção" }).getByRole("button", { name: "Propor GHS e rotulagem" }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "Nova proposta" }).waitFor(); await capturar(page, "nova-proposta");
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click();
+  await ir(page, "/servicos");
+  await page.locator(".filter-tabs").getByRole("button", { name: /^Propostas/ }).click();
+  await page.locator(".pq-linha", { hasText: "AFE Anvisa: Limpa Bem" }).locator("button.pq-nome").click();
+  await page.getByRole("article", { name: "Proposta comercial" }).waitFor(); await capturar(page, "proposta-ficha");
+
   await ir(page, "/alertas"); await capturar(page, "alertas");
   await ir(page, "/diario"); await capturar(page, "diario");
   await page.getByRole("button", { name: "Registrar ação" }).first().click(); await capturar(page, "registrar-acao");

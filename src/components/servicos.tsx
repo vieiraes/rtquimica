@@ -3,10 +3,11 @@
 // opcionais em qualquer um e quem monta é o químico. A RT é um tipo de serviço como os outros, com regras a mais (CRQ,
 // vigência, conformidade) que ficam na ficha dela: os dados vêm de `rts` e ela se cadastra pelo formulário da RT.
 // Lista única (filtro por tipo) em /servicos; a ficha abre em /servicos?id=.
-import { ArrowLeft, Briefcase, CheckCircle2, Circle, CircleDot, Lock, MessageSquareText, Plus, Search, Send, Sparkles } from "lucide-react";
+import { ArrowLeft, Briefcase, CheckCircle2, Circle, CircleDot, FileText, Lock, MessageSquareText, Plus, Search, Send, Sparkles, ThumbsUp } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { abrirFicha, termoDaUrl, useIdDaUrl } from "../lib/rotas";
-import { diasEntre, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, podeConcluir, progresso, ROTULO_ETAPA, ROTULO_RECORRENTE, ROTULO_SITUACAO, rtEmVigor, situacao } from "../lib/portal";
+import { diasEntre, ehProposta, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, podeConcluir, progresso, ROTULO_ETAPA, ROTULO_RECORRENTE, ROTULO_SITUACAO, rtEmVigor, situacao } from "../lib/portal";
+import { montarProposta, type QuimicoDaProposta } from "../lib/proposta";
 import { diasSemComunicar, etapaCrq } from "../lib/comunicacao-crq";
 import type { Portal } from "../lib/portal-dados";
 import { lerReais } from "../lib/valor";
@@ -30,24 +31,26 @@ type Linha =
   | { chave: string; tipo: "servico"; projeto: Projeto; clienteId: string };
 
 /** Situação para filtrar e ordenar: travado e atrasado primeiro; "fim" junta concluído e encerrado. */
-type Grupo = "travado" | "atrasado" | "ativo" | "fim" | "cancelado";
+type Grupo = "proposta" | "recusada" | "travado" | "atrasado" | "ativo" | "fim" | "cancelado";
 
 function grupoDa(l: Linha, hoje: string): Grupo {
   if (l.tipo === "rt") return l.rt.status === "Cancelada" ? "fim" : "ativo";
   const p = l.projeto;
+  if (p.status === "proposal") return "proposta";
+  if (p.status === "declined") return "recusada";
   if (p.status === "canceled") return "cancelado";
   if (p.status === "done") return "fim";
   if (etapaTravada(p)) return "travado";
   if (!p.recorrente && p.prazo && p.prazo < hoje) return "atrasado";
   return "ativo";
 }
-const PESO: Record<Grupo, number> = { travado: 0, atrasado: 1, ativo: 2, fim: 3, cancelado: 4 };
+const PESO: Record<Grupo, number> = { travado: 0, atrasado: 1, ativo: 2, proposta: 3, fim: 4, recusada: 5, cancelado: 6 };
 
-/** Todas as linhas: os serviços (menos o da RT, que vem pela RT) e as RTs. */
+/** Todas as linhas: os serviços (menos o da RT contratada, que vem pela RT), as propostas (a de RT inclusa) e as RTs. */
 function linhasDeServico(portal: Portal, rts: RT[], clienteId?: string): Linha[] {
   const tiposRt = idsDeRt(portal.servicos);
   const servicos: Linha[] = portal.projetos
-    .filter((p) => !tiposRt.has(p.servicoId) && (!clienteId || p.clienteId === clienteId))
+    .filter((p) => (!tiposRt.has(p.servicoId) || ehProposta(p)) && (!clienteId || p.clienteId === clienteId))
     .map((p) => ({ chave: p.id, tipo: "servico", projeto: p, clienteId: p.clienteId }));
   const deRt: Linha[] = rts
     .filter((rt) => !clienteId || rt.clienteId === clienteId)
@@ -66,6 +69,7 @@ const abrirLinha = (l: Linha, onNavigate: (p: Page) => void) => {
 function SituacaoDa({ l, hoje }: { l: Linha; hoje: string }) {
   if (l.tipo === "rt") return <span className={`status ${l.rt.status.toLowerCase()}`}>{l.rt.status}</span>;
   const p = l.projeto;
+  if (ehProposta(p)) { const s = situacao(p, hoje); return <span className={`status pq-sit-${s}`}>{ROTULO_SITUACAO[s]}</span>; }
   if (p.recorrente) return <span className={`status pq-sit-${p.status === "active" ? (etapaTravada(p) ? "travado" : "andamento") : p.status === "done" ? "concluido" : "cancelado"}`}>{p.status === "active" && etapaTravada(p) ? "Travado" : ROTULO_RECORRENTE[p.status]}</span>;
   const s = situacao(p, hoje);
   return <span className={`status pq-sit-${s}`}>{ROTULO_SITUACAO[s]}</span>;
@@ -74,6 +78,8 @@ function SituacaoDa({ l, hoje }: { l: Linha; hoje: string }) {
 function OndeEsta({ l }: { l: Linha }) {
   if (l.tipo === "rt") return <><b>{l.rt.documento} {l.rt.numeroDocumento ?? ""}</b><CrqChip rt={l.rt} /></>;
   const p = l.projeto;
+  if (p.status === "proposal") return <><b>Aguardando o cliente</b><small>{p.propostaEm ? `Proposta de ${new Date(p.propostaEm).toLocaleDateString("pt-BR")}` : "Proposta"}</small></>;
+  if (p.status === "declined") return <small className="pq-fraco">{p.recusadaEm ? `Recusada em ${new Date(p.recusadaEm).toLocaleDateString("pt-BR")}` : "Recusada"}</small>;
   const travada = etapaTravada(p);
   const atual = etapaAtual(p);
   if (travada) return <><b className="pq-travada"><Lock size={13} /> {travada.nome}</b><small>{travada.motivoTrava}</small></>;
@@ -90,6 +96,12 @@ function Valor({ l }: { l: Linha }) {
 }
 
 function Prazo({ l, hoje }: { l: Linha; hoje: string }) {
+  if (l.tipo === "servico" && ehProposta(l.projeto)) {
+    const v = l.projeto.validade;
+    if (!v) return <small className="pq-fraco">Sem validade</small>;
+    const dias = diasEntre(hoje, v);
+    return <><b><small>validade </small>{dataBr(v)}</b>{l.projeto.status === "proposal" && <small className={dias < 0 ? "pq-vermelho" : ""}>{dias < 0 ? `venceu há ${plural(-dias, "dia", "dias")}` : dias === 0 ? "vence hoje" : `vence em ${plural(dias, "dia", "dias")}`}</small>}</>;
+  }
   const ativo = l.tipo === "rt" ? rtEmVigor(l.rt) : l.projeto.status === "active";
   const fim = l.tipo === "rt" ? l.rt.vigenciaIso ?? null : l.projeto.prazo;
   const rotulo = l.tipo === "rt" ? "vigência" : l.projeto.recorrente ? "até" : "prazo";
@@ -101,15 +113,20 @@ function Prazo({ l, hoje }: { l: Linha; hoje: string }) {
   return <><b><small>{rotulo} </small>{dataBr(fim)}</b>{ativo && <small className={dias < 0 ? "pq-vermelho" : ""}>{fala}</small>}</>;
 }
 
-type Filtro = "ativos" | "travados" | "fim" | "cancelados" | "todos";
+type Filtro = "ativos" | "propostas" | "travados" | "fim" | "cancelados" | "todos";
 type Recorrencia = "" | "sim" | "nao";
 
-export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipoInicial = "", crq, onConformidadeSalva, onNavigate, onNovoServico, onRegistrar, showToast }: {
+/** Abrir o Novo serviço já como proposta e, se vier de uma sugestão do segmento, com o tipo escolhido */
+export interface OpcoesNovoServico { proposta?: boolean; servicoId?: string }
+
+export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipoInicial = "", crq, quimico, onConformidadeSalva, onNavigate, onNovoServico, onAceitarRt, onRegistrar, showToast }: {
   portal: Portal;
   /** Filtro de tipo já escolhido (os endereços antigos da RT abrem a lista filtrada) */
   tipoInicial?: string;
   /** Regra do CRQ de quem está logado: empresas com RT em vigor e quantas o CRQ permite (null = sem limite) */
   crq: { minhas: number; limite: number | null };
+  /** Quem assina a proposta comercial (PDF) */
+  quimico: QuimicoDaProposta;
   onConformidadeSalva: (rtId: RT["id"], progresso: number) => void;
   rts: RT[];
   actions: TechnicalAction[];
@@ -117,7 +134,9 @@ export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipo
   userId: string | null | undefined;
   acoesRt: AcoesRt;
   onNavigate: (p: Page) => void;
-  onNovoServico: (clienteId?: string | null) => void;
+  onNovoServico: (clienteId?: string | null, opcoes?: OpcoesNovoServico) => void;
+  /** Proposta de RT aceita: abre o formulário da RT, que ocupa o serviço da proposta */
+  onAceitarRt: (proposta: Projeto) => void;
   onRegistrar: (clienteId: string, projetoId?: string | null, rtId?: string | number | null) => void;
   showToast: (m: string) => void;
 }) {
@@ -126,21 +145,22 @@ export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipo
   const aberto = id ? portal.projetos.find((p) => p.id === id) : undefined;
   if (id && aberto) {
     const rt = rts.find((r) => r.servicoId === aberto.id) ?? null;
-    return <FichaServico projeto={aberto} rt={rt} portal={portal} actions={actions} tenantId={tenantId} userId={userId} acoesRt={acoesRt} crq={crq} onConformidadeSalva={onConformidadeSalva} onRegistrar={onRegistrar} showToast={showToast} />;
+    return <FichaServico projeto={aberto} rt={rt} portal={portal} actions={actions} tenantId={tenantId} userId={userId} acoesRt={acoesRt} crq={crq} quimico={quimico} onConformidadeSalva={onConformidadeSalva} onAceitarRt={onAceitarRt} onRegistrar={onRegistrar} showToast={showToast} />;
   }
   if (id && !portal.carregando) {
     return <article className="panel"><Empty title="Serviço não encontrado" text="Ele pode ter sido excluído." /><p className="pq-centro"><button className="button secondary" onClick={() => abrirFicha("servicos", null)}><ArrowLeft size={16} /> Voltar para Serviços</button></p></article>;
   }
   return (
     <>
-      <ListaServicos portal={portal} rts={rts} acoesRt={acoesRt} tipoInicial={tipoInicial} onNavigate={onNavigate} onNovo={() => onNovoServico(null)} onVerIa={() => setVerIa((v) => !v)} verIa={verIa} showToast={showToast} />
+      <ListaServicos portal={portal} rts={rts} acoesRt={acoesRt} tipoInicial={tipoInicial} quimico={quimico} onNavigate={onNavigate} onNovo={() => onNovoServico(null)} onNovaProposta={() => onNovoServico(null, { proposta: true })} onAceitarRt={onAceitarRt} onVerIa={() => setVerIa((v) => !v)} verIa={verIa} showToast={showToast} />
       {verIa && <article className="panel pq-pad pq-ia-carteira"><ConversaIa clienteId={null} nome="carteira" showToast={showToast} /></article>}
     </>
   );
 }
 
-function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, onVerIa, verIa, showToast }: {
-  portal: Portal; rts: RT[]; acoesRt: AcoesRt; tipoInicial: string; onNavigate: (p: Page) => void; onNovo: () => void; onVerIa: () => void; verIa: boolean; showToast: (m: string) => void;
+function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate, onNovo, onNovaProposta, onAceitarRt, onVerIa, verIa, showToast }: {
+  portal: Portal; rts: RT[]; acoesRt: AcoesRt; tipoInicial: string; quimico: QuimicoDaProposta; onNavigate: (p: Page) => void; onNovo: () => void; onNovaProposta: () => void;
+  onAceitarRt: (p: Projeto) => void; onVerIa: () => void; verIa: boolean; showToast: (m: string) => void;
 }) {
   const [busca, setBusca] = useState(termoDaUrl);
   const [filtro, setFiltro] = useState<Filtro>("ativos");
@@ -149,7 +169,7 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, 
   const hoje = hojeIso();
   const tiposRt = idsDeRt(portal.servicos);
   const todas = linhasDeServico(portal, rts).map((l) => ({ l, g: grupoDa(l, hoje) }));
-  const passa = (g: Grupo, f: Filtro) => f === "todos" || (f === "ativos" ? g === "travado" || g === "atrasado" || g === "ativo" : f === "travados" ? g === "travado" : f === "fim" ? g === "fim" : g === "cancelado");
+  const passa = (g: Grupo, f: Filtro) => f === "todos" || (f === "ativos" ? g === "travado" || g === "atrasado" || g === "ativo" : f === "propostas" ? g === "proposta" || g === "recusada" : f === "travados" ? g === "travado" : f === "fim" ? g === "fim" : g === "cancelado");
   const termo = busca.trim().toLowerCase();
   const tipoDa = (l: Linha) => (l.tipo === "rt" ? [...tiposRt][0] ?? "rt" : l.projeto.servicoId);
   const recorrente = (l: Linha) => l.tipo === "rt" || l.projeto.recorrente;
@@ -161,12 +181,26 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, 
     .filter(({ l }) => !termo || [tituloDa(l), nomeDoCliente(portal, l), nomeTipo(l), l.tipo === "rt" ? `${l.rt.empresa} ${l.rt.numero}` : ""].some((t) => t.toLowerCase().includes(termo)))
     .sort((a, b) => PESO[a.g] - PESO[b.g] || nomeDoCliente(portal, a.l).localeCompare(nomeDoCliente(portal, b.l), "pt-BR") || tituloDa(a.l).localeCompare(tituloDa(b.l), "pt-BR"));
   const conta = (f: Filtro) => todas.filter(({ g }) => passa(g, f)).length;
-  const tiposUsados = portal.servicos.filter((s) => s.ehRt ? rts.length > 0 : s.ativo || portal.projetos.some((p) => p.servicoId === s.id));
+  const tiposUsados = portal.servicos.filter((s) => s.ehRt ? rts.length > 0 || portal.projetos.some((p) => p.servicoId === s.id) : s.ativo || portal.projetos.some((p) => p.servicoId === s.id));
 
   const mudar = async (p: Projeto, status: Projeto["status"], ok: string) => {
     try { await portal.mudarStatusProjeto(p.id, status); showToast(ok); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui mudar o serviço."); }
   };
-  const acoesDoServico = (p: Projeto) => [
+  const aceitar = (p: Projeto) => {
+    if (tiposRt.has(p.servicoId)) { onAceitarRt(p); return; }
+    if (window.confirm(`O cliente aceitou "${p.titulo}"? A proposta vira serviço ativo${portal.clientes.find((c) => c.id === p.clienteId)?.prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`)) void mudar(p, "active", "Proposta aceita: o serviço está ativo.");
+  };
+  const acoesDoServico = (p: Projeto) => ehProposta(p) ? [
+    { texto: "Abrir proposta", fazer: () => abrirFicha("servicos", p.id) },
+    { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", p.clienteId) },
+    { texto: "Baixar PDF da proposta", fazer: () => void baixarProposta(portal, p, quimico, showToast) },
+    ...(p.status === "proposal"
+      ? [
+          { texto: "Cliente aceitou", fazer: () => aceitar(p) },
+          { texto: "Cliente recusou", fazer: () => void mudar(p, "declined", "Proposta marcada como recusada.") },
+        ]
+      : [{ texto: "Reabrir proposta", fazer: () => void mudar(p, "proposal", "Proposta reaberta.") }]),
+  ] : [
     { texto: "Abrir serviço", fazer: () => abrirFicha("servicos", p.id) },
     { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", p.clienteId) },
     ...(p.status === "active"
@@ -184,7 +218,7 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, 
       <div className="toolbar">
         <div className="search-field"><Search size={18} /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por serviço, cliente ou número da RT..." aria-label="Buscar serviço" /></div>
         <div className="filter-tabs">
-          {([["ativos", "Ativos"], ["travados", "Travados"], ["fim", "Concluídos e encerrados"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
+          {([["ativos", "Ativos"], ["propostas", "Propostas"], ["travados", "Travados"], ["fim", "Concluídos e encerrados"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
         </div>
         <select className="pq-filtro-servico" value={tipoId} onChange={(e) => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">
           <option value="">Todos os tipos</option>
@@ -196,6 +230,7 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, 
           <option value="nao">Só não recorrentes</option>
         </select>
         <button className="button secondary" onClick={onVerIa} aria-expanded={verIa}><Sparkles size={16} /> Perguntar à IA</button>
+        <button className="button secondary" onClick={onNovaProposta}><FileText size={16} /> Nova proposta</button>
         <button className="button primary so-celular" onClick={onNovo}><Plus size={17} /> Novo serviço</button>
       </div>
       <div className="pq-tabela pq-tabela-servicos" role="table" aria-label="Serviços">
@@ -223,6 +258,19 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, onNavigate, onNovo, 
       {lista.length === 0 && <Empty title={portal.carregando ? "Carregando serviços..." : "Nenhum serviço aqui"} text={todas.length ? "Ajuste a busca ou o filtro." : "Crie o primeiro em \"Novo serviço\": RT, consultoria, licença sanitária, AFE, parecer..."} />}
     </article>
   );
+}
+
+/** Monta e baixa o PDF da proposta comercial (jsPDF só carrega aqui). */
+async function baixarProposta(portal: Portal, p: Projeto, quimico: QuimicoDaProposta, showToast: (m: string) => void) {
+  try {
+    const tipo = portal.servicos.find((s) => s.id === p.servicoId);
+    const proposta = montarProposta({ projeto: p, cliente: portal.clientes.find((c) => c.id === p.clienteId), tipo: tipo?.nome ?? "Serviço", ehRt: Boolean(tipo?.ehRt), quimico });
+    const { gerarPdfProposta } = await import("../lib/proposta-pdf");
+    (await gerarPdfProposta(proposta)).salvar();
+  } catch (e) {
+    console.error(e);
+    showToast("Não consegui gerar o PDF da proposta. Tente de novo.");
+  }
 }
 
 /** Lista curta dos serviços de um cliente (ficha do cliente). */
@@ -312,9 +360,10 @@ function PaineisDaRt({ rt, acoesRt, crq, tenantId, onConformidadeSalva, showToas
 // ---------------------------------------------------------------------------------------------------------------
 // Ficha do serviço: a mesma para qualquer tipo. Etapas quando houver; os dados da RT quando o serviço é RT.
 
-export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, acoesRt, crq, onConformidadeSalva, onRegistrar, showToast }: {
+export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, acoesRt, crq, quimico, onConformidadeSalva, onAceitarRt, onRegistrar, showToast }: {
   projeto: Projeto; rt: RT | null; portal: Portal; actions: TechnicalAction[]; tenantId: string | null | undefined; userId: string | null | undefined;
-  acoesRt: AcoesRt; crq: { minhas: number; limite: number | null }; onConformidadeSalva: (rtId: RT["id"], progresso: number) => void;
+  acoesRt: AcoesRt; crq: { minhas: number; limite: number | null }; quimico: QuimicoDaProposta; onConformidadeSalva: (rtId: RT["id"], progresso: number) => void;
+  onAceitarRt: (proposta: Projeto) => void;
   onRegistrar: (clienteId: string, projetoId?: string | null, rtId?: string | number | null) => void; showToast: (m: string) => void;
 }) {
   const [editando, setEditando] = useState(false);
@@ -329,7 +378,16 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
   const etapas = ordenar(projeto.etapas);
   const historico = actions.filter((a) => a.projetoId === projeto.id || (rt && a.rtId === rt.id)).sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""));
   const ativo = projeto.status === "active";
+  const proposta = ehProposta(projeto);
+  const aguardando = projeto.status === "proposal";
+  // Na proposta, as etapas se montam (é o roteiro proposto), mas ainda não se marcam
+  const montaEtapas = ativo || aguardando;
+  const tipoEhRt = Boolean(portal.servicos.find((x) => x.id === projeto.servicoId)?.ehRt);
   const valor = rt ? rt.honorarioMensal ?? null : projeto.valor;
+  const aceitar = () => {
+    if (tipoEhRt) { onAceitarRt(projeto); return; }
+    if (window.confirm(`O cliente aceitou "${projeto.titulo}"? A proposta vira serviço ativo${cliente?.prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`)) void tentar(() => portal.mudarStatusProjeto(projeto.id, "active"), "Proposta aceita: o serviço está ativo.");
+  };
 
   const tentar = async (fazer: () => Promise<void>, ok?: string) => {
     try { await fazer(); if (ok) showToast(ok); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui salvar."); }
@@ -352,11 +410,21 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
           <div>
             <h2>{projeto.titulo} {rt
               ? <span className={`status ${rt.status.toLowerCase()} pq-mini`}>{rt.status}</span>
+              : proposta
+                ? <span className={`status pq-sit-${s} pq-mini`}>{ROTULO_SITUACAO[s]}</span>
               : recorrente
                 ? <span className={`status pq-sit-${ativo ? "andamento" : projeto.status === "done" ? "concluido" : "cancelado"} pq-mini`}>{ROTULO_RECORRENTE[projeto.status]}</span>
                 : <span className={`status pq-sit-${s} pq-mini`}>{ROTULO_SITUACAO[s]}</span>}</h2>
             <p><button type="button" className="link-botao" onClick={() => abrirFicha("clientes", projeto.clienteId)}>{nomeCliente(cliente)}</button> · {servico} · {recorrente ? "recorrente" : "não recorrente"}{valor != null ? ` · ${reais(valor)}${recorrente ? "/mês" : ""}` : ""}{projeto.cobranca ? ` (${projeto.cobranca})` : ""}</p>
-            {rt
+            {proposta
+              ? <p className="pq-nota">{[
+                  projeto.propostaEm ? `Proposta de ${new Date(projeto.propostaEm).toLocaleDateString("pt-BR")}` : "Proposta",
+                  projeto.validade ? `válida até ${dataBr(projeto.validade)}` : null,
+                  `início previsto ${dataBr(projeto.inicio)}`,
+                  projeto.prazo ? `${recorrente ? "até" : "prazo"} ${dataBr(projeto.prazo)}` : null,
+                  projeto.recusadaEm ? `recusada em ${new Date(projeto.recusadaEm).toLocaleDateString("pt-BR")}` : null,
+                ].filter(Boolean).join(" · ")}</p>
+              : rt
               ? <p className="pq-nota">{rt.documento} {rt.numeroDocumento ?? ""} · CRQ {rt.regional} · vigência de {rt.inicio} a {rt.vigencia}</p>
               : recorrente
                 ? <p className="pq-nota">Desde {dataBr(projeto.inicio)}{projeto.prazo ? ` · até ${dataBr(projeto.prazo)}` : ""}{projeto.concluidoEm ? ` · encerrado em ${new Date(projeto.concluidoEm).toLocaleDateString("pt-BR")}` : ""}{projeto.canceladoEm ? ` · cancelado em ${new Date(projeto.canceladoEm).toLocaleDateString("pt-BR")}` : ""}</p>
@@ -364,6 +432,8 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
           </div>
         </div>
         <div className="pq-ficha-acoes">
+          {proposta && <button className="button secondary" onClick={() => void baixarProposta(portal, projeto, quimico, showToast)}><FileText size={16} /> Baixar PDF da proposta</button>}
+          {aguardando && <button className="button primary" onClick={aceitar}><ThumbsUp size={16} /> Cliente aceitou</button>}
           {rt && <button className="button secondary" onClick={() => acoesRt.onEditar(rt)}>Editar RT</button>}
           {!rt && ativo && recorrente && <button className="button secondary" onClick={() => window.confirm(`Encerrar "${projeto.titulo}"? Ele sai do recorrente por mês; dá para reativar depois.`) && void tentar(() => portal.mudarStatusProjeto(projeto.id, "done"), "Serviço encerrado.")}><CheckCircle2 size={16} /> Encerrar serviço</button>}
           {!rt && ativo && !recorrente && (
@@ -372,8 +442,18 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
               {abertas > 0 && <small id="pq-falta-concluir" className="pq-falta">{`Falta${abertas === 1 ? "" : "m"} ${plural(abertas, "etapa", "etapas")} para concluir.`}</small>}
             </>
           )}
-          <button className="button secondary" onClick={() => onRegistrar(projeto.clienteId, rt ? null : projeto.id, rt?.id ?? null)}><MessageSquareText size={16} /> Registrar no histórico</button>
-          <MenuAcoes rotulo={projeto.titulo} acoes={rt
+          {!proposta && <button className="button secondary" onClick={() => onRegistrar(projeto.clienteId, rt ? null : projeto.id, rt?.id ?? null)}><MessageSquareText size={16} /> Registrar no histórico</button>}
+          <MenuAcoes rotulo={projeto.titulo} acoes={proposta
+            ? [
+                { texto: "Editar proposta", fazer: () => setEditando(true) },
+                { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", projeto.clienteId) },
+                { texto: "Registrar no histórico", fazer: () => onRegistrar(projeto.clienteId, projeto.id, null) },
+                aguardando
+                  ? { texto: "Cliente recusou", fazer: () => void tentar(() => portal.mudarStatusProjeto(projeto.id, "declined"), "Proposta marcada como recusada.") }
+                  : { texto: "Reabrir proposta", fazer: () => void tentar(() => portal.mudarStatusProjeto(projeto.id, "proposal"), "Proposta reaberta.") },
+                { texto: "Excluir proposta", perigo: true, fazer: () => { if (window.confirm("Excluir a proposta? O histórico e os documentos continuam no cliente.")) void tentar(async () => { await portal.excluirProjeto(projeto.id); abrirFicha("servicos", null); }, "Proposta excluída."); } },
+              ]
+            : rt
             ? [
                 { texto: "Mudar o nome do serviço", fazer: () => setEditando(true) },
                 { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", projeto.clienteId) },
@@ -397,11 +477,23 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
         )}
       </article>
 
+      {proposta && (
+        <article className="panel pq-pad pq-proposta" aria-label="Proposta comercial">
+          <h2 className="pq-h2">Proposta comercial</h2>
+          <dl className="pq-proposta-dados">
+            <div><dt>O que será entregue</dt><dd>{projeto.escopo?.trim() ? <span className="pq-obs">{projeto.escopo}</span> : <span className="pq-fraco">Não escrito. Use Editar proposta para dizer o que o cliente recebe.</span>}</dd></div>
+            <div><dt>Valor</dt><dd>{valor != null ? `${reais(valor)}${recorrente ? " por mês" : " pelo serviço"}` : "A combinar"}{projeto.cobranca ? ` · ${projeto.cobranca}` : ""}</dd></div>
+            <div><dt>Condições</dt><dd>{projeto.condicoes?.trim() ? <span className="pq-obs">{projeto.condicoes}</span> : <span className="pq-fraco">Nenhuma escrita.</span>}</dd></div>
+          </dl>
+          {aguardando && <p className="pq-nota">{tipoEhRt ? "Quando o cliente aceitar, a RT é cadastrada pelo formulário da RT: o limite do CRQ é conferido e o prazo de 24 h para comunicar começa." : "Quando o cliente aceitar, a proposta vira serviço ativo e as etapas passam a ser marcadas."}</p>}
+        </article>
+      )}
+
       {rt && <PaineisDaRt rt={rt} acoesRt={acoesRt} crq={crq} tenantId={tenantId} onConformidadeSalva={onConformidadeSalva} showToast={showToast} />}
 
       <div className="pq-ficha-colunas">
         <article className="panel">
-          <header className="panel-header"><div><h2>Etapas</h2><p>{etapas.length || !recorrente ? "Marque o que foi feito. Travou? Diga o motivo: ele aparece no painel e a IA usa." : "Opcional: use se este serviço tiver um roteiro (implantação, visitas, entregas)."}</p></div></header>
+          <header className="panel-header"><div><h2>Etapas</h2><p>{proposta ? "O roteiro que vai na proposta. Depois do aceite, você marca o que foi feito." : etapas.length || !recorrente ? "Marque o que foi feito. Travou? Diga o motivo: ele aparece no painel e a IA usa." : "Opcional: use se este serviço tiver um roteiro (implantação, visitas, entregas)."}</p></div></header>
           <ol className="pq-etapas">
             {etapas.map((e, i) => (
               <li key={e.id} className={`pq-etapa ${e.status}`}>
@@ -413,10 +505,10 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
                   <small>{ROTULO_ETAPA[e.status]}{e.prazo ? ` · prazo ${dataBr(e.prazo)}` : ""}{e.concluidaEm && e.status === "done" ? ` · em ${new Date(e.concluidaEm).toLocaleDateString("pt-BR")}` : ""}</small>
                   {e.status === "blocked" && <p className="pq-motivo"><Lock size={13} /> {e.motivoTrava}{e.travadaEm ? ` (desde ${new Date(e.travadaEm).toLocaleDateString("pt-BR")})` : ""}</p>}
                 </div>
-                <label className="pq-prazo-etapa"><span className="sr-only">Prazo de {e.nome}</span><input type="date" value={e.prazo ?? ""} disabled={!ativo} onChange={(ev) => void tentar(() => portal.editarEtapa(e, { prazo: ev.target.value || null }))} /></label>
-                {ativo && <MenuAcoes rotulo={e.nome} acoes={[
-                  ...(e.status === "todo" ? [{ texto: "Começar esta etapa", fazer: () => void tentar(() => portal.editarEtapa(e, { status: "doing" })) }] : []),
-                  ...(e.status !== "blocked" && e.status !== "done" ? [{ texto: "Travar (dizer o motivo)", fazer: () => setTravando(e) }] : []),
+                <label className="pq-prazo-etapa"><span className="sr-only">Prazo de {e.nome}</span><input type="date" value={e.prazo ?? ""} disabled={!montaEtapas} onChange={(ev) => void tentar(() => portal.editarEtapa(e, { prazo: ev.target.value || null }))} /></label>
+                {montaEtapas && <MenuAcoes rotulo={e.nome} acoes={[
+                  ...(ativo && e.status === "todo" ? [{ texto: "Começar esta etapa", fazer: () => void tentar(() => portal.editarEtapa(e, { status: "doing" })) }] : []),
+                  ...(ativo && e.status !== "blocked" && e.status !== "done" ? [{ texto: "Travar (dizer o motivo)", fazer: () => setTravando(e) }] : []),
                   ...(e.status === "blocked" ? [{ texto: "Destravar", fazer: () => void tentar(() => portal.editarEtapa(e, { status: "doing" }), "Etapa destravada.") }] : []),
                   { texto: "Renomear", fazer: () => setRenomeando(e) },
                   ...(i > 0 ? [{ texto: "Mover para cima", fazer: () => void tentar(() => portal.moverEtapa(e, -1)) }] : []),
@@ -426,8 +518,8 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
               </li>
             ))}
           </ol>
-          {etapas.length === 0 && <p className="dash-vazio pq-pad">Sem etapas. {ativo ? "Se quiser acompanhar o andamento, adicione abaixo, na ordem em que o trabalho acontece." : ""}</p>}
-          {ativo && (
+          {etapas.length === 0 && <p className="dash-vazio pq-pad">Sem etapas. {montaEtapas ? "Se quiser acompanhar o andamento, adicione abaixo, na ordem em que o trabalho acontece." : ""}</p>}
+          {montaEtapas && (
             <form className="pq-nova-etapa" onSubmit={(ev) => void adicionar(ev)}>
               <label className="sr-only" htmlFor="nova-etapa">Nova etapa</label>
               <input id="nova-etapa" value={nova} onChange={(ev) => setNova(ev.target.value)} placeholder="Nova etapa, ex.: Protocolar na vigilância" maxLength={160} />
@@ -450,7 +542,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
         </div>
       </div>
 
-      {editando && <ServicoModal portal={portal} projeto={projeto} soNome={Boolean(rt)} onClose={() => setEditando(false)} onSalvo={() => { setEditando(false); showToast("Serviço atualizado."); }} />}
+      {editando && <ServicoModal portal={portal} projeto={projeto} soNome={Boolean(rt)} onClose={() => setEditando(false)} onSalvo={() => { setEditando(false); showToast(proposta ? "Proposta atualizada." : "Serviço atualizado."); }} />}
       {travando && <TravarModal etapa={travando} onClose={() => setTravando(null)} onTravar={async (motivo) => { await portal.editarEtapa(travando, { status: "blocked", motivoTrava: motivo }); setTravando(null); showToast("Etapa travada: o motivo aparece no painel."); }} />}
       {renomeando && <RenomearModal etapa={renomeando} onClose={() => setRenomeando(null)} onSalvar={async (nome) => { await portal.editarEtapa(renomeando, { nome }); setRenomeando(null); }} />}
     </div>
@@ -493,10 +585,14 @@ function RenomearModal({ etapa, onClose, onSalvar }: { etapa: Etapa; onClose: ()
  * pode mudar. Responsabilidade técnica leva ao formulário da RT (onEscolherRt). As etapas são opcionais: vêm do modelo
  * do escritório ou da plataforma, quando houver, e o químico edita.
  */
-export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, onEscolherRt, onClose, onSalvo }: {
+export function ServicoModal({ portal, projeto, clienteInicial, propostaInicial = false, tipoInicial, soNome = false, onEscolherRt, onClose, onSalvo }: {
   portal: Portal;
   projeto?: Projeto;
   clienteInicial?: string | null;
+  /** Abre já como proposta comercial (o cliente ainda vai aceitar) */
+  propostaInicial?: boolean;
+  /** Tipo já escolhido (sugestão do segmento na ficha da empresa) */
+  tipoInicial?: string;
   /** Serviço de RT: só o nome muda aqui; o resto vem da RT */
   soNome?: boolean;
   /** RT: segue para o formulário da RT; sem cliente (null) a empresa se cadastra lá, pelo CNPJ */
@@ -505,27 +601,38 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
   onSalvo: (p?: Projeto) => void;
 }) {
   const ativos = portal.clientes.filter((c) => c.ativo || c.id === projeto?.clienteId || c.id === clienteInicial);
-  const tipos = portal.servicos.filter((s) => (s.ativo || s.id === projeto?.servicoId) && (!s.ehRt || (!projeto && onEscolherRt)));
+  const editandoProposta = Boolean(projeto && ehProposta(projeto));
+  const [proposta, setProposta] = useState(projeto ? editandoProposta : propostaInicial);
+  // A RT entra como proposta (na criação ou na edição da proposta) ou segue para o formulário da RT
+  const tipos = portal.servicos.filter((s) => (s.ativo || s.id === projeto?.servicoId) && (!s.ehRt || s.id === projeto?.servicoId || (!projeto && onEscolherRt)));
+  const modeloInicial = (sid: string) => portal.modelos.find((m) => m.servicoId === sid && !m.daPlataforma) ?? portal.modelos.find((m) => m.servicoId === sid && m.daPlataforma);
+  const tipoDoInicio = !projeto && tipoInicial ? portal.servicos.find((s) => s.id === tipoInicial) : undefined;
+  const clienteDoInicio = portal.clientes.find((c) => c.id === (projeto?.clienteId ?? clienteInicial));
   const [clienteId, setClienteId] = useState(projeto?.clienteId ?? clienteInicial ?? "");
-  const [servicoId, setServicoId] = useState(projeto?.servicoId ?? "");
-  const [recorrente, setRecorrente] = useState(projeto?.recorrente ?? false);
-  const [titulo, setTitulo] = useState(projeto?.titulo ?? "");
+  const [servicoId, setServicoId] = useState(projeto?.servicoId ?? tipoDoInicio?.id ?? "");
+  const [recorrente, setRecorrente] = useState(projeto?.recorrente ?? tipoDoInicio?.recorrente ?? false);
+  const [titulo, setTitulo] = useState(projeto?.titulo ?? (tipoDoInicio ? `${tipoDoInicio.nome}${clienteDoInicio ? `: ${nomeCliente(clienteDoInicio)}` : ""}` : ""));
   const [tituloMexido, setTituloMexido] = useState(Boolean(projeto));
+  const [escopo, setEscopo] = useState(projeto?.escopo ?? "");
+  const [condicoes, setCondicoes] = useState(projeto?.condicoes ?? "");
+  const [validade, setValidade] = useState(projeto?.validade ?? "");
   const [valor, setValor] = useState(centavosEmTexto(projeto?.valor ?? null));
   const [cobranca, setCobranca] = useState(projeto?.cobranca ?? "");
   const [inicio, setInicio] = useState(projeto?.inicio ?? hojeIso());
   const [prazo, setPrazo] = useState(projeto?.prazo ?? "");
   const [obs, setObs] = useState(projeto?.observacoes ?? "");
-  const [etapasTexto, setEtapasTexto] = useState("");
+  const [etapasTexto, setEtapasTexto] = useState(() => (tipoDoInicio ? modeloInicial(tipoDoInicio.id)?.etapas.join("\n") ?? "" : ""));
   const [salvarModelo, setSalvarModelo] = useState(false);
   const [novoTipo, setNovoTipo] = useState<{ nome: string; recorrente: boolean } | null>(null);
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
   const leituraValor = lerReais(valor, { obrigatorio: false, permitirZero: true });
   const tipoEscolhido = portal.servicos.find((s) => s.id === servicoId);
-  const ehRt = Boolean(tipoEscolhido?.ehRt) && !projeto;
+  const tipoRt = Boolean(tipoEscolhido?.ehRt);
+  // RT contratada vai para o formulário da RT; a proposta de RT fica aqui
+  const ehRt = tipoRt && !projeto && !proposta;
 
-  const modeloDe = (sid: string) => portal.modelos.find((m) => m.servicoId === sid && !m.daPlataforma) ?? portal.modelos.find((m) => m.servicoId === sid && m.daPlataforma);
+  const modeloDe = modeloInicial;
   const nomeTipo = (sid: string) => portal.servicos.find((s) => s.id === sid)?.nome ?? "";
   const sugerirTitulo = (sid: string, cid: string) => {
     if (tituloMexido) return;
@@ -563,8 +670,8 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
     if (!leituraValor.ok) { setErro(leituraValor.erro); return; }
     if (prazo && prazo < inicio) { setErro(recorrente ? "O fim não pode ser antes do início." : "O prazo não pode ser antes do início."); return; }
     const dados: ProjetoPayload = {
-      clienteId, servicoId, recorrente, titulo, valor: valor.trim() ? Math.round(leituraValor.valor * 100) : null, cobranca: cobranca || null,
-      inicio, prazo: prazo || null, observacoes: obs || null,
+      clienteId, servicoId, recorrente: tipoRt ? true : recorrente, titulo, valor: valor.trim() ? Math.round(leituraValor.valor * 100) : null, cobranca: cobranca || null,
+      inicio, prazo: prazo || null, observacoes: obs || null, escopo: escopo || null, condicoes: condicoes || null, validade: proposta ? validade || null : projeto?.validade ?? null,
     };
     setSalvando(true);
     try {
@@ -573,7 +680,7 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
         onSalvo();
       } else {
         const etapas = etapasDoTexto(etapasTexto);
-        const p = await portal.criarProjeto({ ...dados, etapas, salvarModelo: salvarModelo && etapas.length > 0 });
+        const p = await portal.criarProjeto({ ...dados, proposta, etapas, salvarModelo: salvarModelo && etapas.length > 0 });
         onSalvo(p);
       }
     } catch (x) {
@@ -598,13 +705,23 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
     );
   }
   return (
-    <Modal title={projeto ? "Editar serviço" : "Novo serviço"} subtitle={projeto ? "As etapas mudam na própria ficha." : "Escolha o cliente e o serviço. Recorrente cobra todo mês; não recorrente tem um valor pelo serviço inteiro."} onClose={onClose}>
+    <Modal
+      title={projeto ? (editandoProposta ? "Editar proposta" : "Editar serviço") : proposta ? "Nova proposta" : "Novo serviço"}
+      subtitle={projeto ? "As etapas mudam na própria ficha." : proposta ? "O que você vai entregar, por quanto e em que condições. Quando o cliente aceitar, a proposta vira serviço ativo." : "Escolha o cliente e o serviço. Recorrente cobra todo mês; não recorrente tem um valor pelo serviço inteiro."}
+      onClose={onClose}
+    >
       <form onSubmit={submit}>
+        {!projeto && (
+          <fieldset className="pq-escolha" aria-label="O cliente já contratou?">
+            <label className={proposta ? "" : "ativo"}><input type="radio" name="situacao-novo" checked={!proposta} onChange={() => setProposta(false)} /><span><b>Contratado</b>O cliente já fechou: o serviço começa ativo.</span></label>
+            <label className={proposta ? "ativo" : ""}><input type="radio" name="situacao-novo" checked={proposta} onChange={() => setProposta(true)} /><span><b>Proposta</b>Ainda vai mandar ao cliente: escopo, valor, condições e PDF.</span></label>
+          </fieldset>
+        )}
         <div className="form-grid">
           <Field label="Cliente">
             <select value={clienteId} onChange={(e) => { setClienteId(e.target.value); sugerirTitulo(servicoId, e.target.value); }} required={!ehRt} autoFocus={!clienteInicial && !projeto}>
               <option value="">{ehRt ? "Empresa nova (cadastrar pelo CNPJ)" : "Escolha o cliente"}</option>
-              {ativos.sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b), "pt-BR")).map((c: Cliente) => <option key={c.id} value={c.id}>{nomeCliente(c)}</option>)}
+              {ativos.sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b), "pt-BR")).map((c: Cliente) => <option key={c.id} value={c.id}>{nomeCliente(c)}{c.prospeccao ? " (prospecção)" : ""}</option>)}
             </select>
           </Field>
           {novoTipo === null ? (
@@ -628,16 +745,23 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
         ) : (
           <>
             <Field label="Nome do serviço"><input value={titulo} onChange={(e) => { setTitulo(e.target.value); setTituloMexido(true); }} placeholder="Ex.: AFE Anvisa: Transportadora Rota Sul" maxLength={160} required /></Field>
-            <label className="caixa-marcar">
-              <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
-              <span><b>Recorrente</b>{recorrente ? "Cobra todo mês e fica ativo até você encerrar." : "Desmarcado: um valor pelo serviço inteiro, que termina quando é concluído."}</span>
-            </label>
+            {tipoRt ? (
+              <p className="pq-nota">Proposta de responsabilidade técnica: recorrente, com honorário por mês. Ela não conta no limite do CRQ; quando o cliente aceitar, você cadastra a RT e aí o limite e o prazo de 24 h passam a valer.</p>
+            ) : (
+              <label className="caixa-marcar">
+                <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} />
+                <span><b>Recorrente</b>{recorrente ? "Cobra todo mês e fica ativo até você encerrar." : "Desmarcado: um valor pelo serviço inteiro, que termina quando é concluído."}</span>
+              </label>
+            )}
+            <Field label={proposta ? "O que será entregue" : "O que será entregue (opcional)"}><textarea rows={3} value={escopo} onChange={(e) => setEscopo(e.target.value)} maxLength={4000} required={proposta} placeholder={"Ex.:\nLevantamento dos documentos da empresa\nElaboração do manual de boas práticas\nProtocolo do pedido na vigilância sanitária"} /></Field>
             <div className="form-grid">
               <Field label={recorrente ? "Valor por mês (opcional)" : "Valor do serviço (opcional)"}><input inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder={recorrente ? "Ex.: 1.200,00" : "Ex.: 4.800,00"} aria-invalid={!leituraValor.ok} /></Field>
               <Field label="Como vai cobrar (opcional)"><input value={cobranca} onChange={(e) => setCobranca(e.target.value)} placeholder={recorrente ? "Ex.: todo dia 10, por boleto" : "Ex.: 50% na entrada, 50% na entrega"} maxLength={200} /></Field>
               <Field label="Início"><input type="date" value={inicio} onChange={(e) => setInicio(e.target.value)} required /></Field>
               <Field label={recorrente ? "Fim do contrato (opcional)" : "Prazo de entrega (opcional)"}><input type="date" value={prazo} min={inicio || undefined} onChange={(e) => setPrazo(e.target.value)} /></Field>
+              {proposta && <Field label="Proposta válida até (opcional)"><input type="date" value={validade} onChange={(e) => setValidade(e.target.value)} /></Field>}
             </div>
+            <Field label="Condições (opcional)"><textarea rows={2} value={condicoes} onChange={(e) => setCondicoes(e.target.value)} maxLength={2000} placeholder="Ex.: visitas mensais incluídas; deslocamento fora da cidade cobrado à parte; taxas dos órgãos por conta do cliente" /></Field>
             {!projeto && (
               <>
                 <Field label="Etapas (opcional), uma por linha, na ordem">
@@ -656,7 +780,7 @@ export function ServicoModal({ portal, projeto, clienteInicial, soNome = false, 
           </>
         )}
         {erro && <p className="campo-erro" role="alert">{erro}</p>}
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}>{salvando ? "Salvando..." : projeto ? "Salvar alterações" : ehRt ? "Continuar no formulário da RT" : "Criar serviço"}</button></footer>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}>{salvando ? "Salvando..." : projeto ? "Salvar alterações" : ehRt ? "Continuar no formulário da RT" : proposta ? "Criar proposta" : "Criar serviço"}</button></footer>
       </form>
     </Modal>
   );

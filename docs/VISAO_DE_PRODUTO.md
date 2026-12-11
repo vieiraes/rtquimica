@@ -4,7 +4,7 @@
 > **Autor:** Product Owner Sênior — RTQuímico
 > **Público:** Diretoria / Comitê de Produto / Stakeholders / Investidores
 > **Status:** Draft
-> **Data:** 12/07/2026 (última atualização: 10/12/2026, a RT como tipo de serviço, sem destaque exclusivo)
+> **Data:** 12/07/2026 (última atualização: 10/12/2026, prospecção e proposta comercial)
 >
 > _Documento executivo, autossuficiente para a diretoria compreender o produto sem consultar outros artefatos. Todas as regras de negócio são derivadas de evidência real no código (migrations em `supabase/` e lógica em `src/`)._
 
@@ -150,6 +150,7 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 - Clientes (empresas ou pessoas atendidas) com ficha única: serviços (a RT inclusa), histórico, documentos e IA do cliente.
 - Serviços recorrentes (valor por mês) ou não recorrentes (valor do serviço inteiro), com etapas opcionais montadas pelo químico, trava com motivo, % concluído e modelo de etapas por serviço; a RT é um dos serviços.
 - IA do cliente e da carteira (conversa salva por químico, contexto montado no servidor).
+- Prospecção e proposta comercial: empresa em prospecção (segmento e necessidade) no filtro Prospecção de Clientes; proposta com escopo, etapas, prazo, valor, condições e validade, PDF para enviar ao cliente e aceite que vira serviço ativo; proposta de RT (RN-024 a RN-027).
 - Valores: honorário mensal da RT e valor dos demais serviços, com "Recorrente por mês" e "Em andamento" no Dashboard e recebimentos recorrentes, não recorrentes e avulsos no Financeiro.
 - Limites do plano: apenas químicos no escritório e pedidos à IA por mês; clientes e serviços sem limite.
 - Alertas automáticos: comunicação ao CRQ (criação/cancelamento) e vencimento (30 e 7 dias).
@@ -281,6 +282,13 @@ A base técnica já está construída e validada: arquitetura **multi-tenant com
 - **Valor de Negócio:** apoio à decisão de qual frente crescer.
 - **Diferencial:** a separação nasce da declaração do serviço (recorrente ou não), sem classificação manual dos lançamentos (RN-021).
 
+### 13.11 Prospecção e Proposta Comercial
+- **Objetivo:** levar o químico consultor do primeiro contato com a empresa até o serviço contratado, sem sair do portal.
+- **Problema Resolvido:** a empresa que ainda não contratou, o que ela precisa e o que foi proposto ficam em conversas e anotações soltas; a proposta é refeita à mão a cada cliente.
+- **Fluxo de Alto Nível:** cadastrar a empresa em prospecção (segmento e necessidade) → o produto sugere serviços do catálogo para o segmento → o químico faz a proposta (escopo, etapas, prazo, valor, condições e validade) → baixa o PDF da proposta e envia ao cliente → marca "Cliente aceitou" (vira serviço ativo e a empresa vira cliente) ou "Cliente recusou" (pode reabrir). Proposta de RT: no aceite abre o formulário da RT, que confere o limite do CRQ.
+- **Valor de Negócio:** o consultor enxerga o funil (empresas em prospecção e propostas em aberto) e é lembrado das propostas que vencem; a proposta aceita já nasce como o serviço, com as etapas combinadas.
+- **Diferencial:** as sugestões de serviço por segmento são só sugestão (o químico decide); a proposta e o serviço são o mesmo registro, sem redigitar (RN-024 a RN-027).
+
 ---
 
 ## 14. Jornada de Alto Nível
@@ -291,6 +299,7 @@ Cliente (Químico)  →  Ação                          →  Processamento (Sis
 Novo usuário       →  Cria conta (nome, CRQ, e-mail) →  Provisiona workspace + perfil admin (trigger)     →  Workspace pronto, sem fricção
 Químico            →  Cadastra RT                     →  Valida a regra do CRQ (limite de empresas) + liga ao cliente + gera alerta ao CRQ → RT na carteira + comunicação pendente
 Químico            →  Cria serviço (recorrente ou não); etapas opcionais →  Calcula % concluído; trava exige motivo; conclusão de não recorrente exige etapas feitas →  Serviço andando, travas visíveis no Dashboard
+Químico            →  Cadastra empresa em prospecção e faz a proposta →  Guarda segmento e necessidade; proposta com escopo, valor, condições e validade; PDF; aceite ativa o serviço →  Funil visível e proposta aceita já vira serviço
 Químico            →  Pergunta à IA do cliente        →  Monta o contexto no servidor e responde só com dados do escritório →  Resposta salva na conversa
 Sistema            →  Monitora vigência               →  Emite alertas de 30 e 7 dias                      →  Prazo antecipado, risco evitado
 Químico            →  Registra ação técnica           →  Grava no diário com anexos                        →  Evidência auditável acumulada
@@ -306,13 +315,13 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-001 — Regra do CRQ: limite de empresas com RT em vigor por químico
 - **Objetivo:** impedir que um químico assuma mais empresas com RT do que o CRQ permite. É regra regulatória, igual para todos os planos (decisão do owner em 10/12/2026; antes, desde 08/12/2026, era tratada como limite do plano).
-- **Descrição:** cada químico (não o escritório) pode ter RT em vigor, ou seja, com status `active` ou `pending`, em no máximo **N empresas distintas** (clientes distintos). Duas RTs da mesma empresa contam uma vez. N vale **6** (informado pela validação com um químico consultor do mercado), fica em configuração do produto (`platform_settings`, chave `crq_max_active_rts`, mínimo 1) e **só o superadmin altera**, no painel "Regra do CRQ" de Gestão › Planos. A RT cadastrada pela tela nasce `pending` (falta comunicar o início ao CRQ), mas o vínculo já é do químico e conta.
+- **Descrição:** cada químico (não o escritório) pode ter RT em vigor, ou seja, com status `active` ou `pending`, em no máximo **N empresas distintas** (clientes distintos). Duas RTs da mesma empresa contam uma vez. N é informado pela validação com um químico consultor do mercado e fica em configuração do produto (`platform_settings`, chave `crq_max_active_rts`, mínimo 1) e **só o superadmin altera**, no painel "Regra do CRQ" de Gestão › Planos. A RT cadastrada pela tela nasce `pending` (falta comunicar o início ao CRQ), mas o vínculo já é do químico e conta.
 - **Gatilho:** inserção de RT, ou mudança de status, responsável (`user_id`) ou cliente (`client_id`).
 - **Entradas:** `user_id`, `status`, `client_id`, valor de `crq_max_active_rts`.
 - **Condições:** a RT passa a contar para o químico (nova em vigor, reaberta, trocada de responsável ou de cliente) e ele já tem RT em vigor em N outras empresas.
 - **Processamento:** a trigger `rt_crq_limit` (função `enforce_crq_rt_limit`, migration `20261210090100_regra_crq.sql`) conta os clientes distintos com RT em vigor do químico, exceto o da RT em edição, e bloqueia a empresa seguinte. Roda depois da `link_rt_client` (RN-015), que define o cliente. A função `meus_limites()` devolve N para a tela mostrar "x de N" no cadastro da RT e na ficha do serviço da RT (RN-023); o menu lateral e o Dashboard não mostram mais o contador.
 - **Saídas:** exceção "O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.", mostrada no aviso da tela; o uso aparece só no cadastro da RT (nota "Regra do CRQ: você é RT de X de Y empresas ao mesmo tempo.") e na ficha do serviço da RT ("Regra do CRQ: Você é RT de X de Y empresas que o CRQ permite").
-- **Exceções:** RTs `expired` ou `canceled` e RT sem responsável (`user_id` nulo) não contam. Baixar N não apaga nada nem trava a edição das RTs existentes (editar sem mudar status, responsável ou cliente não é conferido): só barra RT nova ou troca de empresa/responsável.
+- **Exceções:** RTs `expired` ou `canceled` e RT sem responsável (`user_id` nulo) não contam. **Proposta de RT não conta** (ainda não é RT, só um serviço em proposta, RN-027): o limite só é conferido quando a RT é cadastrada no aceite. Baixar N não apaga nada nem trava a edição das RTs existentes (editar sem mudar status, responsável ou cliente não é conferido): só barra RT nova ou troca de empresa/responsável.
 - **Criticidade:** Alta.
 - **Impacto Financeiro:** evita exposição a irregularidade por excesso de RTs; como não depende do plano, não é motivo de upgrade.
 - **Impacto Operacional:** define a capacidade máxima do profissional em empresas simultâneas.
@@ -519,7 +528,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-015 — Cliente como centro do cadastro
 - **Objetivo:** organizar tudo o que o químico faz por empresa ou pessoa atendida e ligar a RT ao cadastro correto.
-- **Descrição:** cliente é a empresa (CNPJ, inclusive o alfanumérico) ou a pessoa (CPF) que o químico atende; também existe cliente sem documento (RT antiga sem documento aproveitável). RT, serviços, histórico (diário técnico), documentos e lançamentos financeiros penduram no cliente. O documento é único por escritório. **Não há limite de clientes em nenhum plano.**
+- **Descrição:** cliente é a empresa (CNPJ, inclusive o alfanumérico) ou a pessoa (CPF) que o químico atende; também existe cliente sem documento (RT antiga sem documento aproveitável). RT, serviços, histórico (diário técnico), documentos e lançamentos financeiros penduram no cliente. O documento é único por escritório. **Não há limite de clientes em nenhum plano.** O cliente também guarda o **segmento** (texto livre) e pode estar **em prospecção** (RN-025).
 - **Gatilho:** cadastro de cliente; cadastro ou edição de RT; registro de diário, documento ou lançamento financeiro.
 - **Entradas:** documento (só letras e dígitos, em maiúsculas), nome, dados de contato e atividade; `client_id` ou CNPJ da RT.
 - **Condições:** o cliente tem de ser do mesmo escritório; com documento, `document_kind` é `cnpj` ou `cpf`; sem documento, `none`.
@@ -534,7 +543,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-016 — Serviço recorrente ou não recorrente e % concluído
 - **Objetivo:** controlar tudo o que o químico consultor vende a cada cliente (RT, consultoria mensal, licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço, piscina e outros) com uma regra única de valor e situação. A palavra "projeto" não faz parte do produto (regra de produto definida em 10/12/2026).
-- **Descrição:** serviço é um item do catálogo (da plataforma ou do próprio escritório) vendido a um cliente, com responsável, título, valor, observação de cobrança (opcionais), início e prazo. **Todo serviço é declarado recorrente ou não recorrente** (`services.recurring`); o tipo do catálogo traz o padrão (`service_types.recurring`) e o químico pode mudar ao criar. **Recorrente:** o valor é **por mês**; a situação vai de Ativo a Encerrado e pode ser reativada; o fim do contrato é opcional, só é mostrado e não gera alerta. **Não recorrente:** o valor é do **serviço inteiro**; a situação vai de Em andamento a Concluído (só com todas as etapas concluídas, RN-018) ou Cancelado. As etapas são opcionais em qualquer serviço, inclusive recorrente (RN-017). **Não há limite de serviços em nenhum plano.** O **% concluído** é calculado (etapas concluídas ÷ total, arredondado; sem etapas = 0%; todas as etapas pesam igual) e a situação exibida é Em andamento, Travado, Atrasado (prazo vencido), Concluído ou Cancelado. Nada disso é digitado. O catálogo da plataforma traz os tipos "Responsabilidade técnica" (fixo, recorrente, não se exclui nem desativa) e "Consultoria mensal" (recorrente).
+- **Descrição:** serviço é um item do catálogo (da plataforma ou do próprio escritório) vendido a um cliente, com responsável, título, valor, observação de cobrança (opcionais), início e prazo. **Todo serviço é declarado recorrente ou não recorrente** (`services.recurring`); o tipo do catálogo traz o padrão (`service_types.recurring`) e o químico pode mudar ao criar. **Recorrente:** o valor é **por mês**; a situação vai de Ativo a Encerrado e pode ser reativada; o fim do contrato é opcional, só é mostrado e não gera alerta. **Não recorrente:** o valor é do **serviço inteiro**; a situação vai de Em andamento a Concluído (só com todas as etapas concluídas, RN-018) ou Cancelado. As etapas são opcionais em qualquer serviço, inclusive recorrente (RN-017). **Não há limite de serviços em nenhum plano.** O **% concluído** é calculado (etapas concluídas ÷ total, arredondado; sem etapas = 0%; todas as etapas pesam igual) e a situação exibida é Em andamento, Travado, Atrasado (prazo vencido), Concluído ou Cancelado. Nada disso é digitado. O catálogo da plataforma traz os tipos "Responsabilidade técnica" (fixo, recorrente, não se exclui nem desativa) e "Consultoria mensal" (recorrente), além dos tipos de consultoria química (RN-024). Antes de contratado, o serviço pode ser uma **proposta** (RN-026): enquanto está em proposta ou recusada, não entra nos totais do Dashboard.
 - **Gatilho:** criação ou edição de serviço ou de etapa.
 - **Entradas:** cliente, tipo de serviço, recorrente ou não, título, etapas (opcionais), datas e valor.
 - **Condições:** cliente do mesmo escritório; tipo da plataforma ou do mesmo escritório; a RT só se cadastra e altera pelo formulário da RT (RN-022).
@@ -594,7 +603,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-020 — IA do cliente e da carteira
 - **Objetivo:** responder ao químico "em que etapa está?", "o que falta?" e "o que fiz neste cliente?" com base nos dados dele.
-- **Descrição:** a IA do cliente (`cliente_conversar`) conhece um cliente (dados, RTs, serviços com etapas e bloqueios, histórico recente, documentos, financeiro); a IA da carteira (`carteira_conversar`) responde sobre todos os clientes e serviços do químico. **A conversa é pessoal: cada químico lê e apaga só a sua**, e fica salva por cliente. A IA só usa os dados fornecidos e não inventa etapas, datas, valores, normas, prazos legais nem exigências de órgãos; quando não sabe, diz que não sabe. Cada pedido conta no limite mensal de pedidos à IA do plano (RN-012); resposta que falha ou vem fora do formato não conta.
+- **Descrição:** a IA do cliente (`cliente_conversar`) conhece um cliente (dados, RTs, serviços com etapas e bloqueios, histórico recente, documentos, financeiro); a IA da carteira (`carteira_conversar`) responde sobre todos os clientes e serviços do químico. O contexto também traz o segmento, se a empresa está em prospecção, a necessidade e as propostas (escopo, condições e validade). **A conversa é pessoal: cada químico lê e apaga só a sua**, e fica salva por cliente. A IA só usa os dados fornecidos e não inventa etapas, datas, valores, normas, prazos legais nem exigências de órgãos; quando não sabe, diz que não sabe. Cada pedido conta no limite mensal de pedidos à IA do plano (RN-012); resposta que falha ou vem fora do formato não conta.
 - **Gatilho:** pergunta na aba "IA do cliente" ou na IA da carteira (lista de Serviços).
 - **Entradas:** `client_id` (ausente na carteira) e a pergunta; o navegador não manda contexto.
 - **Condições:** químico autenticado e dentro dos limites mensal e por minuto de pedidos.
@@ -615,7 +624,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Condições:** valores em centavos, não negativos; lançamento com serviço tem de ser do mesmo cliente do serviço.
 - **Processamento:** `resumoRenda` em `src/lib/portal.ts` para o Dashboard; classificação por vínculo e por `services.recurring` no Financeiro; `fill_client_from_rt` completa o cliente e barra serviço de outro cliente ("O serviço é de outro cliente.").
 - **Saídas:** cartões "Recorrente por mês" e "Em andamento" no Dashboard e na ficha do cliente; linha "Recebido no ano" no Financeiro.
-- **Exceções:** RT ou serviço sem valor informado não entra na soma.
+- **Exceções:** RT ou serviço sem valor informado não entra na soma. Proposta (aberta ou recusada) não entra em "Recorrente por mês" nem em "Em andamento": só passa a contar quando o cliente aceita e o serviço fica ativo (RN-026).
 - **Criticidade:** Média.
 - **Impacto Financeiro:** apoio à decisão sobre qual frente crescer; não movimenta dinheiro.
 - **Impacto Operacional:** dispensa planilha paralela de honorários.
@@ -652,6 +661,66 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Regulatório:** a obrigação de comunicar o início e o encerramento ao CRQ (RN-002) e o limite de empresas (RN-001) seguem valendo e visíveis na ficha da RT.
 - **Evidência:** `src/components/servicos.tsx` (lista, painéis "Responsabilidade técnica" e "Comunicação ao CRQ", formulário), `src/components/pages.tsx` (Dashboard), `src/components/busca-geral.tsx` (grupo "Serviços"), `src/App.tsx` (rotas antigas e avisos), `src/lib/rotas.ts`, `src/lib/portal.ts` ("O que fazer agora").
 
+### RN-024 — Catálogo de consultoria química e segmento do cliente
+- **Objetivo:** dar ao químico consultor, já na instalação, os serviços mais comuns da atividade e uma forma de agrupar clientes por ramo.
+- **Descrição:** o catálogo da plataforma ganhou tipos não recorrentes: Regularização no CRQ, Produtos controlados, GHS e rotulagem, Elaboração de POP, Treinamento, Diagnóstico técnico, Transporte de produtos químicos e Consultoria técnica; "Elaboração de FDS" passou a **"Elaboração e revisão de FDS"**. Nenhum deles traz etapas prontas (cada químico monta as dele, RN-017). O cliente tem o **segmento** (texto livre, até 80 caracteres). O produto oferece uma lista de segmentos e, para cada um, **serviços sugeridos** do catálogo; a sugestão só considera tipos ativos e **nunca obriga nem cria nada**: quem decide o que propor é o químico.
+- **Gatilho:** cadastro ou edição do cliente; abertura da ficha de uma empresa em prospecção.
+- **Entradas:** segmento do cliente e catálogo de serviços ativo.
+- **Condições:** segmento com 1 a 80 caracteres quando informado.
+- **Processamento:** a migration atualiza o nome do tipo de FDS e insere os novos tipos globais; `src/lib/segmentos.ts` mapeia segmento → nomes do catálogo e filtra pelos tipos ativos.
+- **Saídas:** botões "Propor <serviço>" na ficha da empresa em prospecção e o segmento na ficha do cliente.
+- **Exceções:** segmento fora da lista é aceito (texto livre) e simplesmente não gera sugestão.
+- **Criticidade:** Baixa.
+- **Impacto Financeiro:** nenhum direto; acelera a proposta.
+- **Impacto Operacional:** reduz o trabalho de cadastrar os serviços mais comuns e de escolher o que propor.
+- **Impacto Regulatório:** nenhum; a plataforma não afirma que um segmento exige determinado serviço.
+- **Evidência:** `supabase/migrations/20261211090000_propostas_prospeccao.sql` (catálogo, `clients.segment`, `clients_segment_tamanho`); `src/lib/segmentos.ts`; `src/components/clientes.tsx`.
+
+### RN-025 — Empresa em prospecção
+- **Objetivo:** separar quem já contratou de quem ainda está sendo conquistado, sem criar outro cadastro.
+- **Descrição:** a empresa em prospecção é um cliente com `prospect = true`, com a **necessidade** (o problema da empresa, até 1000 caracteres). Ela aparece em Clientes no filtro **Prospecção**; o filtro que se chamava "Ativos" passou a se chamar **"Clientes"** e **exclui** a prospecção. No Dashboard, "Clientes ativos" não conta a prospecção e mostra "N em prospecção". A empresa **vira cliente** sozinha quando um serviço dela fica ativo (proposta aceita ou serviço criado como contratado) ou manualmente, pelo menu ⋮ "Virar cliente (já contratou)". A ficha da empresa em prospecção mostra a necessidade, os botões de proposta sugeridos pelo segmento (RN-024) e o painel "Propostas em aberto". Não há limite de empresas em prospecção.
+- **Gatilho:** cadastro da empresa como prospecção; serviço do cliente passando a `active`; ação "Virar cliente (já contratou)".
+- **Entradas:** `prospect`, `need`, status dos serviços do cliente.
+- **Condições:** necessidade com até 1000 caracteres.
+- **Processamento:** a trigger `client_from_active_service` (após inserir ou atualizar `status` ou `client_id` em `services`) desmarca `prospect` quando o serviço fica `active`; o filtro e os contadores estão em `src/components/clientes.tsx` e `src/components/pages.tsx`.
+- **Saídas:** lista Prospecção, painel de necessidade e de propostas em aberto, contador no Dashboard.
+- **Exceções:** proposta ainda não aceita ou recusada não converte a empresa.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** nenhum direto; dá visibilidade ao funil de vendas do consultor.
+- **Impacto Operacional:** cadastro único do contato ao contrato.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261211090000_propostas_prospeccao.sql` (`clients.prospect`, `clients.need`, `client_from_active_service`); `src/components/clientes.tsx`; `src/components/pages.tsx`.
+
+### RN-026 — Proposta comercial
+- **Objetivo:** formalizar o que o químico propõe ao cliente e fazer da proposta aceita o próprio serviço.
+- **Descrição:** a proposta é um serviço antes do aceite. O status do serviço ganhou `proposal` (enviada, aguardando o cliente) e `declined` (recusada), além de `active`, `done` e `canceled`. Ela guarda o **escopo** (o que será entregue; obrigatório na proposta pela tela), as **condições**, a **validade** e as datas de proposta, aceite e recusa. O formulário "Novo serviço" pergunta se o serviço é **Contratado** ou **Proposta**; Serviços tem o filtro **Propostas** e o botão **Nova proposta**. As etapas podem ser montadas na proposta (é o roteiro proposto), mas só se marcam depois do aceite. A ficha da proposta oferece **Baixar PDF da proposta** (Cliente, Serviço, O que será entregue, Etapas, Prazo, Investimento, Condições, Validade e linha de aceite; as Observações internas não vão no PDF), **Cliente aceitou** e, no menu ⋮, Cliente recusou, Reabrir proposta, Editar e Excluir. **Contratado não volta a ser proposta.** No aceite o serviço fica ativo, grava `accepted_at` e, se a data de início prevista já passou, o início vira o dia do aceite. A proposta não entra nos totais do Dashboard. Proposta com validade nos próximos 7 dias (ou vencida, que é urgente) aparece em "O que fazer agora".
+- **Gatilho:** criação ou edição do serviço como proposta; aceite, recusa ou reabertura.
+- **Entradas:** cliente, tipo, escopo, etapas (opcionais), prazo, valor, condições e validade.
+- **Condições:** escopo preenchido para criar a proposta pela tela; limites de 4000 caracteres para o escopo e 2000 para as condições; cliente do mesmo escritório.
+- **Processamento:** a trigger `check_service` carimba `proposed_at`, `declined_at` e `accepted_at`, barra a volta de contratado para proposta e ajusta o início no aceite; `src/lib/proposta.ts` e `src/lib/proposta-pdf.ts` montam o texto e o PDF; `pendencias` em `src/lib/portal.ts` inclui a validade.
+- **Saídas:** PDF da proposta, serviço ativo no aceite, empresa convertida em cliente (RN-025) e avisos no Dashboard.
+- **Exceções:** "Este serviço já foi contratado: não volta a ser proposta."; proposta recusada pode ser reaberta.
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** o valor só entra nos totais de renda (RN-021) depois do aceite.
+- **Impacto Operacional:** do contato ao serviço no mesmo registro, com o lembrete das propostas que vencem.
+- **Impacto Regulatório:** nenhum; o PDF é um documento comercial do químico, não um documento oficial.
+- **Evidência:** `supabase/migrations/20261211090000_propostas_prospeccao.sql` (`services.status`, `scope`, `conditions`, `valid_until`, `proposed_at`, `accepted_at`, `declined_at`, `check_service`); `src/lib/proposta.ts`; `src/lib/proposta-pdf.ts`; `src/components/servicos.tsx`; `e2e/propostas-prospeccao.spec.ts`.
+
+### RN-027 — Proposta de RT
+- **Objetivo:** permitir propor a responsabilidade técnica como qualquer serviço, sem driblar a regra do CRQ.
+- **Descrição:** o tipo Responsabilidade técnica pode ser inserido como **proposta**; já a RT contratada continua nascendo só pelo formulário da RT (RN-022). A proposta de RT **não conta** no limite do CRQ (RN-001), porque ainda não existe a RT. Ao marcar "Cliente aceitou", a tela abre o formulário **"RT da proposta aceita"**, com o honorário e a empresa já preenchidos. Ao cadastrar a RT, a trigger `sync_rt_service` **reaproveita o serviço da proposta** (não cria outro e mantém o nome dado pelo químico). Só então valem o limite do CRQ e o prazo de 24 h para comunicar o início ao CRQ (RN-002).
+- **Gatilho:** aceite da proposta de RT; inserção da RT com o serviço da proposta.
+- **Entradas:** proposta de RT em aberto, dados da RT (documento, vigência, regional, honorário).
+- **Condições:** o serviço informado tem de ser do escritório, estar em `proposal` e ser do tipo de RT.
+- **Processamento:** `check_service` impede aceitar a proposta de RT por fora do formulário da RT; `sync_rt_service` atualiza a proposta com cliente, responsável, valor por mês, vigência e situação e a vincula à RT (1:1).
+- **Saídas:** RT cadastrada ligada ao serviço que era a proposta; erro se a proposta não existe ou já foi respondida.
+- **Exceções:** "Proposta de RT não encontrada ou já respondida."; "Para aceitar a proposta de RT, cadastre a RT pelo botão \"Cliente aceitou\"."; o limite do CRQ pode barrar o cadastro no aceite (a proposta continua em aberto).
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** o honorário só compõe o "Recorrente por mês" depois do cadastro da RT.
+- **Impacto Operacional:** a mesma proposta vira RT sem redigitar.
+- **Impacto Regulatório:** a regra do CRQ e a comunicação em 24 h passam a valer só no aceite, quando a RT existe de fato.
+- **Evidência:** `supabase/migrations/20261211090000_propostas_prospeccao.sql` (`check_service`, `sync_rt_service`); `src/components/modals.tsx` ("RT da proposta aceita"); `src/components/servicos.tsx`; `e2e/propostas-prospeccao.spec.ts`.
+
 ### Tabela-resumo das Regras de Negócio
 
 | ID | Nome | Área | Criticidade |
@@ -679,6 +748,10 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | RN-021 | Valor recorrente por mês × não recorrente em andamento | Financeiro / Métricas | Média |
 | RN-022 | A RT é um serviço | Domínio / Serviços | Alta |
 | RN-023 | A RT é só um tipo de serviço, sem destaque exclusivo na plataforma | Produto / Experiência | Média |
+| RN-024 | Catálogo de consultoria química e segmento do cliente | Domínio / Catálogo | Baixa |
+| RN-025 | Empresa em prospecção | Domínio / Cadastro | Média |
+| RN-026 | Proposta comercial | Domínio / Serviços | Alta |
+| RN-027 | Proposta de RT | Regulatória / Serviços | Alta |
 
 ---
 
@@ -818,6 +891,8 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Serviço | Item que o químico vende a um cliente (RT, consultoria mensal, licença sanitária, AFE, parecer, FDS etc.), declarado recorrente ou não recorrente, com etapas opcionais (RN-016). |
 | Etapa | Passo de um serviço, montado pelo químico; pode ficar travada, com motivo (RN-017). |
 | Recorrente × não recorrente | Recorrente: valor por mês, situação Ativo até Encerrado (a RT é um serviço recorrente). Não recorrente: valor do serviço inteiro, Em andamento até Concluído ou Cancelado (RN-016, RN-021). |
+| Prospecção | Empresa que o químico está conquistando e ainda não contratou; fica em Clientes, filtro Prospecção, e vira cliente quando um serviço dela fica ativo (RN-025). |
+| Proposta | Serviço antes do aceite do cliente, com escopo, valor, condições e validade; aceita, vira serviço ativo (RN-026). |
 | Regra do CRQ | Máximo de empresas com RT em vigor por químico (número configurável pelo superadmin), igual em todos os planos (RN-001). |
 | RBAC | Controle de acesso baseado em papéis. |
 | RLS | Row Level Security — isolamento de dados no Postgres por linha. |
@@ -841,6 +916,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Data | Mudança |
 |---|---|
+| 10/12/2026 | **Prospecção e proposta comercial** (curadoria de documentação, a partir de `supabase/migrations/20261211090000_propostas_prospeccao.sql`, `src/lib/segmentos.ts`, `src/lib/proposta.ts`, `src/components/servicos.tsx` e `src/components/clientes.tsx`; ainda não publicado em produção). **RN-024 a RN-027 novas** (catálogo de consultoria química e segmento, empresa em prospecção, proposta comercial, proposta de RT); RN-001 (proposta de RT não conta no limite), RN-015, RN-016, RN-020 e RN-021 ajustadas; §9, §13.11, §14 e glossário atualizados. |
 | 10/12/2026 | **A RT é só um tipo de serviço** (curadoria de documentação, a partir de `src/components/servicos.tsx`, `src/components/pages.tsx`, `src/components/layout.tsx`, `src/App.tsx` e `src/lib/rotas.ts`; decisão de produto de 10/12/2026: nada na plataforma dá destaque exclusivo à RT). **Nova RN-023.** Serviços vira uma lista única com filtros; saem a aba RT, o Quadro do CRQ (kanban), a coluna e o cartão de conformidade, o botão "Nova RT" e os cartões de RT do Dashboard; comunicação ao CRQ e Conformidade passam para a ficha do serviço da RT; o Dashboard fica por serviços ("O que fazer agora"). **RN-001:** o limite do CRQ aparece só no cadastro e na ficha da RT (saiu do menu lateral e do Dashboard) e o título deixa de trazer o número, que é configurável. **RN-009 e RN-022** ajustadas à nova tela. |
 | 10/12/2026 | **Modelo de clientes e serviços** (curadoria de documentação, a partir de `supabase/migrations/20261210100000_servicos.sql` e `src/components/servicos.tsx`; regra de produto definida em 10/12/2026). A palavra "projeto" sai do produto e do banco (`projects` → `services`, `project_stages` → `service_stages`, `project_id` → `service_id`). **RN-016 reescrita:** todo serviço é declarado recorrente (valor por mês; Ativo até Encerrado, pode reativar; fim do contrato opcional e sem alerta) ou não recorrente (valor do serviço inteiro; Em andamento até Concluído ou Cancelado); etapas opcionais; catálogo com `recurring` e `is_rt` (tipos "Responsabilidade técnica" e "Consultoria mensal"). **RN-018 ajustada:** conclusão só com todas as etapas feitas vale para o não recorrente. **RN-021 reescrita:** "Recorrente por mês" e "Em andamento" no Dashboard; Financeiro em recorrentes (RT inclusa), não recorrentes e avulsos. **RN-022 nova:** a RT é um serviço 1:1 mantido por gatilho. Menu do químico passa a Dashboard, Clientes, Serviços, Diário técnico, POPs, Financeiro (RT, Projetos e Conformidade viram parte de Serviços); ficha do cliente com abas Resumo, Serviços, Histórico, Documentos e IA do cliente. Código alterado e ainda não publicado. |
 | 10/12/2026 | **Portal do químico consultor** (curadoria de documentação, a partir das migrations `20261210090000` a `20261210090300` e do código de `src/` e `supabase/functions/`). **RN-001 reescrita:** deixa de ser limite do plano (RTs por químico, `enforce_active_rt_limit`, `plan_limits.rts_per_chemist`) e vira regra do CRQ por **empresas distintas**, igual em todos os planos, ajustável só pelo superadmin (`platform_settings.crq_max_active_rts`, trigger `rt_crq_limit`). **RN-012** passa a descrever que o plano limita só químicos e pedidos à IA. **Novas RN-015 a RN-021:** cliente, projeto e % concluído, etapas montadas pelo químico e trava com motivo, conclusão só com todas as etapas feitas, modelo de etapas do serviço, IA do cliente e da carteira, honorário por cliente e por serviço (RN-021, reescrita depois, ver entrada acima). Ajustados §1, §9, §10, §13 (novos 13.8 a 13.10), §14, §16, §18, §19, §20, §21, §24. A RN-001 já havia mudado em 08/12/2026 (limite por químico no banco) sem registro neste changelog. |
@@ -850,4 +926,4 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ---
 
-_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 10/12/2026, a RT como tipo de serviço, sem destaque exclusivo). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._
+_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 10/12/2026, prospecção e proposta comercial). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._

@@ -55,7 +55,8 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
   const ativos = projetos.filter((p) => p.status === "active");
   const recorrentes = rtsEmVigor.length + ativos.filter((p) => p.recorrente).length;
   const naoRecorrentes = ativos.filter((p) => !p.recorrente).length;
-  const clientesAtivos = clientes.filter((c) => c.ativo);
+  const clientesAtivos = clientes.filter((c) => c.ativo && !c.prospeccao);
+  const emProspeccao = clientes.filter((c) => c.ativo && c.prospeccao).length;
   const comServico = new Set([...rtsEmVigor.map((rt) => rt.clienteId), ...ativos.map((p) => p.clienteId)].filter(Boolean) as string[]);
   const semValor = resumo.rtsSemHonorario + ativos.filter((p) => p.recorrente && p.valor == null).length;
 
@@ -74,12 +75,12 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
   const ultimo = [...actions].sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""))[0];
 
   const stats = [
-    { label: "Clientes ativos", value: clientesAtivos.length, detail: `${comServico.size} com serviço ativo`, icon: Building2, tone: "blue" },
+    { label: "Clientes ativos", value: clientesAtivos.length, detail: `${comServico.size} com serviço ativo${emProspeccao ? ` · ${emProspeccao} em prospecção` : ""}`, icon: Building2, tone: "blue" },
     { label: "Serviços ativos", value: recorrentes + naoRecorrentes, detail: `${recorrentes} ${recorrentes === 1 ? "recorrente" : "recorrentes"} · ${naoRecorrentes} ${naoRecorrentes === 1 ? "não recorrente" : "não recorrentes"}`, icon: Briefcase, tone: "green" },
     { label: "Recorrente por mês", value: reais(resumo.recorrenteMensal), detail: semValor ? `${semValor} ${semValor === 1 ? "serviço" : "serviços"} sem valor informado` : `${recorrentes} ${recorrentes === 1 ? "serviço recorrente" : "serviços recorrentes"}`, icon: Repeat, tone: "blue" },
     { label: "Em andamento", value: reais(resumo.emAndamento), detail: [`${resumo.andamentoAtivos} ${resumo.andamentoAtivos === 1 ? "serviço não recorrente" : "serviços não recorrentes"}`, resumo.travados ? `${resumo.travados} ${resumo.travados === 1 ? "travado" : "travados"}` : null, resumo.atrasados ? `${resumo.atrasados} ${resumo.atrasados === 1 ? "atrasado" : "atrasados"}` : null].filter(Boolean).join(" · "), icon: Hourglass, tone: "amber" },
   ];
-  const ICONE = { travado: AlertTriangle, crq: Send, etapa: CalendarClock, prazo: CalendarClock, termino: CalendarClock } as const;
+  const ICONE = { travado: AlertTriangle, crq: Send, etapa: CalendarClock, prazo: CalendarClock, termino: CalendarClock, proposta: FileText } as const;
   return (
     <>
       <section className="stat-grid">
@@ -90,7 +91,7 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
       </section>
       <section className="dashboard-grid">
         <article className="panel attention-panel dash-fazer">
-          <PanelHeader title="O que fazer agora" subtitle="Travados, comunicação ao CRQ, prazos da semana e o que termina em 30 dias" />
+          <PanelHeader title="O que fazer agora" subtitle="Travados, comunicação ao CRQ, prazos da semana, propostas sem resposta e o que termina em 30 dias" />
           <div className="attention-list">
             {fazer.length === 0 && <p className="dash-vazio">Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.</p>}
             {fazer.slice(0, 8).map((item) => {

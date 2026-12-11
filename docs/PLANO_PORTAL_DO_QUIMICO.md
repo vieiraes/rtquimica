@@ -1,7 +1,7 @@
 # Plano: RTQuímico como portal do químico consultor
 
 > Tipo: plano de refatoração de produto
-> Status: **implementado no código em 10/12/2026 (fases 1 a 5 e a IA da carteira da fase 6); pendências na seção 10. Modelo de serviços (seção 4.4) aplicado em 10/12/2026: a palavra "projeto" saiu do produto e do banco**
+> Status: **implementado no código em 10/12/2026 (fases 1 a 5 e a IA da carteira da fase 6); pendências na seção 10. Modelo de serviços (seção 4.4) aplicado em 10/12/2026: a palavra "projeto" saiu do produto e do banco. Prospecção e proposta comercial (seção 4.5) implementadas no código em 11/12/2026, ainda não publicadas**
 > Data: 10/12/2026 (atualizado em 10/12/2026 com o que foi entregue; decisão de produto do mesmo dia: a RT é apenas um tipo de serviço e nada na plataforma dá destaque exclusivo a ela)
 > Board: `docs/BOARD_PLANO_PORTAL_DO_QUIMICO.md`
 > Fonte das regras de domínio: validação com químico consultor do mercado e regras de produto definidas em 10/12/2026. Não há dados de pessoas nem material de conversas neste repositório, que é público.
@@ -12,7 +12,7 @@
 
 O RTQuímico foi feito como **sistema de RT**. A validação com um químico consultor do mercado mostrou que a RT é só uma das frentes do consultor: ele vende vários **serviços** ao mesmo cliente.
 
-- **RT:** o contrato de responsabilidade técnica, com honorário mensal e vigência. O CRQ permite ser RT de **até 6 empresas**.
+- **RT:** o contrato de responsabilidade técnica, com honorário mensal e vigência. O CRQ limita de quantas empresas ele pode ser RT ao mesmo tempo (limite configurável).
 - **Outros serviços:** licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço, piscina, consultoria mensal, entre outros. Uns são **recorrentes** (valor por mês), outros **não recorrentes** (valor do serviço inteiro; são mais curtos, exigem mais documentação e são os mais difíceis de controlar). Podem andar por **etapas** e **travar** em alguma delas.
 
 Hoje esse químico controla cada cliente com **um agente de IA genérico por empresa**: alimenta o agente com as informações e pergunta "em que etapa está?" e "quanto falta?". Essa é a dor a resolver e o diferencial do produto.
@@ -23,7 +23,7 @@ Hoje esse químico controla cada cliente com **um agente de IA genérico por emp
 
 | # | Decisão |
 |---|---|
-| D1 | **Duas regras de limite, separadas.** Regra do CRQ: até 6 empresas com RT em vigor por químico, em todos os planos, número ajustável pelo superadmin. Limite do plano: só químicos no escritório e pedidos à IA por mês (clientes e serviços não têm limite). |
+| D1 | **Duas regras de limite, separadas.** Regra do CRQ: até N empresas com RT em vigor por químico, em todos os planos, número ajustável pelo superadmin. Limite do plano: só químicos no escritório e pedidos à IA por mês (clientes e serviços não têm limite). |
 | D2 | **Refatoração ampla é permitida.** Os dados de produção são de demonstração e teste. Mesmo assim, as migrations convertem o que existe (é barato) e não apagam contas. |
 | D3 | **O químico monta as etapas** de cada serviço e pode salvar como modelo do serviço. A plataforma não inventa etapas de AFE, licença etc. Quando o químico consultor mandar as etapas típicas, elas viram o modelo padrão (a tabela já aceita modelo da plataforma; falta a tela, ver seção 10). |
 | D4 | **Plano escrito antes do código**, em fases pequenas, cada uma com testes. |
@@ -37,7 +37,7 @@ O que não muda: a stack (Supabase + Firebase Hosting), o modelo de escritório 
 
 | Tema | Antes | Situação hoje |
 |---|---|---|
-| Limite de RT | Trigger contava **RTs em vigor por químico** (ativas + pendentes) com o número vindo do plano (`plan_limits.rts_per_chemist`, 6 no Profissional). A Ajuda dizia "não é regra do CRQ". | **Resolvido.** Regra do CRQ por empresas, fora do plano (migration `20261210090100_regra_crq.sql`). |
+| Limite de RT | Trigger contava **RTs em vigor por químico** (ativas + pendentes) com o número vindo do plano (`plan_limits.rts_per_chemist`). A Ajuda dizia "não é regra do CRQ". | **Resolvido.** Regra do CRQ por empresas, fora do plano (migration `20261210090100_regra_crq.sql`). |
 | Cliente | Não existia. A empresa era texto dentro da RT. | **Resolvido.** Tabela `clients` e tela Clientes. |
 | Serviço / etapa | Não existia. | **Resolvido.** `service_types`, `services` (criada como `projects`), `service_stages`, tela Serviços. |
 | Documentos e diário | `documents` e `technical_actions` exigiam `rt_id`. | **Resolvido.** `rt_id` opcional; `client_id` obrigatório; `service_id` opcional. |
@@ -70,7 +70,7 @@ tenants (escritório) ─┬─ profiles (químicos: titular e equipe)
                       └─ service_stage_templates (modelos de etapas salvos pelo escritório)
 
 service_types (catálogo): tenant_id nulo = catálogo da plataforma (superadmin); com tenant_id = serviço próprio do escritório
-platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_active_rts = 6)
+platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_active_rts)
 ```
 
 ### 4.1 Tabelas novas
@@ -81,12 +81,12 @@ platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_a
 
 **`service_types`** (`20261210090200_projetos.sql`): catálogo configurável (ganhou `recurring` e `is_rt` na seção 4.4).
 - `tenant_id` (nulo = da plataforma), `name`, `description`, `active`, `sort_order`.
-- Carga inicial da plataforma: Licença sanitária, AFE Anvisa, Parecer técnico, Elaboração de FDS, Água de poço, Piscina, Outro serviço.
+- Carga inicial da plataforma: Licença sanitária, AFE Anvisa, Parecer técnico, Elaboração de FDS, Água de poço, Piscina, Outro serviço. Em 11/12/2026 (seção 4.5): "Elaboração de FDS" virou "Elaboração e revisão de FDS" e entraram Regularização no CRQ, Produtos controlados, GHS e rotulagem, Elaboração de POP, Treinamento, Diagnóstico técnico, Transporte de produtos químicos e Consultoria técnica (todos não recorrentes, sem etapas prontas).
 - O escritório cria serviço próprio pela tela de novo serviço (`src/lib/portal-dados.ts`).
 - ~~A RT não entra no catálogo.~~ Substituído em 10/12/2026 (seção 4.4): a RT entra no catálogo como o tipo "Responsabilidade técnica" e continua com as regras próprias (TRT/ART/CRT, comunicação ao CRQ em 24 h, limite do CRQ) em `technical_responsibilities`.
 
 **`services`** (criada como `projects`): um serviço de um cliente.
-- `tenant_id`, `client_id`, `service_type_id`, `user_id` (químico responsável), `title`, `status` (`active` | `done` | `canceled`), `price_cents`, `billing_note` (texto livre), `start_date`, `due_date`, `done_at`, `canceled_at`, `notes`.
+- `tenant_id`, `client_id`, `service_type_id`, `user_id` (químico responsável), `title`, `status` (`active` | `done` | `canceled`; em 11/12/2026 ganhou `proposal` e `declined`, seção 4.5), `price_cents`, `billing_note` (texto livre), `start_date`, `due_date`, `done_at`, `canceled_at`, `notes`.
 - **Travado** e **% concluído** não são digitados: vêm das etapas (4.3).
 
 **`service_stages`** (criada como `project_stages`): etapas do serviço.
@@ -96,7 +96,7 @@ platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_a
 - `tenant_id` (nulo = modelo padrão da plataforma), `service_type_id`, `stages` (jsonb: lista de nomes em ordem, de 1 a 40), um modelo por escritório e serviço.
 - Ao criar um serviço, o químico escolhe o serviço. Se houver modelo (do escritório, ou o padrão da plataforma), as etapas vêm preenchidas e ele edita. Se não houver, cria as dele e pode marcar "guardar estas etapas como modelo deste serviço" (também no menu ⋮ da ficha do serviço).
 
-**`platform_settings`** (`20261210090100_regra_crq.sql`): chave e valor, só o superadmin altera e todos leem. Primeira chave: `crq_max_active_rts = 6`.
+**`platform_settings`** (`20261210090100_regra_crq.sql`): chave e valor, só o superadmin altera e todos leem. Primeira chave: `crq_max_active_rts`.
 
 **`ai_messages`** (`20261210090300_ia_cliente.sql`): histórico da conversa com a IA por químico e cliente (`client_id` nulo = conversa da carteira). Pessoal: cada químico lê e apaga só a sua; só a função `ia` (service role) grava.
 
@@ -129,6 +129,9 @@ platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_a
 | PQ-R7 | A IA só responde com base nos dados do escritório (cliente, RTs, serviços, etapas, histórico, documentos, financeiro do cliente) e não inventa regra, prazo nem exigência de órgão. O contexto é montado **no servidor**: o navegador manda só o `client_id` e a pergunta. | Implementado (`supabase/functions/_shared/ia-cliente.ts`, `prepararConversa` em `supabase/functions/ia/index.ts`) |
 | PQ-R9 | **Todo serviço é recorrente ou não** (`services.recurring`). Recorrente: valor por mês; situação Ativo até Encerrado, pode reativar; fim do contrato opcional, só mostrado, sem alerta. Não recorrente: valor do serviço inteiro; Em andamento até Concluído (só com todas as etapas concluídas) ou Cancelado. O tipo do catálogo define o padrão (`service_types.recurring`) e o serviço pode mudar ao ser criado. | Implementado (migration `20261210100000_servicos.sql`) |
 | PQ-R10 | **A RT é um serviço.** Cada RT tem `service_id` 1:1 e o gatilho `sync_rt_service` cria e mantém o serviço (cliente, honorário → valor por mês, vigência, situação). Os dados da RT só mudam pelo formulário da RT (Editar RT / Encerrar RT); do serviço, só o nome é editável. Honorário da RT segue opcional. O limite do CRQ (PQ-R1) continua valendo só para a RT. | Implementado (`check_service`, `sync_rt_service`) |
+| PQ-R11 | **Empresa em prospecção** é um cliente com `prospect = true`; vira cliente sozinha quando um serviço dela fica ativo ou por "Virar cliente (já contratou)". Fora do total "Clientes ativos" e do filtro "Clientes". | Implementado (gatilho `client_from_active_service`) |
+| PQ-R12 | **Proposta é o serviço antes do aceite** (`proposal`, `declined`). Contratado não volta a proposta; no aceite `accepted_at` = agora e o início vira hoje se a data prevista já passou; etapas podem ser montadas na proposta, mas só se marcam depois do aceite. Proposta não entra nos totais do Dashboard. | Implementado (`check_service`, `src/lib/portal.ts`) |
+| PQ-R13 | **Proposta de RT** não conta no limite do CRQ. No aceite abre o formulário da RT; ao cadastrar a RT, `sync_rt_service` reaproveita o serviço da proposta. Só então valem o limite e o prazo de 24 h de comunicação ao CRQ. | Implementado (`check_service`, `sync_rt_service`) |
 | PQ-R8 | Toda tabela nova tem RLS por escritório. A equipe vê os clientes do escritório e o superadmin não abre dados do químico. | Implementado nas migrations |
 
 ### 4.4 Clientes e serviços (migration `20261210100000_servicos.sql`, 10/12/2026)
@@ -146,15 +149,29 @@ Regra de produto definida em 10/12/2026: o químico cadastra o **cliente** e cri
 | Painel e Financeiro | Dashboard por serviços: Clientes ativos, Serviços ativos, "Recorrente por mês" e "Em andamento" (sem cartões de RT). Financeiro: recebimentos classificados em recorrentes (RT inclusa), não recorrentes e avulsos. |
 | Ficha do cliente | Abas Resumo, Serviços, Histórico, Documentos e IA do cliente (a aba RT foi absorvida por Serviços). |
 
+### 4.5 Prospecção e proposta comercial (migration `20261211090000_propostas_prospeccao.sql`, 11/12/2026)
+
+Do contato ao serviço: o químico anota a empresa em prospecção, faz a proposta e, quando o cliente aceita, a proposta vira o serviço ativo.
+
+| Tema | Como ficou |
+|---|---|
+| Catálogo | "Elaboração de FDS" virou "Elaboração e revisão de FDS". Tipos globais novos, não recorrentes e sem etapas prontas: Regularização no CRQ, Produtos controlados, GHS e rotulagem, Elaboração de POP, Treinamento, Diagnóstico técnico, Transporte de produtos químicos e Consultoria técnica. |
+| Segmento | `clients.segment` (texto livre, até 80). As sugestões de segmento e o mapa segmento → serviços sugeridos ficam em `src/lib/segmentos.ts`: só sugestão, só tipos ativos do catálogo. |
+| Prospecção | `clients.prospect` (boolean) e `clients.need` (necessidade, até 1000). Fica em Clientes, filtro **Prospecção**; o filtro "Ativos" passou a se chamar **"Clientes"** e exclui a prospecção. Vira cliente quando um serviço dela fica ativo (gatilho `client_from_active_service`) ou pelo menu ⋮ "Virar cliente (já contratou)". |
+| Proposta | `services.status` ganhou `proposal` e `declined`; colunas `scope` (o que será entregue; obrigatório na proposta pela tela), `conditions`, `valid_until`, `proposed_at`, `accepted_at`, `declined_at`. Regras no `check_service` (PQ-R12). |
+| Proposta de RT | Permitida como proposta; fora da sincronização, o tipo RT só se insere como proposta. Não conta no limite do CRQ; no aceite abre "RT da proposta aceita" e `sync_rt_service` reaproveita o serviço (PQ-R13). |
+| PDF | "Baixar PDF da proposta" (`src/lib/proposta.ts` e `src/lib/proposta-pdf.ts`): Cliente, Serviço, O que será entregue, Etapas, Prazo, Investimento, Condições, Validade e linha de aceite. As Observações não vão no PDF. |
+| IA | `supabase/functions/_shared/ia-cliente.ts` passa a conhecer segmento, prospecção, necessidade e propostas (escopo, condições, validade). |
+
 ## 5. Telas (como ficaram)
 
 Seguem as regras do projeto: ações de linha no menu ⋮, conferência no celular, referência de ferramentas de mercado antes de codar e nada de "cara de IA".
 
 **Menu do químico:** Dashboard · Clientes · Serviços · Diário técnico · Biblioteca de POPs · Financeiro · Radar · Ajuda (+ Equipe, Assinatura e Perfil). A RT e a Conformidade vivem na ficha do serviço da RT (seção 4.4). O rótulo continua **"Dashboard"** (o plano previa renomear para "Painel"; não foi feito).
 
-1. **Dashboard** (`src/components/pages.tsx`), por serviços: cartões Clientes ativos, Serviços ativos (X recorrentes · Y não recorrentes), "Recorrente por mês" e "Em andamento"; lista única "O que fazer agora" (serviços travados, comunicação pendente ao CRQ, etapas e prazos da semana, contratos e vigências que terminam em 30 dias); "Serviços por tipo", "Honorários" e "Diário técnico". Saíram os cartões de RT (Empresas com RT, Conformidade média, Vencem em 30 dias), o donut da carteira de RTs, o painel de vencimentos de RT e o painel "Serviços travados" separado; o limite do CRQ não aparece mais aqui.
-2. **Clientes** (`src/components/clientes.tsx`): lista com busca. Na ficha, as abas **Resumo**, **Serviços**, **Histórico**, **Documentos** e **IA do cliente**.
-3. **Serviços** (`src/components/servicos.tsx`): uma lista só (`/servicos`), sem aba RT nem visões Lista/Quadro/Conformidade. Filtros de situação (Ativos, Travados, Concluídos e encerrados, Cancelados, Todos), de tipo e de recorrência, busca por serviço, cliente ou tipo, e barra de % nos que têm etapas. A RT aparece como uma linha de serviço (tipo Responsabilidade técnica, recorrente, com documento e o chip "CRQ: comunicar início/encerramento/comunicado"). O menu ⋮ da linha mostra o cliente no rótulo ("Mais detalhes: Cliente · Título"). Ficha do serviço (`/servicos?id=`): etapas em lista ordenada (marcar, travar com motivo, renomear, mover para cima ou para baixo, adicionar), histórico, documentos e valor. Botão da **IA da carteira** na lista. (Não há filtro por responsável.)
+1. **Dashboard** (`src/components/pages.tsx`), por serviços: cartões Clientes ativos, Serviços ativos (X recorrentes · Y não recorrentes), "Recorrente por mês" e "Em andamento"; lista única "O que fazer agora" (serviços travados, comunicação pendente ao CRQ, etapas e prazos da semana, contratos e vigências que terminam em 30 dias e propostas com a validade na semana, vencida = urgente); "Clientes ativos" não conta a prospecção e mostra "N em prospecção", e proposta não entra nos totais; "Serviços por tipo", "Honorários" e "Diário técnico". Saíram os cartões de RT (Empresas com RT, Conformidade média, Vencem em 30 dias), o donut da carteira de RTs, o painel de vencimentos de RT e o painel "Serviços travados" separado; o limite do CRQ não aparece mais aqui.
+2. **Clientes** (`src/components/clientes.tsx`): lista com busca e filtros Clientes, Prospecção, Com RT e Desativados. A empresa em prospecção tem na ficha o painel com a necessidade e os botões "Propor <serviço>" sugeridos pelo segmento, além do painel "Propostas em aberto"; o menu ⋮ traz "Virar cliente (já contratou)". Na ficha, as abas **Resumo**, **Serviços**, **Histórico**, **Documentos** e **IA do cliente**.
+3. **Serviços** (`src/components/servicos.tsx`): uma lista só (`/servicos`), sem aba RT nem visões Lista/Quadro/Conformidade. Filtros de situação (Ativos, Propostas, Travados, Concluídos e encerrados, Cancelados, Todos), botão "Nova proposta" e, no "Novo serviço", a escolha Contratado/Proposta. Na ficha da proposta: "Baixar PDF da proposta", "Cliente aceitou" e, no menu ⋮, Cliente recusou, Reabrir proposta, Editar e Excluir. Também há filtros de tipo e de recorrência, busca por serviço, cliente ou tipo, e barra de % nos que têm etapas. A RT aparece como uma linha de serviço (tipo Responsabilidade técnica, recorrente, com documento e o chip "CRQ: comunicar início/encerramento/comunicado"). O menu ⋮ da linha mostra o cliente no rótulo ("Mais detalhes: Cliente · Título"). Ficha do serviço (`/servicos?id=`): etapas em lista ordenada (marcar, travar com motivo, renomear, mover para cima ou para baixo, adicionar), histórico, documentos e valor. Botão da **IA da carteira** na lista. (Não há filtro por responsável.)
 4. **RT** (ficha do serviço da RT, `/servicos?id=`, `src/components/servicos.tsx`): painel "Responsabilidade técnica" (documento, regional, vigência, honorário e a linha "Regra do CRQ: Você é RT de X de Y empresas que o CRQ permite"), painel "Comunicação ao CRQ" com Início e Encerramento e os botões "Comunicar início" e "Comunicar encerramento", e o bloco de Conformidade (sem seletor de empresa; some quando a RT está encerrada). O menu ⋮ (lista e ficha) mantém Comunicação ao CRQ, desfazer, Editar RT, Encerrar RT e Desfazer encerramento. O Quadro do CRQ (kanban de arrastar cartões) foi removido. O cadastro é por "Novo serviço" → Serviço "Responsabilidade técnica (RT)" → "Continuar no formulário da RT" (o campo Cliente oferece "Empresa nova (cadastrar pelo CNPJ)"); tem o honorário mensal (opcional) e a nota "Regra do CRQ: você é RT de X de Y empresas ao mesmo tempo.". Editar RT e Encerrar RT são o único caminho para mudar os dados que o serviço da RT espelha.
 5. **Financeiro** (`src/components/financeiro.tsx`): o honorário é lançado para um cliente e, a escolher, a RT, um serviço recorrente, um não recorrente ou "outro serviço deste cliente" (avulso). "Recebido no ano" separa recorrentes (RT inclusa), não recorrentes e avulsos.
 6. **Busca geral do topo** (`src/components/busca-geral.tsx`): acha clientes e serviços; a RT aparece no grupo "Serviços" e abre a ficha do serviço dela.
@@ -165,6 +182,7 @@ Seguem as regras do projeto: ações de linha no menu ⋮, conferência no celul
 - **IA do cliente** (`cliente_conversar`): o servidor monta o contexto do cliente (dados, RTs, serviços com etapas e bloqueios, últimos registros do histórico, documentos, financeiro) e a conversa fica salva por químico e cliente (aba "IA do cliente"). Prompt e modelo configuráveis na aba IA da gestão, como as outras operações.
   - Exemplos: "O que falta no parecer?", "Em que etapa está a AFE?", "Resume o que fiz neste cliente em novembro."
 - **IA da carteira** (`carteira_conversar`): a pergunta sem cliente usa um resumo dos serviços (a RT inclusa) do químico. Aberta pela lista de Serviços.
+- As duas IAs sabem o segmento, se a empresa está em prospecção, a necessidade e as propostas (escopo, condições e validade).
 - **Depois:** ler o conteúdo dos PDFs anexados (hoje a IA vê só o nome do arquivo).
 
 ## 7. Fases de entrega
@@ -180,9 +198,10 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 | 5 | **IA do cliente** (aba IA na ficha). | Entregue |
 | 6 | **IA da carteira** + posicionamento "portal do químico". | Entregue: IA da carteira e posicionamento da landing, do login e do SEO para o químico consultor (o nome RTQuímico fica até a troca de marca) |
 | 7 | **Clientes e serviços (10/12/2026):** renomeia projeto → serviço, todo serviço recorrente ou não, RT como serviço (`sync_rt_service`), menu e rotas novos, catálogo com `recurring` e `is_rt`. Seção 4.4. | Entregue no código; falta publicar |
+| 8 | **Prospecção e proposta comercial (11/12/2026):** segmento, empresa em prospecção, proposta com PDF e aceite, proposta de RT, catálogo ampliado, IA e Ajuda. Seção 4.5. | Entregue no código; falta publicar |
 | depois | Convite somente leitura para o cliente, central de FDS (`PLANO_IMPLEMENTACAO_FISPQ.md`), IA lendo PDFs, nome definitivo. | Aberto |
 
-**Testes que cobrem a entrega:** `src/lib/portal.test.ts`, `src/lib/ia-cliente.test.ts`, `src/lib/planos.test.ts` (Vitest); `e2e/clientes-servicos.spec.ts`, `e2e/limite-rts.spec.ts`, `e2e/planos-limites.spec.ts`, `e2e/regressao-financeiro.spec.ts` (Playwright). **Ajuda:** `src/lib/ajuda/clientes-servicos.ts`.
+**Testes que cobrem a entrega:** `src/lib/portal.test.ts`, `src/lib/ia-cliente.test.ts`, `src/lib/proposta.test.ts`, `src/lib/planos.test.ts` (Vitest); `e2e/clientes-servicos.spec.ts`, `e2e/propostas-prospeccao.spec.ts`, `e2e/limite-rts.spec.ts`, `e2e/planos-limites.spec.ts`, `e2e/regressao-financeiro.spec.ts` (Playwright). **Ajuda:** `src/lib/ajuda/clientes-servicos.ts` (tópico "propostas").
 
 ## 8. Riscos
 
@@ -200,7 +219,7 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 **Para o químico consultor:**
 2. Lista completa de serviços que um químico oferece.
 3. Etapas típicas de cada serviço (viram os modelos padrão).
-4. O limite de 6 empresas vale igual em todos os CRQs regionais? Uma empresa pode ter mais de um RT ao mesmo tempo? (Hoje o produto conta empresas distintas: duas RTs da mesma empresa contam uma vez.)
+4. O limite de empresas do CRQ vale igual em todos os CRQs regionais? Uma empresa pode ter mais de um RT ao mesmo tempo? (Hoje o produto conta empresas distintas: duas RTs da mesma empresa contam uma vez.)
 5. ~~Há serviço recorrente além da RT?~~ **Decidido em 10/12/2026:** todo serviço é declarado recorrente ou não (seção 4.4); "Consultoria mensal" nasce como tipo recorrente da plataforma.
 6. Como se cobra o serviço não recorrente: valor fechado, por etapa, por hora? Há sinal na entrada?
 7. Há prazos e renovações (licença sanitária, AFE) que a plataforma deve alertar? Com quanta antecedência?

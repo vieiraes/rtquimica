@@ -110,6 +110,9 @@ export function mapCliente(row: Record<string, unknown>): Cliente {
     contatoCelular: (row.contact_phone as string | null) ?? null,
     contatoEmail: (row.contact_email as string | null) ?? null,
     observacoes: (row.notes as string | null) ?? null,
+    segmento: (row.segment as string | null) ?? null,
+    prospeccao: row.prospect === true,
+    necessidade: (row.need as string | null) ?? null,
     ativo: row.active !== false,
     criadoEm: row.created_at as string,
   };
@@ -169,6 +172,12 @@ export function mapProjeto(row: Record<string, unknown>): Projeto {
     concluidoEm: (row.done_at as string | null) ?? null,
     canceladoEm: (row.canceled_at as string | null) ?? null,
     observacoes: (row.notes as string | null) ?? null,
+    escopo: (row.scope as string | null) ?? null,
+    condicoes: (row.conditions as string | null) ?? null,
+    validade: (row.valid_until as string | null) ?? null,
+    propostaEm: (row.proposed_at as string | null) ?? null,
+    aceitaEm: (row.accepted_at as string | null) ?? null,
+    recusadaEm: (row.declined_at as string | null) ?? null,
     criadoEm: row.created_at as string,
     etapas: etapas.sort((a, b) => a.posicao - b.posicao),
   };

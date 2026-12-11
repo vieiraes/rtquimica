@@ -1,6 +1,8 @@
 // Clientes: o centro do portal do químico. Cada cliente reúne os serviços que o químico vendeu a ele (a RT é um deles),
 // o histórico (diário), os documentos e uma IA que conhece aquele cliente. A ficha abre em /clientes?id=.
-import { ArrowLeft, Briefcase, Building2, MessageSquareText, Plus, Search } from "lucide-react";
+// Empresa em prospecção (ainda não contratou) fica na mesma tela, no filtro Prospecção, com a necessidade dela e os
+// serviços que o segmento costuma contratar; vira cliente quando uma proposta é aceita (ou pelo menu ⋮).
+import { ArrowLeft, Briefcase, Building2, FileText, MessageSquareText, Plus, Search, Target } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { abrirFicha, termoDaUrl, useIdDaUrl } from "../lib/rotas";
 import { consultarCnpj, cnpjValido, formatarCnpj } from "../lib/cnpj";
@@ -11,17 +13,18 @@ import { Empty, Field, MenuAcoes, Modal } from "./primitives";
 import { LinkWhatsapp } from "./whatsapp";
 import { ConversaIa } from "./conversa-ia";
 import { DocumentosCliente } from "./documentos-cliente";
-import { ServicosDoCliente } from "./servicos";
+import { ServicosDoCliente, type OpcoesNovoServico } from "./servicos";
+import { SEGMENTOS, servicosSugeridos } from "../lib/segmentos";
 import type { Cliente, ClientePayload, Page, Projeto, RT, TechnicalAction } from "../types";
 
 const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 export interface AcoesCliente {
-  onNovoServico: (clienteId: string) => void;
+  onNovoServico: (clienteId: string, opcoes?: OpcoesNovoServico) => void;
   onRegistrar: (clienteId: string, projetoId?: string | null, rtId?: string | number | null) => void;
 }
 
-type Filtro = "ativos" | "rt" | "desativados";
+type Filtro = "ativos" | "prospeccao" | "rt" | "desativados";
 
 export function Clientes({ portal, rts, actions, tenantId, userId, acoes, onNavigate, showToast }: {
   portal: Portal;
@@ -34,14 +37,14 @@ export function Clientes({ portal, rts, actions, tenantId, userId, acoes, onNavi
   showToast: (m: string) => void;
 }) {
   const id = useIdDaUrl();
-  const [editando, setEditando] = useState<Cliente | "novo" | null>(null);
+  const [editando, setEditando] = useState<Cliente | "novo" | "nova-prospeccao" | null>(null);
   const aberto = id ? portal.clientes.find((c) => c.id === id) : undefined;
 
   const salvar = async (dados: ClientePayload) => {
-    const atual = editando && editando !== "novo" ? editando : null;
+    const atual = editando && typeof editando !== "string" ? editando : null;
     const c = await portal.salvarCliente(dados, atual?.id);
     setEditando(null);
-    showToast(atual ? "Cliente atualizado." : "Cliente cadastrado.");
+    showToast(atual ? (dados.prospeccao ? "Empresa atualizada." : "Cliente atualizado.") : dados.prospeccao ? "Empresa cadastrada em prospecção." : "Cliente cadastrado.");
     if (!atual) abrirFicha("clientes", c.id);
   };
 
@@ -52,31 +55,35 @@ export function Clientes({ portal, rts, actions, tenantId, userId, acoes, onNavi
       ) : id && !portal.carregando ? (
         <article className="panel"><Empty title="Cliente não encontrado" text="Ele pode ter sido excluído. Volte para a lista de clientes." /><p className="pq-centro"><button className="button secondary" onClick={() => abrirFicha("clientes", null)}><ArrowLeft size={16} /> Voltar para Clientes</button></p></article>
       ) : (
-        <ListaClientes portal={portal} rts={rts} onNovo={() => setEditando("novo")} onEditar={setEditando} acoes={acoes} showToast={showToast} />
+        <ListaClientes portal={portal} rts={rts} onNovo={(prospeccao) => setEditando(prospeccao ? "nova-prospeccao" : "novo")} onEditar={setEditando} acoes={acoes} showToast={showToast} />
       )}
-      {editando && <ClienteModal cliente={editando === "novo" ? null : editando} onClose={() => setEditando(null)} onSave={salvar} />}
+      {editando && <ClienteModal cliente={typeof editando === "string" ? null : editando} prospeccaoInicial={editando === "nova-prospeccao"} onClose={() => setEditando(null)} onSave={salvar} />}
     </>
   );
 }
 
-function ListaClientes({ portal, rts, onNovo, onEditar, acoes, showToast }: { portal: Portal; rts: RT[]; onNovo: () => void; onEditar: (c: Cliente) => void; acoes: AcoesCliente; showToast: (m: string) => void }) {
+function ListaClientes({ portal, rts, onNovo, onEditar, acoes, showToast }: { portal: Portal; rts: RT[]; onNovo: (prospeccao: boolean) => void; onEditar: (c: Cliente) => void; acoes: AcoesCliente; showToast: (m: string) => void }) {
   const [busca, setBusca] = useState(termoDaUrl);
   const [filtro, setFiltro] = useState<Filtro>("ativos");
   const rtsDe = (id: string) => rts.filter((rt) => rt.clienteId === id && rtEmVigor(rt));
   const outros = semRt(portal.projetos, portal.servicos);
   const servicosDe = (id: string) => outros.filter((p) => p.clienteId === id && p.status === "active");
+  const propostasDe = (id: string) => portal.projetos.filter((p) => p.clienteId === id && p.status === "proposal");
   const termo = busca.trim().toLowerCase();
   const digitos = termo.replace(/[^0-9a-z]/g, "");
   const lista = portal.clientes
-    .filter((c) => filtro === "desativados" ? !c.ativo : c.ativo)
+    .filter((c) => filtro === "desativados" ? !c.ativo : c.ativo && c.prospeccao === (filtro === "prospeccao"))
     .filter((c) => filtro !== "rt" || rtsDe(c.id).length > 0)
-    .filter((c) => !termo || [c.nome, c.nomeFantasia, c.cidade, c.atividade, c.contatoNome].some((t) => t?.toLowerCase().includes(termo)) || (digitos.length >= 3 && (c.documento ?? "").toLowerCase().includes(digitos)))
+    .filter((c) => !termo || [c.nome, c.nomeFantasia, c.cidade, c.atividade, c.contatoNome, c.segmento].some((t) => t?.toLowerCase().includes(termo)) || (digitos.length >= 3 && (c.documento ?? "").toLowerCase().includes(digitos)))
     .sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b), "pt-BR"));
 
   const excluir = async (c: Cliente) => {
     if (rts.some((rt) => rt.clienteId === c.id)) { showToast("Este cliente tem RT. Encerre a RT e desative o cliente em vez de excluir."); return; }
     if (!window.confirm(`Excluir ${nomeCliente(c)}? Os serviços, o histórico e os documentos dele também são apagados, sem volta.`)) return;
     try { await portal.excluirCliente(c.id); showToast("Cliente excluído."); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui excluir."); }
+  };
+  const virar = async (c: Cliente) => {
+    try { await portal.virarCliente(c.id); showToast(`${nomeCliente(c)} agora é cliente.`); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui mudar."); }
   };
   const ativar = async (c: Cliente, ativo: boolean) => {
     try { await portal.ativarCliente(c.id, ativo); showToast(ativo ? "Cliente reativado." : "Cliente desativado: ele sai das listas, e os dados ficam guardados."); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui mudar."); }
@@ -87,29 +94,44 @@ function ListaClientes({ portal, rts, onNovo, onEditar, acoes, showToast }: { po
       <div className="toolbar">
         <div className="search-field"><Search size={18} /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por nome, CNPJ, cidade..." aria-label="Buscar cliente" /></div>
         <div className="filter-tabs">
-          {([["ativos", "Ativos"], ["rt", "Com RT"], ["desativados", "Desativados"]] as Array<[Filtro, string]>).map(([f, rotulo]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{rotulo}</button>)}
+          {([["ativos", "Clientes"], ["prospeccao", "Prospecção"], ["rt", "Com RT"], ["desativados", "Desativados"]] as Array<[Filtro, string]>).map(([f, rotulo]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{rotulo}{f === "prospeccao" && <small> {portal.clientes.filter((c) => c.ativo && c.prospeccao).length}</small>}</button>)}
         </div>
-        <button className="button primary" onClick={onNovo}><Plus size={17} /> Novo cliente</button>
+        {filtro === "prospeccao"
+          ? <button className="button primary" onClick={() => onNovo(true)}><Plus size={17} /> Nova empresa em prospecção</button>
+          : <button className="button primary" onClick={() => onNovo(false)}><Plus size={17} /> Novo cliente</button>}
       </div>
       <div className="pq-tabela pq-tabela-clientes" role="table" aria-label="Clientes">
-        <div className="pq-cabeca" role="row"><span role="columnheader">Cliente</span><span role="columnheader">RT</span><span role="columnheader">Outros serviços</span><span role="columnheader">Cidade</span><span /></div>
+        {filtro === "prospeccao"
+          ? <div className="pq-cabeca" role="row"><span role="columnheader">Empresa</span><span role="columnheader">Necessidade</span><span role="columnheader">Propostas</span><span role="columnheader">Cidade</span><span /></div>
+          : <div className="pq-cabeca" role="row"><span role="columnheader">Cliente</span><span role="columnheader">RT</span><span role="columnheader">Outros serviços</span><span role="columnheader">Cidade</span><span /></div>}
         {lista.map((c) => {
           const emVigor = rtsDe(c.id);
           const ativos = servicosDe(c.id);
+          const propostas = propostasDe(c.id);
           const travados = ativos.filter((p) => etapaTravada(p)).length;
           return (
             <div className="pq-linha" role="row" key={c.id}>
               <button type="button" className="pq-nome" onClick={() => abrirFicha("clientes", c.id)}>
                 <span className="company-logo">{nomeCliente(c).slice(0, 2).toUpperCase()}</span>
-                <span><b>{nomeCliente(c)}</b><small>{c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : c.atividade ?? ""}{c.documento ? ` · ${formatarDocumento(c.documento)}` : ""}</small></span>
+                <span><b>{nomeCliente(c)}</b><small>{[c.segmento, c.nomeFantasia && c.nomeFantasia !== c.nome ? c.nome : c.segmento ? null : c.atividade, c.documento ? formatarDocumento(c.documento) : null].filter(Boolean).join(" · ")}</small></span>
               </button>
+              {c.prospeccao ? (
+                <>
+                  <span role="cell" data-rotulo="Necessidade">{c.necessidade ? <small className="pq-necessidade">{c.necessidade}</small> : <small className="pq-fraco">Não anotada</small>}</span>
+                  <span role="cell" data-rotulo="Propostas">{propostas.length ? <span className="status pq-sit-proposta">{propostas.length === 1 ? "1 em aberto" : `${propostas.length} em aberto`}</span> : <small className="pq-fraco">Nenhuma</small>}</span>
+                </>
+              ) : (<>
               <span role="cell" data-rotulo="RT">{emVigor.length ? <span className="status ativa">{emVigor.length === 1 ? "RT em vigor" : `${emVigor.length} RTs`}</span> : <small className="pq-fraco">Sem RT</small>}</span>
               <span role="cell" data-rotulo="Outros serviços">{ativos.length ? <>{ativos.length} {ativos.length === 1 ? "ativo" : "ativos"}{travados > 0 && <span className="status atrasado pq-mini">{travados} {travados === 1 ? "travado" : "travados"}</span>}</> : <small className="pq-fraco">Nenhum</small>}</span>
+              </>)}
               <span role="cell" data-rotulo="Cidade">{c.cidade ? `${c.cidade}${c.uf ? `/${c.uf}` : ""}` : "—"}</span>
               <MenuAcoes rotulo={nomeCliente(c)} acoes={[
                 { texto: "Abrir ficha", fazer: () => abrirFicha("clientes", c.id) },
-                { texto: "Editar cliente", fazer: () => onEditar(c) },
-                { texto: "Novo serviço", fazer: () => acoes.onNovoServico(c.id) },
+                { texto: c.prospeccao ? "Editar empresa" : "Editar cliente", fazer: () => onEditar(c) },
+                { texto: "Nova proposta", fazer: () => acoes.onNovoServico(c.id, { proposta: true }) },
+                ...(c.prospeccao
+                  ? [{ texto: "Virar cliente (já contratou)", fazer: () => void virar(c) }]
+                  : [{ texto: "Novo serviço", fazer: () => acoes.onNovoServico(c.id) }]),
                 { texto: "Registrar no histórico", fazer: () => acoes.onRegistrar(c.id) },
                 c.ativo ? { texto: "Desativar cliente", fazer: () => void ativar(c, false) } : { texto: "Reativar cliente", fazer: () => void ativar(c, true) },
                 { texto: "Excluir cliente", perigo: true, fazer: () => void excluir(c) },
@@ -118,7 +140,9 @@ function ListaClientes({ portal, rts, onNovo, onEditar, acoes, showToast }: { po
           );
         })}
       </div>
-      {lista.length === 0 && <Empty title={portal.carregando ? "Carregando clientes..." : "Nenhum cliente encontrado"} text={portal.clientes.length ? "Ajuste a busca ou o filtro." : "Cadastre o primeiro em \"Novo cliente\". Quem já tem RT entra aqui sozinho."} />}
+      {lista.length === 0 && (filtro === "prospeccao"
+        ? <Empty title={portal.carregando ? "Carregando..." : "Nenhuma empresa em prospecção"} text="Anote aqui a empresa que ainda não contratou e o problema dela (licença pendente, exigência de um cliente, fiscalização). Depois, faça a proposta." />
+        : <Empty title={portal.carregando ? "Carregando clientes..." : "Nenhum cliente encontrado"} text={portal.clientes.length ? "Ajuste a busca ou o filtro." : "Cadastre o primeiro em \"Novo cliente\". Quem já tem RT entra aqui sozinho."} />)}
     </article>
   );
 }
@@ -138,6 +162,9 @@ function FichaCliente({ cliente, portal, rts, actions, tenantId, userId, acoes, 
   const resumo = resumoServicos(rtsDoCliente, projetos);
   const nServicos = projetos.length + rtsDoCliente.length;
   const nome = nomeCliente(cliente);
+  const propostas = todosOsServicos.filter((p) => p.status === "proposal");
+  const sugeridos = servicosSugeridos(cliente.segmento, portal.servicos);
+  const virar = () => void portal.virarCliente(cliente.id).then(() => showToast(`${nome} agora é cliente.`), (e) => showToast(e instanceof Error ? e.message : "Não consegui mudar."));
   const abas: Array<[Aba, string, number | null]> = [["resumo", "Resumo", null], ["servicos", "Serviços", nServicos], ["historico", "Histórico", historico.length], ["documentos", "Documentos", null], ["ia", "IA do cliente", null]];
 
   return (
@@ -147,18 +174,23 @@ function FichaCliente({ cliente, portal, rts, actions, tenantId, userId, acoes, 
         <div className="pq-ficha-titulo">
           <span className="company-logo grande">{nome.slice(0, 2).toUpperCase()}</span>
           <div>
-            <h2>{nome}{!cliente.ativo && <span className="status neutro pq-mini">Desativado</span>}</h2>
-            <p>{[cliente.nomeFantasia && cliente.nomeFantasia !== cliente.nome ? cliente.nome : null, cliente.documento ? `${cliente.tipoDocumento === "cpf" ? "CPF" : "CNPJ"} ${formatarDocumento(cliente.documento)}` : null, cliente.atividade, cliente.cidade ? `${cliente.cidade}${cliente.uf ? `/${cliente.uf}` : ""}` : null].filter(Boolean).join(" · ")}</p>
+            <h2>{nome}{cliente.prospeccao && <span className="status pq-sit-proposta pq-mini">Em prospecção</span>}{!cliente.ativo && <span className="status neutro pq-mini">Desativado</span>}</h2>
+            <p>{[cliente.segmento, cliente.nomeFantasia && cliente.nomeFantasia !== cliente.nome ? cliente.nome : null, cliente.documento ? `${cliente.tipoDocumento === "cpf" ? "CPF" : "CNPJ"} ${formatarDocumento(cliente.documento)}` : null, cliente.atividade, cliente.cidade ? `${cliente.cidade}${cliente.uf ? `/${cliente.uf}` : ""}` : null].filter(Boolean).join(" · ")}</p>
             {(cliente.contatoNome || cliente.contatoCelular || cliente.contatoEmail) && (
               <p className="pq-contato">Contato: {cliente.contatoNome ?? ""}{cliente.contatoCelular && <> · {formatarCelular(cliente.contatoCelular)} <LinkWhatsapp celular={cliente.contatoCelular} nome={cliente.contatoNome ?? nome} /></>}{cliente.contatoEmail && <> · <a href={`mailto:${cliente.contatoEmail}`}>{cliente.contatoEmail}</a></>}</p>
             )}
           </div>
         </div>
         <div className="pq-ficha-acoes">
-          <button className="button primary" onClick={() => acoes.onNovoServico(cliente.id)}><Plus size={16} /> Novo serviço</button>
+          {cliente.prospeccao
+            ? <button className="button primary" onClick={() => acoes.onNovoServico(cliente.id, { proposta: true })}><FileText size={16} /> Nova proposta</button>
+            : <button className="button primary" onClick={() => acoes.onNovoServico(cliente.id)}><Plus size={16} /> Novo serviço</button>}
           <button className="button secondary" onClick={() => acoes.onRegistrar(cliente.id)}><MessageSquareText size={16} /> Registrar no histórico</button>
           <MenuAcoes rotulo={nome} acoes={[
-            { texto: "Editar cliente", fazer: onEditar },
+            { texto: cliente.prospeccao ? "Editar empresa" : "Editar cliente", fazer: onEditar },
+            ...(cliente.prospeccao
+              ? [{ texto: "Virar cliente (já contratou)", fazer: virar }, { texto: "Novo serviço (já contratado)", fazer: () => acoes.onNovoServico(cliente.id) }]
+              : [{ texto: "Nova proposta", fazer: () => acoes.onNovoServico(cliente.id, { proposta: true }) }]),
             cliente.ativo ? { texto: "Desativar cliente", fazer: () => void portal.ativarCliente(cliente.id, false).then(() => showToast("Cliente desativado.")) } : { texto: "Reativar cliente", fazer: () => void portal.ativarCliente(cliente.id, true).then(() => showToast("Cliente reativado.")) },
           ]} />
         </div>
@@ -170,15 +202,47 @@ function FichaCliente({ cliente, portal, rts, actions, tenantId, userId, acoes, 
 
       {aba === "resumo" && (
         <section className="pq-resumo">
-          <div className="renda-grid">
+          {cliente.prospeccao && (
+            <article className="panel pq-pad pq-prospeccao" aria-label="Prospecção">
+              <h2 className="pq-h2"><Target size={18} /> Em prospecção</h2>
+              <p className="pq-obs">{cliente.necessidade?.trim() || "Anote a necessidade da empresa em Editar empresa: licença pendente, exigência de um cliente, fiscalização, documentação técnica."}</p>
+              {sugeridos.length > 0 && (
+                <>
+                  <p className="pq-nota">Serviços que empresas de {cliente.segmento?.toLowerCase()} costumam contratar. É só sugestão: confira as exigências do caso e as suas atribuições no CRQ.</p>
+                  <div className="pq-sugeridos">
+                    {sugeridos.map((t) => <button key={t.id} type="button" className="button secondary" onClick={() => acoes.onNovoServico(cliente.id, { proposta: true, servicoId: t.id })}><FileText size={15} /> Propor {t.nome.toLowerCase().startsWith("responsabilidade") ? "RT" : t.nome}</button>)}
+                  </div>
+                </>
+              )}
+              {!cliente.segmento && <p className="pq-nota">Informe o segmento em Editar empresa para ver os serviços que esse tipo de empresa costuma contratar.</p>}
+            </article>
+          )}
+          {propostas.length > 0 && (
+            <article className="panel">
+              <header className="panel-header"><div><h2>Propostas em aberto</h2><p>Aguardando a resposta do cliente</p></div></header>
+              <ul className="pq-projetos-curtos">
+                {propostas.map((p) => (
+                  <li key={p.id}><button type="button" onClick={() => abrirFicha("servicos", p.id)}>
+                    <span className="pq-pc-titulo"><b>{p.titulo}</b><small>{portal.servicos.find((s) => s.id === p.servicoId)?.nome ?? "Serviço"}{p.recorrente ? " · recorrente" : ""}</small></span>
+                    <span className="pq-pc-etapa"><small>{p.validade ? `Válida até ${p.validade.slice(8, 10)}/${p.validade.slice(5, 7)}/${p.validade.slice(0, 4)}` : "Sem validade"}</small></span>
+                    <span className="pq-pc-pct">{p.valor != null ? <b>{reais(p.valor)}{p.recorrente && <small>/mês</small>}</b> : <small className="pq-fraco">A combinar</small>}</span>
+                    <span className="status pq-sit-proposta">Proposta</span>
+                  </button></li>
+                ))}
+              </ul>
+            </article>
+          )}
+          {!cliente.prospeccao && <div className="renda-grid">
             <article className="panel renda-card fixa"><span>Recorrente por mês</span><strong>{reais(resumo.recorrenteMensal)}<small> /mês</small></strong><small>{[rtsDoCliente.filter(rtEmVigor).length ? `${rtsDoCliente.filter(rtEmVigor).length} RT em vigor` : null, resumo.recorrentesAtivos ? `${resumo.recorrentesAtivos} ${resumo.recorrentesAtivos === 1 ? "outro recorrente" : "outros recorrentes"}` : null].filter(Boolean).join(" · ") || "Nenhum serviço recorrente ativo"}</small></article>
             <article className="panel renda-card variavel"><span>Em andamento</span><strong>{reais(resumo.emAndamento)}</strong><small>{resumo.andamentoAtivos} {resumo.andamentoAtivos === 1 ? "serviço não recorrente" : "serviços não recorrentes"}{resumo.travados ? ` · ${resumo.travados} travado` : ""}</small></article>
-          </div>
-          <article className="panel">
-            <header className="panel-header"><div><h2>Serviços ativos</h2><p>Onde está cada um e o que travou</p></div></header>
-            <ServicosDoCliente portal={portal} rts={rts} clienteId={cliente.id} onNavigate={onNavigate} soAtivos />
-            <p className="pq-pad"><button type="button" className="link-botao" onClick={() => acoes.onNovoServico(cliente.id)}>Novo serviço para {nome}</button></p>
-          </article>
+          </div>}
+          {!cliente.prospeccao && (
+            <article className="panel">
+              <header className="panel-header"><div><h2>Serviços ativos</h2><p>Onde está cada um e o que travou</p></div></header>
+              <ServicosDoCliente portal={portal} rts={rts} clienteId={cliente.id} onNavigate={onNavigate} soAtivos />
+              <p className="pq-pad"><button type="button" className="link-botao" onClick={() => acoes.onNovoServico(cliente.id)}>Novo serviço para {nome}</button></p>
+            </article>
+          )}
           <article className="panel">
             <header className="panel-header"><div><h2>Últimos registros</h2><p>Do histórico deste cliente</p></div></header>
             {historico.length === 0 ? <p className="dash-vazio pq-pad">Nada registrado ainda.</p> : <Historico itens={historico.slice(0, 3)} projetos={todosOsServicos} />}
@@ -229,7 +293,10 @@ function Historico({ itens, projetos }: { itens: TechnicalAction[]; projetos: Pr
 }
 
 /** Cadastro e edição do cliente. Com CNPJ completo e válido, busca a empresa na Receita e preenche o que achar. */
-function ClienteModal({ cliente, onClose, onSave }: { cliente: Cliente | null; onClose: () => void; onSave: (dados: ClientePayload) => Promise<void> }) {
+function ClienteModal({ cliente, prospeccaoInicial = false, onClose, onSave }: { cliente: Cliente | null; prospeccaoInicial?: boolean; onClose: () => void; onSave: (dados: ClientePayload) => Promise<void> }) {
+  const [prospeccao, setProspeccao] = useState(cliente?.prospeccao ?? prospeccaoInicial);
+  const [segmento, setSegmento] = useState(cliente?.segmento ?? "");
+  const [necessidade, setNecessidade] = useState(cliente?.necessidade ?? "");
   const [tipo, setTipo] = useState<Cliente["tipoDocumento"]>(cliente?.tipoDocumento ?? "cnpj");
   const [documento, setDocumento] = useState(cliente?.documento ? (cliente.tipoDocumento === "cnpj" ? formatarCnpj(cliente.documento) : formatarDocumento(cliente.documento)) : "");
   const [nome, setNome] = useState(cliente?.nome ?? "");
@@ -283,6 +350,7 @@ function ClienteModal({ cliente, onClose, onSave }: { cliente: Cliente | null; o
       await onSave({
         tipoDocumento: tipo, documento: tipo === "none" ? null : bruto, nome, nomeFantasia: fantasia || null, cnae: cnae || null, atividade: atividade || null,
         cidade: cidade || null, uf: uf || null, contatoNome: contatoNome || null, contatoCelular: cel && cel.ok ? cel.valor : null, contatoEmail: email || null, observacoes: obs || null,
+        segmento: segmento.trim() || null, prospeccao, necessidade: necessidade.trim() || null,
       });
     } catch (x) {
       setErro(x instanceof Error ? x.message : "Não consegui salvar.");
@@ -292,7 +360,11 @@ function ClienteModal({ cliente, onClose, onSave }: { cliente: Cliente | null; o
   };
 
   return (
-    <Modal title={cliente ? "Editar cliente" : "Novo cliente"} subtitle={cliente ? "Os dados aparecem na ficha e servem de contexto para a IA." : "Empresa ou pessoa que você atende. Com CNPJ, o resto é preenchido sozinho."} onClose={onClose}>
+    <Modal
+      title={cliente ? (cliente.prospeccao ? "Editar empresa" : "Editar cliente") : prospeccao ? "Nova empresa em prospecção" : "Novo cliente"}
+      subtitle={cliente ? "Os dados aparecem na ficha e servem de contexto para a IA." : prospeccao ? "Empresa que ainda não contratou. Anote o problema dela para fazer a proposta certa." : "Empresa ou pessoa que você atende. Com CNPJ, o resto é preenchido sozinho."}
+      onClose={onClose}
+    >
       <form onSubmit={submit}>
         <div className="form-grid">
           <Field label="Tipo de documento">
@@ -306,6 +378,7 @@ function ClienteModal({ cliente, onClose, onSave }: { cliente: Cliente | null; o
         <div className="form-grid">
           <Field label={tipo === "cpf" ? "Nome" : "Razão social"}><input value={nome} onChange={(e) => setNome(e.target.value)} required /></Field>
           <Field label="Nome fantasia (como você chama)"><input value={fantasia} onChange={(e) => setFantasia(e.target.value)} placeholder="Ex.: Transportadora Rota Sul" /></Field>
+          <Field label="Segmento"><input list="segmentos-sugeridos" value={segmento} onChange={(e) => setSegmento(e.target.value)} maxLength={80} placeholder="Ex.: Transportadora" /></Field>
           <Field label="Atividade"><input value={atividade} onChange={(e) => setAtividade(e.target.value)} placeholder="Ex.: Transporte rodoviário de carga" /></Field>
           <Field label="Cidade"><input value={cidade} onChange={(e) => setCidade(e.target.value)} /></Field>
           <Field label="UF"><input value={uf} maxLength={2} onChange={(e) => setUf(e.target.value.toUpperCase())} placeholder="SP" /></Field>
@@ -313,9 +386,17 @@ function ClienteModal({ cliente, onClose, onSave }: { cliente: Cliente | null; o
           <Field label="Celular do contato (WhatsApp)"><input inputMode="tel" value={celular} onChange={(e) => setCelular(e.target.value)} placeholder="(11) 90000-0000" /></Field>
           <Field label="E-mail do contato"><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
         </div>
+        <datalist id="segmentos-sugeridos">{SEGMENTOS.map((sg) => <option key={sg} value={sg} />)}</datalist>
+        {(!cliente || cliente.prospeccao) && (
+          <label className="caixa-marcar">
+            <input type="checkbox" checked={prospeccao} onChange={(e) => setProspeccao(e.target.checked)} />
+            <span><b>Em prospecção</b>{prospeccao ? "Ainda não contratou: fica no filtro Prospecção até aceitar uma proposta." : "Desmarcado: já é cliente."}</span>
+          </label>
+        )}
+        {prospeccao && <Field label="Necessidade da empresa"><textarea rows={2} value={necessidade} onChange={(e) => setNecessidade(e.target.value)} maxLength={1000} placeholder="Ex.: licença sanitária vencida; o cliente dela exige FDS dos produtos; recebeu fiscalização" /></Field>}
         <Field label="Observações"><textarea rows={3} value={obs} onChange={(e) => setObs(e.target.value)} placeholder="O que você precisa lembrar sobre este cliente. A IA também lê." /></Field>
         {erro && <p className="campo-erro" role="alert">{erro}</p>}
-        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}><Building2 size={16} /> {salvando ? "Salvando..." : cliente ? "Salvar alterações" : "Cadastrar cliente"}</button></footer>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando}><Building2 size={16} /> {salvando ? "Salvando..." : cliente ? "Salvar alterações" : prospeccao ? "Cadastrar empresa" : "Cadastrar cliente"}</button></footer>
       </form>
     </Modal>
   );

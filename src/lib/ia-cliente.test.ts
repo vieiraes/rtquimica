@@ -86,6 +86,35 @@ describe("IA do cliente: contexto", () => {
   });
 });
 
+describe("IA do cliente: prospecção e proposta", () => {
+  it("diz que a empresa ainda não contratou, a necessidade, o segmento e a proposta em aberto (a de RT inclusa)", () => {
+    const proposta: LinhaProjeto = {
+      id: "p9", client_id: CLIENTE, title: "Responsabilidade técnica: Condomínio", status: "proposal", price_cents: 90000, start_date: "2026-12-13",
+      servico: "Responsabilidade técnica", recurring: true, ehRt: true, scope: "Visita mensal com análise da água", valid_until: "2026-12-30",
+    };
+    const texto = contextoDoCliente({
+      cliente: { name: "Condomínio Parque das Águas", segment: "Piscina e condomínio", prospect: true, need: "A vigilância pediu RT para a piscina." },
+      rts: [], projetos: [proposta], acoes: [], documentos: [], financeiro: [], hoje,
+    });
+    expect(texto).toContain("segmento: Piscina e condomínio");
+    expect(texto).toContain("EMPRESA EM PROSPECÇÃO: ainda não contratou nenhum serviço. Necessidade anotada: A vigilância pediu RT para a piscina.");
+    expect(texto).toContain("PROPOSTA enviada, aguardando o cliente aceitar (ainda não contratado)");
+    expect(texto).toContain("Proposta válida até 30/12/2026.");
+    expect(texto).toContain("O que será entregue: Visita mensal com análise da água");
+  });
+
+  it("na carteira, a empresa em prospecção aparece marcada, com a proposta", () => {
+    const texto = contextoDaCarteira({
+      clientes: [{ id: CLIENTE, name: "Limpa Bem", segment: "Saneantes e produtos de limpeza", prospect: true, need: "Precisa de AFE." }],
+      rts: [],
+      projetos: [{ id: "p8", client_id: CLIENTE, title: "AFE Anvisa: Limpa Bem", status: "proposal", start_date: "2026-12-17", servico: "AFE Anvisa", price_cents: 520000 }],
+      hoje,
+    });
+    expect(texto).toContain("EMPRESA EM PROSPECÇÃO Limpa Bem [Saneantes e produtos de limpeza] Necessidade: Precisa de AFE.");
+    expect(texto).toContain("AFE Anvisa: Limpa Bem");
+  });
+});
+
 describe("IA do cliente: prompt e resposta", () => {
   it("manda os dados e a pergunta delimitados, com as últimas trocas no meio", () => {
     const anteriores = Array.from({ length: 10 }, (_, i) => ({ role: (i % 2 ? "assistant" : "user") as "user" | "assistant", content: `m${i}` }));

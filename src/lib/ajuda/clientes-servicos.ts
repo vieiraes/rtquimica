@@ -11,7 +11,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
     resumo:
       "Cada empresa (ou pessoa) que você atende tem uma ficha com os serviços que você vendeu a ela (a RT inclusa), o histórico, os documentos e a IA daquele cliente. Cadastre o cliente uma vez e use em tudo.",
     pagina: "clientes",
-    palavras: ["cliente", "empresa", "carteira", "ficha", "cnpj", "cpf", "contato", "whatsapp", "documento", "arquivo", "pdf", "desativar", "excluir", "serviço", "servico"],
+    palavras: ["cliente", "empresa", "carteira", "ficha", "cnpj", "cpf", "contato", "whatsapp", "documento", "arquivo", "pdf", "desativar", "excluir", "serviço", "servico", "segmento", "prospecção", "prospeccao"],
     blocos: [
       {
         tipo: "texto",
@@ -37,6 +37,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
           ["Tipo de documento", "CNPJ, CPF ou Sem documento. O mesmo CNPJ ou CPF não entra duas vezes no escritório.", "CNPJ (empresa)"],
           ["Nome", "Razão social ou nome da pessoa", "Transportadora Rota Sul Ltda"],
           ["Nome fantasia (como você chama)", "O nome que aparece nas listas", "Rota Sul"],
+          ["Segmento", "O tipo de empresa. Escolha uma das sugestões (aparecem ao digitar) ou escreva o seu. Numa empresa em prospecção, o segmento traz os serviços que esse tipo de empresa costuma contratar.", "Saneantes e produtos de limpeza"],
           ["Atividade", "O ramo do cliente; vem do CNAE do CNPJ", "Transporte rodoviário de carga"],
           ["Cidade e UF", "Onde o cliente fica", "Campinas / SP"],
           ["Nome do contato, Celular do contato (WhatsApp), E-mail do contato", "Com quem você fala no cliente", "Marta, (19) 98888-0000"],
@@ -58,7 +59,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "No alto da ficha ficam os botões **Novo serviço** e **Registrar no histórico** e o menu ⋮ com **Editar cliente** e **Desativar cliente**.",
+          "No alto da ficha ficam os botões **Novo serviço** e **Registrar no histórico** e o menu ⋮ com **Editar cliente**, **Nova proposta** e **Desativar cliente**. Numa empresa em prospecção, o botão principal é **Nova proposta** (veja “Prospecção e proposta comercial”).",
       },
       {
         tipo: "passos",
@@ -83,11 +84,13 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
         titulo: "A lista de clientes e o menu ⋮ de cada linha",
         colunas: ["Item", "O que faz"],
         linhas: [
-          ["Filtros **Ativos**, **Com RT** e **Desativados**", "Mostram os clientes ativos, só os que têm RT ou os desativados. A busca **Buscar por nome, CNPJ, cidade...** acha por nome, CNPJ ou cidade."],
-          ["Colunas **Cliente**, **RT**, **Outros serviços** e **Cidade**", "Quem é o cliente, se tem RT em vigor, quantos outros serviços ele tem e onde fica."],
+          ["Filtros **Clientes**, **Prospecção**, **Com RT** e **Desativados**", "Mostram os clientes ativos (sem as empresas em prospecção), as empresas em prospecção, só os que têm RT ou os desativados. A busca **Buscar por nome, CNPJ, cidade...** acha por nome, CNPJ ou cidade."],
+          ["Colunas **Cliente**, **RT**, **Outros serviços** e **Cidade**", "Quem é o cliente (com o segmento embaixo), se tem RT em vigor, quantos outros serviços ele tem e onde fica. No filtro **Prospecção**, as colunas são **Empresa**, **Necessidade**, **Propostas** (quantas em aberto) e **Cidade**."],
           ["**Abrir ficha**", "Abre a ficha do cliente (o mesmo que clicar no nome)."],
-          ["**Editar cliente**", "Muda os dados do cadastro e o contato."],
-          ["**Novo serviço**", "Abre o formulário **Novo serviço** com o cliente já escolhido."],
+          ["**Editar cliente** (ou **Editar empresa**, em prospecção)", "Muda os dados do cadastro e o contato."],
+          ["**Nova proposta**", "Abre o formulário **Nova proposta** com o cliente já escolhido."],
+          ["**Novo serviço**", "Só em cliente. Abre o formulário **Novo serviço** com o cliente já escolhido."],
+          ["**Virar cliente (já contratou)**", "Só em empresa em prospecção. Passa a empresa para cliente sem precisar de proposta (por exemplo, fechou por telefone)."],
           ["**Registrar no histórico**", "Abre o registro do diário já com este cliente."],
           ["**Desativar cliente** / **Reativar cliente**", "Desativado sai das listas; os dados ficam guardados e dá para reativar."],
           ["**Excluir cliente**", "Só em cliente sem RT. Apaga o cliente, os serviços e os documentos dele, sem volta."],
@@ -118,6 +121,135 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         pergunta: "Cliente conta no limite do CRQ?",
         resposta: "Só se tiver RT em vigor com você. Clientes só com outros serviços, ou sem nada, não contam.",
+      },
+    ],
+  },
+
+  {
+    id: "propostas",
+    grupo: "carteira",
+    titulo: "Prospecção e proposta comercial: da empresa interessada ao serviço contratado",
+    resumo:
+      "Anote a empresa que ainda não contratou e o problema dela, faça a proposta com o que será entregue, o valor, as condições e a validade, baixe o PDF para mandar e, quando o cliente responder, marque se aceitou ou recusou.",
+    pagina: "clientes",
+    palavras: ["proposta", "orçamento", "orcamento", "prospecção", "prospeccao", "prospect", "lead", "segmento", "necessidade", "aceitou", "recusou", "pdf", "escopo", "validade", "comercial", "venda"],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "Toda venda começa antes do contrato: a empresa tem um problema (uma licença pendente, uma exigência de um cliente dela, uma fiscalização) e você faz uma proposta. No RTQuímico, a empresa que ainda não contratou fica em **Clientes**, no filtro **Prospecção**. A proposta é um serviço na situação **Proposta**: ela tem o mesmo cliente, tipo, valor e etapas de um serviço, mais o que será entregue, as condições e a validade. Quando o cliente aceita, a proposta vira o serviço ativo, sem digitar nada de novo, e a empresa passa a cliente.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Anotar uma empresa em prospecção",
+        passos: [
+          "No menu lateral, clique em **Clientes** e depois no filtro **Prospecção**.",
+          "Clique em **Nova empresa em prospecção**. A caixa **Em prospecção** já vem marcada.",
+          "Preencha o CNPJ (ou escolha **Sem documento**), o nome e o **Segmento** (por exemplo, **Saneantes e produtos de limpeza**).",
+          "Em **Necessidade da empresa**, escreva o problema dela: é o que vai guiar a proposta.",
+          "Clique em **Cadastrar empresa**. A ficha abre com o painel **Em prospecção**.",
+        ],
+      },
+      {
+        tipo: "tela",
+        imagem: "prospeccao",
+        legenda: "A ficha de uma empresa em prospecção, na aba Resumo. Olhe o painel Em prospecção com a necessidade e os botões Propor (os serviços que o segmento costuma contratar) e, abaixo, o painel Propostas em aberto.",
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**Os serviços sugeridos.** Com o segmento preenchido, o painel **Em prospecção** mostra os serviços que esse tipo de empresa costuma contratar, cada um num botão **Propor <serviço>** (por exemplo, **Propor AFE Anvisa** numa empresa de saneantes). É só sugestão, para não esquecer nada na conversa: confira as exigências do caso e as suas atribuições no CRQ.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Fazer a proposta",
+        passos: [
+          "Na ficha da empresa, clique em **Nova proposta** ou num dos botões **Propor <serviço>**. Também dá para começar em **Serviços**, botão **Nova proposta**, ou no **Novo serviço**, escolhendo **Proposta** no alto.",
+          "Confira **Cliente** e **Serviço** (no botão **Propor**, o serviço já vem escolhido) e o **Nome do serviço**.",
+          "Em **O que será entregue**, escreva uma entrega por linha. É a parte principal do PDF.",
+          "Preencha o valor, **Como vai cobrar (opcional)**, **Início** (o início previsto) e o prazo ou o fim do contrato.",
+          "Em **Proposta válida até (opcional)**, ponha a data limite para o cliente responder.",
+          "Em **Condições (opcional)**, escreva o que está incluído e o que não está (taxas dos órgãos, deslocamento, visitas).",
+          "Se quiser, escreva as **Etapas**: elas vão no PDF como o roteiro do trabalho.",
+          "Clique em **Criar proposta**. A ficha da proposta abre.",
+        ],
+      },
+      {
+        tipo: "tela",
+        imagem: "nova-proposta",
+        legenda: "A janela Nova proposta, aberta pelo botão Propor GHS e rotulagem. Olhe a escolha Contratado ou Proposta no alto, o campo O que será entregue, as Condições e a Proposta válida até.",
+      },
+      {
+        tipo: "tabela",
+        titulo: "O que a proposta tem a mais que um serviço",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["O que será entregue", "Uma entrega por linha. Obrigatório na proposta.", "Levantamento dos documentos / Petição de AFE na Anvisa / Acompanhamento até a publicação"],
+          ["Condições (opcional)", "O que está incluído e o que fica por conta do cliente", "Taxas da Anvisa por conta do cliente. Visitas na fábrica incluídas."],
+          ["Proposta válida até (opcional)", "Até quando o cliente pode aceitar. Perto de vencer, a proposta aparece em **O que fazer agora**, no Dashboard.", "30/12/2026"],
+        ],
+      },
+      {
+        tipo: "tela",
+        imagem: "proposta-ficha",
+        legenda: "A ficha de uma proposta. Olhe a etiqueta Proposta, a linha com a data, a validade e o início previsto, os botões Baixar PDF da proposta e Cliente aceitou e o painel Proposta comercial.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Mandar o PDF e registrar a resposta",
+        passos: [
+          "Na ficha da proposta, clique em **Baixar PDF da proposta**. O PDF sai com os seus dados (nome e CRQ), o cliente, o serviço, o que será entregue, as etapas, o prazo, o valor, as condições, a validade e a linha para o aceite. As **Observações** não vão no PDF.",
+          "Mande o PDF ao cliente (e-mail ou WhatsApp). Se quiser, registre o envio no histórico: menu ⋮, **Registrar no histórico**.",
+          "Cliente aceitou: clique em **Cliente aceitou** e confirme. A proposta vira serviço **Ativo** (ou **Em andamento**), o início passa a ser hoje se a data prevista já passou e a empresa sai da prospecção.",
+          "Cliente recusou: menu ⋮, **Cliente recusou**. A proposta fica como **Recusada** no filtro **Propostas**. Se ele mudar de ideia, menu ⋮, **Reabrir proposta**.",
+        ],
+      },
+      {
+        tipo: "texto",
+        texto:
+          "**A proposta de RT.** Dá para propor a responsabilidade técnica como qualquer serviço: em **Serviço**, escolha **Responsabilidade técnica (RT)** com **Proposta** marcada (ou clique em **Propor RT**). Ela é recorrente, com o honorário por mês, e **não conta no limite do CRQ** enquanto é proposta. Quando o cliente aceita, o botão **Cliente aceitou** abre a janela **RT da proposta aceita**, já com a empresa e o honorário: complete o documento e a vigência e clique em **Cadastrar RT**. Só aí a RT passa a contar no limite e o prazo de 24 h para comunicar o início ao CRQ começa. O serviço da proposta vira o serviço da RT (não nasce outro).",
+      },
+      {
+        tipo: "tabela",
+        titulo: "Onde as propostas aparecem",
+        colunas: ["Lugar", "O que mostra"],
+        linhas: [
+          ["**Serviços**, filtro **Propostas**", "As propostas em aberto (**Proposta**, “Aguardando o cliente”) e as recusadas, com a validade na coluna **Prazo**."],
+          ["Ficha do cliente, painel **Propostas em aberto**", "As propostas que esperam resposta desse cliente."],
+          ["**Dashboard**, **O que fazer agora**", "Propostas sem resposta com a validade nos próximos dias; vencida aparece como urgente."],
+          ["Dashboard, cartão **Clientes ativos**", "Conta só os clientes; as empresas em prospecção aparecem à parte, em “N em prospecção”."],
+          ["**IA do cliente**", "A IA sabe que a empresa está em prospecção, a necessidade dela e as propostas em aberto: dá para pedir um rascunho de mensagem ou o que falta perguntar."],
+        ],
+      },
+      {
+        tipo: "exemplo",
+        titulo: "Saneante que vai começar a fabricar",
+        texto:
+          "A Limpa Bem vai fabricar desinfetante. Em **Clientes › Prospecção**, você cadastra a empresa com o segmento **Saneantes e produtos de limpeza** e a necessidade “precisa de AFE, rótulos no padrão GHS e um responsável técnico”. Na ficha, clica em **Propor AFE Anvisa**, escreve as entregas, 5.200,00 em **Valor do serviço**, “50% no aceite, 50% no protocolo” em **Como vai cobrar** e a validade. Clica em **Criar proposta**, baixa o PDF e manda pelo WhatsApp. Uma semana depois o cliente aceita: você clica em **Cliente aceitou**, a AFE fica **Em andamento** e a Limpa Bem passa a cliente. Os nomes deste exemplo são fictícios.",
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Serviço contratado não volta a ser proposta: depois do aceite, a proposta é um serviço como os outros. Na proposta, as etapas podem ser montadas, mas só são marcadas depois do aceite. **Excluir proposta** (menu ⋮ da ficha) apaga a proposta; o histórico e os documentos continuam no cliente.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "A empresa fechou comigo por telefone, sem proposta. O que faço?",
+        resposta:
+          "Na ficha dela, menu ⋮, **Virar cliente (já contratou)**, e crie o serviço em **Novo serviço (já contratado)**. Ou crie o serviço direto com **Contratado** marcado: assim que um serviço fica ativo, a empresa sai da prospecção sozinha.",
+      },
+      {
+        pergunta: "Posso fazer mais de uma proposta para a mesma empresa?",
+        resposta: "Pode. Cada serviço é uma proposta (por exemplo, a AFE e a rotulagem GHS separadas). Ela pode aceitar uma e recusar a outra.",
+      },
+      {
+        pergunta: "Proposta de RT conta no limite do CRQ?",
+        resposta: "Não. Só a RT cadastrada conta. A proposta de RT passa a contar quando o cliente aceita e você cadastra a RT pela janela **RT da proposta aceita**.",
+      },
+      {
+        pergunta: "Mudei o valor depois de mandar o PDF. E agora?",
+        resposta: "Na ficha da proposta, menu ⋮, **Editar proposta**, mude o que precisar e baixe o PDF de novo. O PDF sempre sai com os dados atuais.",
       },
     ],
   },
@@ -194,6 +326,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
         titulo: "Criar um serviço",
         passos: [
           "No menu lateral, clique em **Serviços** e depois em **Novo serviço** (no canto superior direito da página; no celular há outro botão, largo, no fim da barra de busca e filtros). Também dá para começar pela ficha do cliente, botão **Novo serviço**: aí o cliente já vem escolhido.",
+          "No alto, deixe **Contratado** (o cliente já fechou). Se você ainda vai mandar uma proposta, escolha **Proposta** (veja “Prospecção e proposta comercial”).",
           "Em **Cliente**, escolha o cliente. Se ele ainda não existe, cadastre antes em **Clientes** (para uma RT, dá para deixar **Empresa nova (cadastrar pelo CNPJ)**).",
           "Em **Serviço**, escolha o tipo (por exemplo **Licença sanitária**). Os tipos que você mesmo criou aparecem com “(seu)”. Se for uma RT, escolha **Responsabilidade técnica (RT)**, a primeira opção, e siga a dica logo abaixo.",
           "Confira o **Nome do serviço** (vem preenchido com o tipo e o cliente).",
@@ -219,10 +352,12 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
           ["Nome do serviço", "Como você chama este trabalho. Aparece na ficha, no painel e para a IA.", "Licença sanitária 2027: Rota Sul"],
           ["Recorrente", "Marcado: cobra todo mês e fica ativo até você encerrar. Desmarcado: um valor pelo serviço inteiro, que termina quando é concluído.", "Desmarcado"],
           ["Valor por mês (opcional) ou Valor do serviço (opcional)", "Quanto o cliente paga, em reais: por mês, se recorrente; pelo serviço inteiro, se não", "4.800,00"],
+          ["O que será entregue (opcional)", "As entregas, uma por linha. Na proposta, é obrigatório e vai no PDF.", "Levantamento dos documentos / Protocolo na vigilância"],
           ["Como vai cobrar (opcional)", "Como combinou o pagamento", "50% na entrada, 50% na entrega"],
           ["Início", "Quando o serviço começa. Obrigatório.", "01/12/2026"],
           ["Fim do contrato (opcional) ou Prazo de entrega (opcional)", "Até quando vale o contrato (recorrente) ou quando você precisa entregar (não recorrente). Não pode ser antes do início. Não recorrente que passa do prazo sem concluir aparece como **Atrasado**.", "31/01/2027"],
           ["Etapas (opcional), uma por linha, na ordem", "O caminho até entregar. Pode numerar; a numeração é tirada. Em branco, o serviço fica sem etapas.", "Levantar documentos / Protocolar na vigilância / Vistoria / Retirar a licença"],
+          ["Condições (opcional)", "O que está incluído e o que fica por conta do cliente", "Taxas dos órgãos por conta do cliente"],
           ["Guardar estas etapas como modelo de <tipo>", "Caixa de marcar: o próximo serviço deste tipo já começa com estas etapas", "Marcada"],
           ["Observações", "O que vale lembrar sobre este serviço. A IA também lê.", "Cliente pediu prioridade na vistoria."],
         ],
@@ -235,7 +370,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O catálogo.** Os tipos que o RTQuímico traz hoje são: Responsabilidade técnica, Consultoria mensal (recorrente), Licença sanitária, AFE Anvisa, Parecer técnico, Elaboração de FDS, Água de poço, Piscina e Outro serviço. Se o seu tipo de serviço não está na lista, crie o seu, como abaixo.",
+          "**O catálogo.** Os tipos que o RTQuímico traz hoje são: Responsabilidade técnica, Consultoria mensal (recorrente), Licença sanitária, Regularização no CRQ, AFE Anvisa, Produtos controlados, Parecer técnico, Elaboração e revisão de FDS, GHS e rotulagem, Elaboração de POP, Água de poço, Treinamento, Diagnóstico técnico, Transporte de produtos químicos, Consultoria técnica, Piscina e Outro serviço. Se o seu tipo de serviço não está na lista, crie o seu, como abaixo.",
       },
       {
         tipo: "passos",
@@ -250,7 +385,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**A lista de serviços.** A página **Serviços** é uma lista só, com todos os serviços, a RT inclusa. No alto ficam: a busca **Buscar por serviço, cliente ou número da RT...**; os filtros **Ativos**, **Travados**, **Concluídos e encerrados**, **Cancelados** e **Todos**, cada um com a contagem; o seletor **Todos os tipos** (para ver só um tipo: para as RTs, escolha **Responsabilidade técnica**); o seletor **Recorrentes e não recorrentes**, **Só recorrentes** ou **Só não recorrentes**; e o botão **Perguntar à IA**, que abre a conversa sobre a carteira toda (veja “IA do cliente”). Se você guardou nos favoritos o endereço antigo das RTs ou da Conformidade, ele abre esta mesma lista, já filtrada por **Responsabilidade técnica**.",
+          "**A lista de serviços.** A página **Serviços** é uma lista só, com todos os serviços, a RT inclusa. No alto ficam: a busca **Buscar por serviço, cliente ou número da RT...**; os filtros **Ativos**, **Propostas** (as que esperam resposta e as recusadas), **Travados**, **Concluídos e encerrados**, **Cancelados** e **Todos**, cada um com a contagem; o seletor **Todos os tipos** (para ver só um tipo: para as RTs, escolha **Responsabilidade técnica**); o seletor **Recorrentes e não recorrentes**, **Só recorrentes** ou **Só não recorrentes**; o botão **Perguntar à IA**, que abre a conversa sobre a carteira toda (veja “IA do cliente”); e o botão **Nova proposta**. Se você guardou nos favoritos o endereço antigo das RTs ou da Conformidade, ele abre esta mesma lista, já filtrada por **Responsabilidade técnica**.",
       },
       {
         tipo: "tela",
@@ -266,7 +401,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
           ["**Onde está**", "A etapa atual e o %; se travou, a etapa e o motivo. Na RT, o documento e a etiqueta do CRQ. Sem etapas, “Sem etapas”.", "Vistoria · Em andamento · 50%"],
           ["**Valor**", "O valor do serviço; nos recorrentes, com “/mês”.", "R$ 1.200,00/mês"],
           ["**Prazo**", "Nos recorrentes, “até” a data de fim e “termina em X dias”; nos não recorrentes, o prazo e quantos dias faltam (ou de atraso); na RT, a vigência.", "até 30/06/2027 · termina em 202 dias"],
-          ["**Situação**", "Ativo, Em andamento, Travado, Atrasado, Encerrado, Concluído ou Cancelado; na RT, o status dela.", "Travado"],
+          ["**Situação**", "Proposta, Recusada, Ativo, Em andamento, Travado, Atrasado, Encerrado, Concluído ou Cancelado; na RT, o status dela.", "Travado"],
         ],
       },
       {
@@ -286,7 +421,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Na linha de uma RT, o menu ⋮ traz **Abrir serviço**, **Abrir cliente** e as ações da RT, conforme a situação dela: **Editar RT**, **Comunicação ao CRQ**, **Desfazer comunicação do início**, **Desfazer comunicação do encerramento**, **Desfazer encerramento** e **Encerrar RT** (veja os assuntos do grupo “Responsabilidades técnicas”).",
+          "Na linha de uma proposta, o menu ⋮ traz **Abrir proposta**, **Abrir cliente**, **Baixar PDF da proposta**, **Cliente aceitou** e **Cliente recusou** (na recusada, **Reabrir proposta**). Na linha de uma RT, o menu ⋮ traz **Abrir serviço**, **Abrir cliente** e as ações da RT, conforme a situação dela: **Editar RT**, **Comunicação ao CRQ**, **Desfazer comunicação do início**, **Desfazer comunicação do encerramento**, **Desfazer encerramento** e **Encerrar RT** (veja os assuntos do grupo “Responsabilidades técnicas”).",
       },
       {
         tipo: "passos",
@@ -335,6 +470,8 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
         titulo: "A situação de cada serviço",
         colunas: ["Situação", "Quando aparece"],
         linhas: [
+          ["**Proposta**", "Proposta enviada, esperando a resposta do cliente. Não entra nos totais do Dashboard."],
+          ["**Recusada**", "O cliente recusou a proposta. Dá para reabrir."],
           ["**Ativo**", "Serviço recorrente valendo."],
           ["**Em andamento**", "Serviço não recorrente aberto, sem etapa travada e dentro do prazo."],
           ["**Travado**", "Alguma etapa está travada (em qualquer serviço). Vale mais que o atraso: o painel mostra onde e por quê."],
@@ -387,7 +524,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       },
       {
         pergunta: "Serviço conta no limite do CRQ?",
-        resposta: "Só a RT. O CRQ limita as empresas com RT; os outros serviços não têm limite.",
+        resposta: "Só a RT cadastrada. O CRQ limita as empresas com RT; os outros serviços e a proposta de RT não contam.",
       },
     ],
   },
