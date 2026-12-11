@@ -593,6 +593,8 @@ function App() {
       if (error) throw error;
       const atualizada = { ...mapRt(data), progresso: rt.progresso };
       setRts((atual) => atual.map((x) => (x.id === rt.id ? atualizada : x)));
+      // Vigência nova numa vencida (ou vigência que já passou): o banco muda o status e abre ou fecha o alerta
+      if (atualizada.status !== rt.status) await refreshAlerts();
       if (regras.paraDiario.length) await registrarNoDiario(atualizada, textoDiarioEdicao(rt, regras.paraDiario));
       atualizarAgendaEmSegundoPlano();
     }

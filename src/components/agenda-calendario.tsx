@@ -20,7 +20,9 @@ export interface Movimento { inicio: string; fim: string | null; diaInteiro: boo
 
 const semZ = (s: string | null | undefined) => (s ? s.replace(/Z$/, "").slice(0, 19) : null);
 
-function paraEvento(it: ItemAgenda): EventInput {
+/** Item da Agenda no formato do FullCalendar. No celular nada arrasta: o editable do evento vence o do calendário. */
+function paraEvento(it: ItemAgenda, celular: boolean): EventInput {
+  const arrastavel = it.arrastavel && !celular;
   return {
     id: it.id,
     title: it.titulo,
@@ -28,8 +30,8 @@ function paraEvento(it: ItemAgenda): EventInput {
     // Dia inteiro: o FullCalendar quer o fim exclusivo (dia seguinte ao último)
     end: it.diaInteiro ? somarDias(it.fim, 1) : it.fim,
     allDay: it.diaInteiro,
-    editable: it.arrastavel,
-    durationEditable: it.arrastavel && it.tipo === "compromisso",
+    editable: arrastavel,
+    durationEditable: arrastavel && it.tipo === "compromisso",
     classNames: ["ag-ev", `ag-${it.tipo}`, ...(it.vencido ? ["ag-vencido"] : []), ...(it.feito && it.tipo === "compromisso" ? ["ag-feito"] : [])],
     extendedProps: { item: it },
   };
@@ -87,7 +89,7 @@ export default function CalendarioAgenda({ visao, dia, itens, celular, onClicar,
         firstDay={0}
         timeZone="UTC"
         now={() => horaDeBrasilia(Date.now())}
-        events={itens.map(paraEvento)}
+        events={itens.map((it) => paraEvento(it, celular))}
         eventContent={(arg) => <Conteudo {...arg} />}
         eventClick={(info: EventClickArg) => { info.jsEvent.preventDefault(); onClicar(info.event.extendedProps.item as ItemAgenda); }}
         eventDrop={(info) => void mover(info)}

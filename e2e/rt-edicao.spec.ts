@@ -3,6 +3,7 @@
 // - editar RT com as regras por campo (livre antes da comunicação; depois, diário automático e confirmação reforçada
 //   para empresa/CNPJ/regional; encerrada só muda observações);
 // - desfazer encerramento (só enquanto a baixa não foi comunicada; respeita o limite de 6);
+// - RT vencida (RTQ-16): vigência que passou vira Vencida, com alerta e item no painel; a vigência nova renova;
 // - CNPJ inválido barra o cadastro e o CNPJ alfanumérico da Receita é aceito;
 // - mensagens de valor no financeiro e o aviso de registro definitivo no diário.
 // Escritório descartável (criarEscritorioE2E), apagado no afterAll. A consulta de CNPJ é simulada (sem internet).
@@ -330,6 +331,51 @@ test.describe("desfazer encerramento", () => {
     expect((await rt(outra)).status).toBe("canceled");
     // Libera as vagas para os próximos testes
     await db.from("technical_responsibilities").delete().like("company_name", `E2E Vaga % ${marca}`);
+  });
+});
+
+test.describe("RT vencida (RTQ-16)", () => {
+  const nome = `E2E Vencida ${marca}`;
+
+  test("vigência que passou deixa a RT Vencida, com alerta e item no painel; a vigência nova pela tela renova", async () => {
+    await cadastrarPelaTela(nome, { jaComunicada: true });
+    const id = (await rt(nome)).id;
+    // A vigência passou (o formulário não deixa gravar uma vigência no passado com início hoje: muda pelo banco)
+    const passou = await db.from("technical_responsibilities").update({ start_date: diasDepois(-400), end_date: diasDepois(-2) }).eq("id", id).select("status").single();
+    expect(passou.error).toBeNull();
+    expect(passou.data!.status).toBe("expired");
+    const alertaAberto = async () => (await db.from("alerts").select("title, is_read").eq("rt_id", id).eq("type", "rt_vencida")).data ?? [];
+    expect(await alertaAberto()).toEqual([{ title: `RT vencida: ${nome}`, is_read: false }]);
+
+    // Lista (filtro Ativos): Vencida em vermelho, com o atraso no prazo
+    await page.goto("/servicos");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Vencida");
+    await expect(linhaRt(nome)).toContainText("há 2 dias");
+    // Menu ⋮: dá para encerrar a vencida
+    await linhaRt(nome).getByRole("button", { name: /^Mais detalhes: / }).click();
+    await expect(page.getByRole("menuitem", { name: "Encerrar RT", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    // Ficha: o passo do encerramento explica o que fazer
+    await linhaRt(nome).locator("button.pq-nome").click();
+    await expect(page.getByRole("article", { name: "Comunicação ao CRQ" })).toContainText(`A vigência terminou em ${dataBr(diasDepois(-2))}: renove em Editar RT ou use Encerrar RT no menu ⋮`);
+    // Painel: O que fazer agora; Alertas: o alerta vermelho
+    await page.goto("/painel");
+    await expect(page.getByText("vigência vencida: renove ou encerre").first()).toBeVisible();
+    await page.goto("/alertas");
+    await expect(page.getByText(`RT vencida: ${nome}`)).toBeVisible();
+
+    // Renovar: Editar RT com a vigência nova
+    await abrirServicos();
+    await acaoDaRt(nome, "Editar RT");
+    const d = dialogo();
+    await d.getByLabel("Data de vigência").fill(diasDepois(300));
+    await d.getByRole("button", { name: "Salvar alterações" }).click();
+    // RT comunicada: a vigência nova vai para o diário (antes → depois)
+    await expect(aviso(page)).toHaveText("RT atualizada. As mudanças foram registradas no diário técnico.");
+    await expect(d).toBeHidden();
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativo");
+    expect((await rt(nome)).status).toBe("active");
+    expect(await alertaAberto()).toEqual([{ title: `RT vencida: ${nome}`, is_read: true }]);
   });
 });
 

@@ -27,7 +27,7 @@ export const categoryToUi: Record<string, string> = {
 };
 
 export function alertLevel(type: string): Alert["level"] {
-  if (type === "vencimento_7") return "danger";
+  if (type === "vencimento_7" || type === "rt_vencida") return "danger";
   if (type === "vencimento_30" || type === "comunicacao_pendente") return "warning";
   if (type === "renovacao") return "success";
   return "info";

@@ -21,6 +21,6 @@ export function acoesDaRt(rt: RT, acoes: AcoesRt) {
     ...(rt.crqInicioEm && rt.status !== "Cancelada" ? [{ texto: "Desfazer comunicação do início", fazer: () => acoes.onDesfazerCrq(rt, "inicio") }] : []),
     ...(rt.crqFimEm && rt.status === "Cancelada" ? [{ texto: "Desfazer comunicação do encerramento", fazer: () => acoes.onDesfazerCrq(rt, "encerramento") }] : []),
     ...(rt.status === "Cancelada" && !rt.crqFimEm ? [{ texto: "Desfazer encerramento", fazer: () => acoes.onReabrir(rt) }] : []),
-    ...(rt.status === "Ativa" || rt.status === "Pendente" ? [{ texto: "Encerrar RT", perigo: true, fazer: () => acoes.onEncerrar(rt) }] : []),
+    ...(rt.status !== "Cancelada" ? [{ texto: "Encerrar RT", perigo: true, fazer: () => acoes.onEncerrar(rt) }] : []),
   ];
 }

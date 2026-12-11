@@ -3,7 +3,8 @@
 // visão Diário técnico, as quatro lado a lado. Compromisso: criar pelo modal (com validação), conferir no banco, detalhes,
 // editar, "Registrar no diário" (liga o registro e marca como feito), arrastar com Desfazer, cancelar pelo menu ⋮ da Lista
 // com o modal do sistema. Prazo de etapa: arrastar pede confirmação (Voltar desfaz; Mudar prazo grava e registra no
-// histórico do serviço). Celular: abre na visão Dia, anda dia a dia e não arrasta. Em todo teste: nenhum erro de JavaScript.
+// histórico do serviço). Até o dia: vários dias e plantão que passa da meia-noite. Celular: abre na visão Dia, anda
+// dia a dia e não arrasta. Em todo teste: nenhum erro de JavaScript.
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { acaoDoMenu, aviso, confirmarNoSistema, entrar } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
@@ -21,6 +22,8 @@ const ETAPA = `Protocolar na vigilância ${marca}`;
 const REUNIAO = `Reunião do alvará ${marca}`;
 const REUNIAO_EDITADA = `Reunião do alvará com a gerência ${marca}`;
 const VISITA = `Visita técnica ${marca}`;
+const TREINAMENTO = `Treinamento de brigada ${marca}`;
+const PLANTAO = `Plantão da coleta noturna ${marca}`;
 const ids: { cliente?: string; servico?: string; etapa?: string } = {};
 
 // Datas no fuso de Brasília (o da Agenda), em AAAA-MM-DD
@@ -353,6 +356,61 @@ test("link de lembrete push: /agenda?dia=…&abrir=<item> mostra o dia e abre os
   await expect(page.locator(".ag-lista")).toBeVisible();
   await expect(page.locator(".ag-lista")).toContainText(ETAPA);
   await expect(page).toHaveURL(/\/agenda\?visao=lista$/);
+});
+
+test("Até o dia: compromisso de vários dias e plantão que passa da meia-noite", async () => {
+  const [segunda, terca, quarta, quinta, sexta] = [1, 2, 3, 4, 5].map((n) => somarDias(domingo, n));
+  await page.goto("/agenda");
+  await page.locator(".page-heading").getByRole("button", { name: "Novo compromisso" }).click();
+  let modal = dialogo(page);
+  const dia = () => modal.getByLabel("Dia", { exact: true });
+  const ate = () => modal.getByLabel("Até o dia");
+  await modal.getByLabel("Título", { exact: true }).fill(TREINAMENTO);
+  await modal.getByLabel("Tipo").selectOption({ label: "Treinamento" });
+  await dia().fill(terca);
+  await expect(ate()).toHaveValue(terca); // vem igual ao Dia
+  await expect(ate()).toHaveAttribute("min", terca); // não deixa escolher um dia antes do início
+  await ate().fill(quinta);
+  await dia().fill(segunda);
+  await expect(ate()).toHaveValue(quarta); // mudar o Dia leva o Até o dia junto, com a mesma duração
+  await modal.getByLabel("Início").fill("09:00");
+  await modal.getByLabel("Fim").fill("17:00");
+  await modal.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(aviso(page)).toContainText("Compromisso criado.");
+  await expect(modal).toBeHidden();
+  const t = await compromisso(TREINAMENTO);
+  expect(t).toMatchObject({ kind: "training", all_day: false, status: "scheduled" });
+  // 09:00 de segunda a 17:00 de quarta, em Brasília (UTC-3)
+  expect(new Date(t!.starts_at).toISOString()).toBe(new Date(`${segunda}T12:00:00Z`).toISOString());
+  expect(new Date(t!.ends_at).toISOString()).toBe(new Date(`${quarta}T20:00:00Z`).toISOString());
+  await expect(evento(page, TREINAMENTO).first()).toBeVisible();
+
+  // Editar reabre com o dia em que termina
+  await evento(page, TREINAMENTO).first().click();
+  await dialogo(page).getByRole("button", { name: "Editar", exact: true }).click();
+  modal = dialogo(page);
+  await expect(modal.getByRole("heading", { name: "Editar compromisso" })).toBeVisible();
+  await expect(dia()).toHaveValue(segunda);
+  await expect(ate()).toHaveValue(quarta);
+  await modal.getByRole("button", { name: "Cancelar", exact: true }).click();
+  await expect(modal).toBeHidden();
+
+  // Plantão das 22:00 às 06:00: o fim fica no dia seguinte
+  await page.locator(".page-heading").getByRole("button", { name: "Novo compromisso" }).click();
+  modal = dialogo(page);
+  await modal.getByLabel("Título", { exact: true }).fill(PLANTAO);
+  await dia().fill(quinta);
+  await modal.getByLabel("Início").fill("22:00");
+  await expect(modal.getByLabel("Fim")).toHaveValue("23:00");
+  await ate().fill(sexta);
+  await modal.getByLabel("Fim").fill("06:00");
+  await modal.getByRole("button", { name: "Salvar compromisso" }).click();
+  await expect(aviso(page)).toContainText("Compromisso criado.");
+  await expect(modal).toBeHidden();
+  const p = await compromisso(PLANTAO);
+  expect(new Date(p!.starts_at).toISOString()).toBe(new Date(`${sexta}T01:00:00Z`).toISOString());
+  expect(new Date(p!.ends_at).toISOString()).toBe(new Date(`${sexta}T09:00:00Z`).toISOString());
+  await expect(evento(page, PLANTAO).first()).toBeVisible();
 });
 
 test("celular: abre na visão Dia, anda dia a dia e não arrasta", async ({ browser }) => {

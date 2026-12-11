@@ -3,7 +3,9 @@
 // RT (com IR retido), pagador sem cadastro (pessoa física) vencido que vira "Em atraso" (célula do resumo, chip nas outras
 // abas e badge do menu), honorário já recebido, marcar como recebido (modal com a data), seleção em lote, editar lançamento
 // e as 4 células do resumo batendo com os lançamentos. Despesas: com comprovante (vai para o storage e abre por link
-// assinado), dedutível × não dedutível e o resumo. Carnê-leão do mês e resumo do IR (planilha CSV e guia em PDF baixam).
+// assinado), dedutível × não dedutível, trocar e tirar o comprovante na edição e o resumo. Honorário recebido em mês
+// anterior: Editar avisa o carnê-leão daquele mês e o menu ⋮ desfaz o recebimento (RTQ-25). Carnê-leão do mês e resumo
+// do IR (planilha CSV e guia em PDF baixam).
 // Excluir pede confirmação (modal do sistema): voltar não apaga; confirmar apaga do banco e o comprovante do storage.
 // Em todo teste: nenhum erro de JavaScript na página.
 import { readFileSync } from "node:fs";
@@ -301,6 +303,47 @@ test("seleção em lote marca vários como recebidos e Editar corrige o lançame
   await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.800,00"));
 });
 
+test("honorário recebido no mês passado: Editar avisa o carnê-leão daquele mês; Desfazer recebimento volta para a receber (RTQ-25)", async () => {
+  const VELHO = `Recebido no mês passado ${marca}`;
+  const agora = new Date();
+  const diaPassado = new Date(agora.getFullYear(), agora.getMonth() - 1, 15);
+  const mesPassado = iso(diaPassado);
+  const nomeMes = `${diaPassado.toLocaleDateString("pt-BR", { month: "long" })} de ${diaPassado.getFullYear()}`;
+  const ins = await db.from("financial_entries").insert({
+    tenant_id: esc.tenantId, kind: "receita", payer_type: "pf", payer_name: VELHO, description: VELHO, amount_cents: 30000, due_date: mesPassado, paid_on: mesPassado,
+  }).select("id").single();
+  expect(ins.error).toBeNull();
+  try {
+    await page.reload();
+    await expect(page.locator(".loading-strip")).toHaveCount(0);
+    await page.getByRole("button", { name: "Mês anterior" }).click();
+    await filtrarHonorarios(page, "Todos");
+    await expect(linha(page, VELHO).locator(".status")).toHaveText("Recebido");
+
+    // Editar: aviso amarelo de que muda o carnê-leão daquele mês (sem trava)
+    await linha(page, VELHO).locator(".ext-principal").click();
+    const d = dialogo(page);
+    await expect(d.getByRole("heading", { name: "Editar honorário" })).toBeVisible();
+    await expect(d.getByRole("note")).toContainText(`Recebido em ${nomeMes}: mudar o valor, o IR retido ou a data do recebimento muda o carnê-leão de ${nomeMes}`);
+    await d.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialogo(page)).toHaveCount(0);
+
+    // Menu ⋮: Desfazer recebimento (confirma) e o honorário volta para a receber; vencido, fica Em atraso
+    await acaoDaLinha(page, VELHO, "Desfazer recebimento");
+    await confirmarNoSistema(page, "Desfazer recebimento", { titulo: "Desfazer o recebimento?" });
+    await expect(aviso(page)).toContainText("Recebimento desfeito: o honorário voltou para a receber.");
+    await expect(linha(page, VELHO).locator(".status")).toHaveText("Em atraso");
+    expect((await lancamentos()).find((x) => x.description === VELHO)?.paid_on).toBeNull();
+  } finally {
+    // Limpa o apoio e volta ao mês atual, para os totais dos próximos testes ficarem como antes
+    await db.from("financial_entries").delete().eq("id", ins.data!.id);
+    await page.reload();
+    await expect(page.locator(".loading-strip")).toHaveCount(0);
+  }
+  await expect(page.getByLabel("Escolher o mês")).toHaveValue(hoje().slice(0, 7));
+  await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.800,00"));
+});
+
 test("despesa dedutível com comprovante: grava no banco, o arquivo vai para o storage e abre por link assinado", async () => {
   await aba(page, "Despesas").click();
   await expect(page.getByText("Nenhuma despesa lançada ainda.")).toBeVisible();
@@ -356,6 +399,30 @@ test("despesa de deslocamento já vem como não dedutível e não soma no livro-
   await expect(card(page, "Pagas no período").locator("strong")).toHaveText(reais("570,00"));
   await expect(card(page, "Dedutíveis").locator("strong")).toHaveText(reais("450,00"));
   expect((await lancamentos()).find((x) => x.description === COMBUSTIVEL)).toMatchObject({ category: "deslocamento", deductible: false, receipt_path: null });
+});
+
+test("editar despesa: põe um comprovante e depois tira, sem pôr outro (o arquivo sai do storage)", async () => {
+  await linha(page, COMBUSTIVEL).locator(".ext-principal").click();
+  let d = dialogo(page);
+  await expect(d.getByRole("heading", { name: "Editar despesa" })).toBeVisible();
+  await expect(d.getByRole("note")).toHaveCount(0); // paga neste mês: sem aviso
+  await expect(d.getByLabel("Tirar o comprovante (sem pôr outro)")).toHaveCount(0);
+  await d.getByLabel("Comprovante").setInputFiles({ name: "posto.pdf", mimeType: "application/pdf", buffer: PDF_MINIMO });
+  await d.getByRole("button", { name: "Salvar" }).click();
+  await expect(aviso(page)).toContainText("Lançamento atualizado.");
+  const caminho = (await lancamentos()).find((x) => x.description === COMBUSTIVEL)?.receipt_path as string;
+  expect(caminho?.startsWith(`${esc.userId}/`)).toBe(true);
+
+  await linha(page, COMBUSTIVEL).locator(".ext-principal").click();
+  d = dialogo(page);
+  await expect(d.getByLabel("Trocar o comprovante")).toBeVisible();
+  await d.getByLabel("Tirar o comprovante (sem pôr outro)").check();
+  await d.getByRole("button", { name: "Salvar" }).click();
+  await expect(aviso(page)).toContainText("Lançamento atualizado.");
+  expect((await lancamentos()).find((x) => x.description === COMBUSTIVEL)?.receipt_path).toBeNull();
+  const { data: arquivos } = await db.storage.from("financeiro").list(esc.userId);
+  expect((arquivos ?? []).map((o) => `${esc.userId}/${o.name}`)).not.toContain(caminho);
+  await expect(card(page, "Pagas no período").locator("strong")).toHaveText(reais("570,00"));
 });
 
 test("o carnê-leão do mês soma só o recebido de pessoa física e desconta o livro-caixa", async () => {

@@ -40,7 +40,7 @@ type Linha =
 type Grupo = "proposta" | "recusada" | "travado" | "atrasado" | "ativo" | "fim" | "cancelado";
 
 function grupoDa(l: Linha, hoje: string): Grupo {
-  if (l.tipo === "rt") return l.rt.status === "Cancelada" ? "fim" : "ativo";
+  if (l.tipo === "rt") return l.rt.status === "Cancelada" ? "fim" : l.rt.status === "Vencida" ? "atrasado" : "ativo";
   const p = l.projeto;
   if (p.status === "proposal") return "proposta";
   if (p.status === "declined") return "recusada";
@@ -110,7 +110,7 @@ function Prazo({ l, hoje }: { l: Linha; hoje: string }) {
     const dias = diasEntre(hoje, v);
     return <><b>{dataBr(v)}</b>{l.projeto.status === "proposal" && importa(dias) && <small className={`prazo-rel${dias < 0 ? " pq-vermelho" : ""}`}>{relativo(dias)}</small>}</>;
   }
-  const ativo = l.tipo === "rt" ? rtEmVigor(l.rt) : l.projeto.status === "active";
+  const ativo = l.tipo === "rt" ? rtEmVigor(l.rt) || l.rt.status === "Vencida" : l.projeto.status === "active";
   const fim = l.tipo === "rt" ? l.rt.vigenciaIso ?? null : l.projeto.prazo;
   if (!fim) return <small className="pq-fraco">—</small>;
   const dias = diasEntre(hoje, fim);
@@ -686,6 +686,7 @@ function PaineisDaRt({ rt, acoesRt, crq, tenantId, onConformidadeSalva, showToas
   const etapa = etapaCrq(rt);
   const atraso = etapa === "comunicar-inicio" ? diasSemComunicar(rt) : null;
   const encerrada = rt.status === "Cancelada";
+  const vencida = rt.status === "Vencida";
   return (
     <>
       <div className="pq-rt-paineis">
@@ -718,7 +719,7 @@ function PaineisDaRt({ rt, acoesRt, crq, tenantId, onConformidadeSalva, showToas
                 <b>Encerramento</b>
                 <small>{rt.crqFimEm
                   ? `Comunicado em ${quando(rt.crqFimEm)}${rt.crqFimProtocolo ? ` · protocolo ${rt.crqFimProtocolo}` : ""}`
-                  : encerrada ? "Pendente: a RT foi encerrada, comunique a baixa" : "Quando a RT terminar, use Encerrar RT no menu ⋮"}</small>
+                  : encerrada ? "Pendente: a RT foi encerrada, comunique a baixa" : vencida ? `A vigência terminou em ${rt.vigencia}: renove em Editar RT ou use Encerrar RT no menu ⋮` : "Quando a RT terminar, use Encerrar RT no menu ⋮"}</small>
               </div>
               {etapa === "comunicar-encerramento" && <button className="button primary" onClick={() => acoesRt.onComunicar(rt, "encerramento")}><Send size={15} /> Comunicar encerramento</button>}
             </li>

@@ -345,18 +345,18 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-003 — Alertas de vencimento (30 e 7 dias)
 - **Objetivo:** antecipar o vencimento da vigência da RT.
-- **Descrição:** o sistema sinaliza a aproximação do fim da vigência aos 30 e aos 7 dias.
-- **Gatilho:** proximidade da `end_date` da RT.
-- **Entradas:** `end_date`, `type` do alerta.
-- **Condições:** faltam 30 ou 7 dias para o vencimento.
-- **Processamento:** alertas `vencimento_30` e `vencimento_7` classificados por severidade na UI.
-- **Saídas:** alerta de atenção (30d) e alerta crítico (7d).
-- **Exceções:** RTs já vencidas/canceladas.
+- **Descrição:** desde 11/12/2026 (decisão do owner, RTQ-15) o sistema grava, para cada RT Ativa ou Pendente, o alerta `vencimento_30` (amarelo) quando faltam 30 dias ou menos para o fim da vigência e o `vencimento_7` (vermelho) quando faltam 7 ou menos. Só RT (fim de contrato de serviço recorrente não gera alerta gravado; aparece em "O que fazer agora").
+- **Gatilho:** job diário `alertas-de-vigencia` do pg_cron (00:10 de Brasília, função `alertas_de_vigencia`), logo depois do `vencer-rts` (RN-006).
+- **Entradas:** `end_date` e `status` da RT; `alerts.due_date` (a vigência a que o alerta se refere).
+- **Condições:** um alerta de cada tipo por RT e por vigência (`due_date`). Faltando 7 dias ou menos sem ter passado pelos 30 (vigência curta ou RT nova), nasce só o de 7.
+- **Processamento:** título "RT vence em N dias: <empresa>" (no de 7: "em N dias", "amanhã" ou "hoje"); mensagem com o documento, a data do fim e o que fazer (renovar em Editar RT; no de 7, também "encerre a RT e comunique o CRQ"). Ao nascer o de 7, o de 30 da mesma vigência fica lido. O gatilho `rt_fechar_alertas_de_vigencia` deixa lidos os alertas abertos de outra vigência quando a vigência muda (renovação) e todos quando a RT vence ou é encerrada.
+- **Saídas:** alerta na página Alertas e no sino, do escritório (lido por um, lido para todos). O push do celular (RN-034) segue à parte, com a antecedência que cada pessoa escolhe.
+- **Exceções:** RT vencida ou encerrada não gera (a vencida tem o alerta `rt_vencida`, RN-006).
 - **Criticidade:** Alta.
 - **Impacto Financeiro:** evita perda de prazo e autuação.
 - **Impacto Operacional:** direciona a renovação a tempo.
 - **Impacto Regulatório:** mantém a RT vigente.
-- **Evidência:** os tipos `vencimento_30`/`vencimento_7` e a função `alertLevel` (severidade) existem em `src/lib/mappers.ts`, mas **não há nenhum mecanismo de backend que gere esses alertas**. Em `supabase/migrations/20260610085000_rtquimica_schema.sql` só existem duas triggers de alerta: `enforce_active_rt_limit` (RN-001) e `create_rt_communication_alert` (RN-002, que só insere `comunicacao_pendente` em `INSERT`/cancelamento de RT) — não há trigger, `pg_cron` nem edge function que insira `vencimento_30`/`vencimento_7` em `public.alerts` (confirmado por busca em `supabase/migrations/*.sql` por `cron`/`pg_cron`/"edge function": nenhuma ocorrência). O único cálculo de proximidade de vencimento é `daysUntil()` em `src/lib/format.ts`, usado apenas client-side em `src/components/pages.tsx` (`Dashboard`) para exibir contadores/ordenar renovações — roda sob demanda, só quando o usuário abre o Dashboard, e **não persiste nenhum registro em `alerts`**. **Pendência real:** não é "falta canal externo (e-mail/push) para um alerta que já existe internamente" — é que **o alerta em si (o registro `vencimento_30`/`vencimento_7`) nunca é gerado**, nem internamente. Ver questão em aberto correspondente em §19 e leitura complementar em `docs/ANALISE_VIABILIDADE_VISAO_DE_PRODUTO.md`.
+- **Evidência:** `supabase/migrations/20261211180000_alertas_de_vigencia.sql`; severidade em `alertLevel` (`src/lib/mappers.ts`, RN-004).
 
 ### RN-004 — Severidade dos alertas
 - **Objetivo:** priorizar a atenção do usuário por criticidade.
@@ -364,7 +364,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Gatilho:** renderização do alerta na UI.
 - **Entradas:** `type` do alerta.
 - **Condições:** mapeamento por tipo.
-- **Processamento:** `vencimento_7` → `danger`; `vencimento_30` e `comunicacao_pendente` → `warning`; `renovacao` → `success`; demais → `info`.
+- **Processamento:** `vencimento_7` e `rt_vencida` → `danger`; `vencimento_30` e `comunicacao_pendente` → `warning`; `renovacao` → `success`; demais → `info`.
 - **Saídas:** cor/ícone correspondentes.
 - **Exceções:** nenhuma.
 - **Criticidade:** Média.
@@ -395,7 +395,8 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Entradas:** `status`.
 - **Condições:** valor pertencente ao enum `rt_status`.
 - **Processamento:** `active` e `pending` contam para a regra do CRQ (RN-001). Desde 08/12/2026 o status segue a comunicação do início ao CRQ (gatilho `a_sincronizar_status_rt`, migration `20261208090000`): início comunicado = `active`, não comunicado = `pending`. Comunicar deixa Ativa; desfazer a comunicação volta para Pendente. O cadastro tem a opção "O início desta RT já foi comunicado ao CRQ" (RT em andamento): nasce Ativa e sem o alerta de 24 h da RN-002.
-- **Editar RT** (menu ⋮ "Editar RT", regras em `src/lib/edicao-rt.ts`): antes da comunicação, tudo livre e sem registro; depois, observações livres e os demais campos com registro automático no diário (antes → depois); empresa, CNPJ e regional pedem a confirmação "O CRQ foi comunicado com os dados antigos"; mudar a data de início mostra aviso. RT encerrada só muda observações. Editar não muda status nem responsável.
+- **Vencida** (desde 11/12/2026, decisão do owner, RTQ-16; migration `20261211170000_rt_vencida.sql`): Ativa ou Pendente cuja vigência (`end_date`) já passou, no dia de Brasília, vira `expired`. Acontece na hora em que a vigência é gravada no passado (gatilho `a_sincronizar_status_rt`) e, para as demais, no job diário `vencer-rts` do pg_cron (00:05 de Brasília, função `vencer_rts`). Vencida sai da regra do CRQ (RN-001), das RTs em vigor e do recorrente por mês; na tela o serviço da RT aparece como **Vencida** (vermelho, no filtro Ativos), com o atraso na coluna Prazo e o item "vigência vencida: renove ou encerre" em **O que fazer agora**. Ao vencer nasce o alerta `rt_vencida` ("RT vencida: <empresa>", vermelho): "Renove a vigência em Editar RT ou encerre a RT e comunique o encerramento ao CRQ." **Renovar:** Editar RT com uma vigência de hoje em diante devolve Ativa ou Pendente (pela comunicação do início), passando de novo pela regra do CRQ; o alerta fecha. **Encerrar RT** também vale para a vencida (nasce o alerta de comunicar o encerramento, RN-002) e fecha o alerta da vencida.
+- **Editar RT** (menu ⋮ "Editar RT", regras em `src/lib/edicao-rt.ts`): antes da comunicação, tudo livre e sem registro; depois, observações livres e os demais campos com registro automático no diário (antes → depois); empresa, CNPJ e regional pedem a confirmação "O CRQ foi comunicado com os dados antigos"; mudar a data de início mostra aviso. RT encerrada só muda observações. Editar não muda o responsável; o status só muda pela vigência (vencida renovada volta a valer, vigência gravada no passado vence).
 - **Desfazer encerramento** (menu ⋮ da lista ou da ficha do serviço da RT): só enquanto o encerramento não foi comunicado ao CRQ; respeita a regra do CRQ (RN-001), volta Ativa ou Pendente conforme o início, fecha o alerta do encerramento e registra no diário. Encerramento já comunicado não volta: cadastra-se nova RT.
 - **CNPJ:** inválido barra o cadastro; o CNPJ alfanumérico da Receita (julho/2026) é aceito. Consulta à Receita fora do ar ou "não achado" não barra.
 - **Saídas:** status mapeado para a UI (Ativa/Pendente/Vencida/Cancelada).
@@ -404,7 +405,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Financeiro:** indireto.
 - **Impacto Operacional:** governa capacidade e métricas.
 - **Impacto Regulatório:** reflete a situação da RT.
-- **Evidência:** enum `rt_status` e mapeamento `statusToUi` em `src/lib/mappers.ts`.
+- **Evidência:** enum `rt_status` e mapeamento `statusToUi` em `src/lib/mappers.ts`; vencida em `supabase/migrations/20261211170000_rt_vencida.sql` (`sincronizar_status_rt`, `alerta_da_rt_vencida`, `vencer_rts`) e `statusDaRt`/`pendencias` em `src/lib/portal.ts`.
 
 ### RN-007 — Isolamento multi-tenant
 - **Objetivo:** garantir sigilo e conformidade entre workspaces.
@@ -427,14 +428,14 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Gatilho:** registro de ação técnica.
 - **Entradas:** `category`, `description`, `action_date`, `attachments`.
 - **Condições:** categoria válida (visita/coleta/analise/laudo/orientacao/outro).
-- **Processamento:** persistência em `technical_actions` com contagem de evidências.
+- **Processamento:** persistência em `technical_actions` com contagem de evidências. **Imutável no banco** desde 11/12/2026 (RTQ-22, migration `20261211190000_diario_imutavel.sql`): o escritório só lê e registra (policies de select e insert; sem GRANT de update/delete/truncate para `authenticated`, nem o superadmin altera ou apaga pela API). O arquivo anexado a um registro (bucket `documentos`, campo `attachments`) também não pode ser substituído nem apagado (função `anexo_do_diario` nas policies do Storage); arquivo da pasta sem registro continua livre. Correção é um registro novo (adendo, RTQ-20).
 - **Saídas:** timeline auditável por empresa.
-- **Exceções:** nenhuma.
+- **Exceções:** a exclusão do escritório pela LGPD (função `plataforma`, service role) apaga tudo; as cascatas das chaves continuam: excluir o cliente ou a RT apaga o histórico deles, excluir o serviço só solta o vínculo (`service_id` nulo).
 - **Criticidade:** Alta.
 - **Impacto Financeiro:** reduz custo de defesa em fiscalização.
 - **Impacto Operacional:** organiza o histórico de atuação.
 - **Impacto Regulatório:** prova de diligência.
-- **Evidência:** tabela `technical_actions`; `categoryToUi`/`mapAction` em `src/lib/mappers.ts`.
+- **Evidência:** tabela `technical_actions`; `categoryToUi`/`mapAction` em `src/lib/mappers.ts`; trava em `supabase/migrations/20261211190000_diario_imutavel.sql`.
 
 ### RN-009 — Conformidade por checklist
 - **Objetivo:** medir e direcionar a regularização por empresa.
@@ -925,7 +926,6 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 |---|---|---|
 | O formato do Kit de Defesa em Fiscalização (§13.7) tem valor jurídico/probatório real perante uma fiscalização do CRQ? | Produto + especialista jurídico/CRQ | Validar o formato do export com um especialista do CRQ antes de posicionar o kit como "prova" — sem essa validação, vira apenas um PDF bem formatado, sem força probatória |
 | Qual provedor de e-mail/push para as notificações externas? | Produto + Engenharia | Avaliar opções e custo |
-| Como implementar o disparo automático dos alertas de vencimento (RN-003)? Hoje **não existe geração alguma do registro `vencimento_30`/`vencimento_7`** — nem trigger, nem `pg_cron`, nem edge function no backend; o único cálculo (`daysUntil()`) é client-side, sob demanda, só quando o usuário abre o Dashboard, e não persiste nada em `alerts` (evidência em RN-003). A lacuna é mais fundamental do que "falta canal externo (e-mail/push)": falta o próprio motor de disparo temporal interno. | Engenharia | Definir e implementar o mecanismo de disparo (cron/edge function) que insira os registros em `alerts`; leitura complementar em `docs/ANALISE_VIABILIDADE_VISAO_DE_PRODUTO.md` |
 | O limite de empresas do CRQ vale igual em todos os CRQs regionais? Uma empresa pode ter mais de um RT ao mesmo tempo? (Hoje: por químico, contando empresas distintas.) | Produto | Validar com o químico consultor e com os CRQs |
 | Quais são as etapas típicas de cada serviço (licença sanitária, AFE, parecer, FDS, água de poço, piscina)? Como se cobra um serviço não recorrente (valor fechado, por etapa, por hora)? Há prazos e renovações a alertar? | Produto | Coletar com o químico consultor; as etapas viram modelo padrão da plataforma (RN-019), editável na aba Serviços da gestão |
 | Etapa vencida e serviço travado devem virar alerta gravado (notificação, agenda)? Hoje só aparecem no Dashboard. | Produto + Engenharia | Decidir e, se sim, estender `alerts` |
@@ -1029,6 +1029,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Data | Mudança |
 |---|---|
+| 11/12/2026 | **RT vencida, alertas de vigência e diário imutável** (RTQ-16, RTQ-15 e RTQ-22, migrations `20261211170000_rt_vencida.sql`, `20261211180000_alertas_de_vigencia.sql` e `20261211190000_diario_imutavel.sql`). **RN-006:** a RT vira Vencida quando a vigência passa, sai da regra do CRQ e ganha o alerta `rt_vencida`; vigência nova renova. **RN-003:** os alertas `vencimento_30` e `vencimento_7` passam a ser gravados por um job diário (antes só existiam os tipos); saiu de §19 a questão de como dispará-los. **RN-004:** `rt_vencida` é vermelho. **RN-008:** o diário fica imutável no banco (RTQ-22): só ler e registrar; anexo do registro não muda nem some. |
 | 11/12/2026 | **Diário e agenda, fase 3: notificações push** (a partir de `docs/PLANO_AGENDA.md`, `docs/NOTIFICACOES_PUSH.md`, `supabase/migrations/20261211150000_notificacoes_push.sql`, `supabase/functions/_shared/lembretes.ts`, `supabase/functions/lembretes-agenda` e `public/sw.js`; só no local, ainda não publicado em produção): nova RN-034 (avisos push de compromissos e prazos, antecedência por usuário, janela de 10 minutos, sem repetir) e decisão de produto correspondente no §18. |
 | 11/12/2026 | **Diário e agenda, fase 2: Google → RTQuímico** (a partir de `docs/PLANO_AGENDA.md`, `supabase/migrations/20261211140000_google_agenda_dois_sentidos.sql`, `supabase/functions/_shared/agenda-leitura.ts`, `supabase/functions/_shared/google.ts` e `supabase/functions/google-aviso`; só no local, sem deploy). Nova RN-033 (regras A4); RN-032 deixa de dizer que o envio é só de ida. |
 | 11/12/2026 | **Diário e agenda, fase 1** (a partir de `docs/PLANO_AGENDA.md`, `supabase/migrations/20261211130000_compromissos.sql`, `src/lib/agenda.ts`, `src/components/agenda.tsx` e `supabase/functions/_shared/agenda-eventos.ts`): nova RN-032 (calendário com compromissos, prazos do sistema e registros do diário; arraste com desfazer ou confirmação; Registrar no diário; envio ao Google); decisão no §18; menu "Diário técnico" passa a "Diário e agenda". |
@@ -1043,4 +1044,4 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ---
 
-_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 11/12/2026, notificações push da Agenda). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._
+_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 11/12/2026, RT vencida e alertas de vigência). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._

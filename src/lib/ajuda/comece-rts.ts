@@ -667,7 +667,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Como peço renovação da vigência?",
-        resposta: "Abra **Editar RT** e ajuste a **Data de vigência**. Se a RT já foi comunicada, a mudança fica registrada no diário com o antes e o depois.",
+        resposta: "Abra **Editar RT** e ajuste a **Data de vigência**. Se a RT já foi comunicada, a mudança fica registrada no diário com o antes e o depois. Vale também para a RT **Vencida**: com a vigência nova ela volta a valer (se você já estiver no número de empresas que o CRQ permite, a plataforma recusa e mostra a mensagem do CRQ).",
       },
     ],
   },
@@ -733,7 +733,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Vencimento.** A **Data de vigência** que você informou no cadastro aparece na ficha do serviço (painel **Responsabilidade técnica**, linha **Vigência**) e na coluna **Prazo** da lista de **Serviços**. Quando faltam 30 dias ou menos (ou a vigência já passou), a RT entra no painel **O que fazer agora**, no Dashboard, com os dias que faltam. Se você conectou a Google Agenda em **Perfil e configurações**, os vencimentos também viram lembretes na agenda. A data de vigência chegando não encerra a RT sozinha: se o vínculo terminar, encerre e comunique. Se ele for renovado, atualize a data em **Editar RT**.",
+          "**Vencimento.** A **Data de vigência** que você informou no cadastro aparece na ficha do serviço (painel **Responsabilidade técnica**, linha **Vigência**) e na coluna **Prazo** da lista de **Serviços**. Quando faltam 30 dias ou menos (ou a vigência já passou), a RT entra no painel **O que fazer agora**, no Dashboard, com os dias que faltam. Se você conectou a Google Agenda em **Perfil e configurações**, os vencimentos também viram lembretes na agenda. No dia seguinte ao fim da vigência, a RT vira **Vencida** sozinha: aparece em vermelho na lista de **Serviços**, deixa de contar no número de empresas que o CRQ permite e no recorrente por mês, fica em **O que fazer agora** e ganha o alerta **RT vencida**. Antes disso, aos 30 e aos 7 dias do fim, chegam os alertas **RT vence em N dias** no sininho. Vencer não encerra a RT: se o vínculo foi renovado, ponha a nova data em **Editar RT** e ela volta a valer; se terminou, use **Encerrar RT** e comunique o CRQ.",
       },
     ],
     perguntas: [
@@ -783,12 +783,15 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         colunas: ["Alerta", "Quando aparece", "Como some"],
         linhas: [
           ["**Comunicação ao CRQ pendente**: “Comunique o início ou encerramento da responsabilidade técnica ao CRQ em até 24 horas.”", "Ao cadastrar uma RT sem marcar **O início desta RT já foi comunicado ao CRQ**, e ao encerrar uma RT.", "Sozinho, quando você registra a comunicação (**Marcar como comunicada**). Se você desfizer a comunicação, o alerta reabre."],
+          ["**RT vence em N dias** (amarelo): “A vigência da TRT … termina em dd/mm/aaaa. Combine a renovação com a empresa…”", "Quando faltam 30 dias ou menos para o fim da vigência (a plataforma confere uma vez por dia, logo depois da meia-noite).", "Sozinho, quando você põe uma vigência nova em **Editar RT**, quando a RT vence ou é encerrada, ou quando chega o de 7 dias."],
+          ["**RT vence em N dias**, **amanhã** ou **hoje** (vermelho): “… Renovou com a empresa? Atualize a vigência em Editar RT. Se o vínculo vai terminar, encerre a RT e comunique o CRQ.”", "Quando faltam 7 dias ou menos.", "Sozinho, quando você põe uma vigência nova em **Editar RT** ou quando a RT vence ou é encerrada."],
+          ["**RT vencida** (vermelho): “A vigência da TRT … terminou em dd/mm/aaaa. Renove a vigência em Editar RT ou encerre a RT e comunique o encerramento ao CRQ.”", "No dia seguinte ao fim da vigência, quando a RT vira **Vencida**.", "Sozinho, quando você põe uma vigência nova em **Editar RT** ou usa **Encerrar RT**."],
         ],
       },
       {
         tipo: "texto",
         texto:
-          "Os alertas são do escritório: se alguém da equipe marcar como lido, o alerta fica lido para todos. Os vencimentos de vigência não geram alerta no sininho: você os acompanha no **Dashboard**, no painel **O que fazer agora** (vigências que terminam em até 30 dias), e, se quiser, nos lembretes da Google Agenda.",
+          "Os alertas são do escritório: se alguém da equipe marcar como lido, o alerta fica lido para todos. Os vencimentos de vigência também aparecem no **Dashboard**, no painel **O que fazer agora** (vigências que terminam em até 30 dias), e, se você quiser, nos lembretes da Google Agenda e nas notificações do celular.",
       },
       {
         tipo: "passos",

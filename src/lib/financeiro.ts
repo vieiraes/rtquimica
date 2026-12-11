@@ -191,3 +191,21 @@ export function despesasDoFiltro<T extends DespesaFiltravel>(todas: T[], filtro:
     return true;
   });
 }
+
+const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+/**
+ * RTQ-25: aviso ao mexer num lançamento já recebido (ou pago) num mês anterior ao atual. Sem trava de mês fechado: o
+ * financeiro é pessoal; o aviso só lembra que o carnê-leão e o resumo do IR daquele mês mudam. Regime PJ não tem
+ * carnê-leão. null quando não há o que avisar.
+ */
+export function avisoMesAnterior(l: Pick<Lancamento, "kind" | "pagoEm">, regime: "pf" | "pj" | null, hoje: string): string | null {
+  if (!l.pagoEm || l.pagoEm.slice(0, 7) >= hoje.slice(0, 7)) return null;
+  const mes = `${MESES[Number(l.pagoEm.slice(5, 7)) - 1]} de ${l.pagoEm.slice(0, 4)}`;
+  const ano = l.pagoEm.slice(0, 4);
+  const carne = regime !== "pj";
+  if (l.kind === "receita") {
+    return `Recebido em ${mes}: mudar o valor, o IR retido ou a data do recebimento muda ${carne ? `o carnê-leão de ${mes} e ` : ""}o resumo do imposto de renda de ${ano}.${carne ? " Se você já pagou o carnê-leão desse mês, confira com o seu contador." : ""}`;
+  }
+  return `Paga em ${mes}: mudar o valor, a data ou se é dedutível muda o livro-caixa${carne ? ` e o carnê-leão de ${mes}` : ""} e o resumo do imposto de renda de ${ano}.${carne ? " Se você já pagou o carnê-leão desse mês, confira com o seu contador." : ""}`;
+}

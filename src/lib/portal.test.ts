@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Etapa, Projeto, RT, StatusEtapa } from "../types";
 import {
   diasEntre, empresasComRt, etapaAtual, etapasComPrazo, etapasDoTexto, etapaTravada, formatarDocumento, nomeCliente,
-  normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, statusServico,
+  normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, statusDaRt, statusServico,
 } from "./portal";
 import { servicosSugeridos } from "./segmentos";
 
@@ -231,5 +231,26 @@ describe("Proposta comercial e prospecção", () => {
     expect(servicosSugeridos("saneantes e produtos de limpeza", catalogo).map((t) => t.nome)).toEqual(["Responsabilidade técnica", "Regularização no CRQ", "AFE Anvisa", "Elaboração e revisão de FDS"]);
     expect(servicosSugeridos("Padaria", catalogo)).toEqual([]);
     expect(servicosSugeridos(null, catalogo)).toEqual([]);
+  });
+});
+
+describe("RT vencida (RTQ-16)", () => {
+  it("mostra Vencida no status do serviço da RT; encerrada continua Encerrado", () => {
+    expect(statusDaRt(rt({ status: "Vencida" }))).toBe("vencida");
+    expect(statusDaRt(rt({ status: "Cancelada" }))).toBe("encerrado");
+    expect(statusDaRt(rt({ status: "Pendente" }))).toBe("ativo");
+  });
+
+  it("fica no O que fazer agora, urgente, até renovar ou encerrar, mesmo vencida há mais de 30 dias", () => {
+    const hoje = "2026-12-10";
+    const vencida = rt({ id: "rv", status: "Vencida", crqInicioEm: "2025-10-01T12:00:00Z", vigenciaIso: "2026-10-01", documento: "TRT", numero: "TRT-1", servicoId: "srv" });
+    const item = pendencias({ rts: [vencida], projetos: [], hoje, agora: Date.parse(`${hoje}T12:00:00Z`) }).find((i) => i.chave === "vigencia-rv")!;
+    expect(item).toMatchObject({ chave: "vigencia-rv", urgente: true, servicoId: "srv", detalhe: "TRT TRT-1 · vigência vencida: renove ou encerre" });
+    expect(item.quando).toBe("terminou há 70 dias");
+    expect(pendencias({ rts: [{ ...vencida, status: "Cancelada", crqFimEm: "2026-10-02T00:00:00Z" }], projetos: [], hoje })).toEqual([]);
+  });
+
+  it("deixa a vencida fora da regra do CRQ", () => {
+    expect(empresasComRt([rt({ id: "a", clienteId: "c1" }), rt({ id: "b", clienteId: "c2", status: "Vencida" })], "u1")).toBe(1);
   });
 });

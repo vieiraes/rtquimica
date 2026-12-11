@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparPorDia, bateBusca, contarHonorarios, despesasDoFiltro, diasEntre, honorariosDoFiltro, limitarGrupos, linkCobranca, rotuloDoDia, semComprovante, statusCobranca, textoAtraso } from "./financeiro";
+import { agruparPorDia, avisoMesAnterior, bateBusca, contarHonorarios, despesasDoFiltro, diasEntre, honorariosDoFiltro, limitarGrupos, linkCobranca, rotuloDoDia, semComprovante, statusCobranca, textoAtraso } from "./financeiro";
 
 const HOJE = "2026-12-11";
 const h = (vencimento: string, pagoEm: string | null = null, valor = 100) => ({ vencimento, pagoEm, valor });
@@ -102,5 +102,23 @@ describe("busca e cobrança", () => {
     expect(texto).toContain("Honorários de RT");
     const aVencer = decodeURIComponent(linkCobranca({ celular: "5511987654321", nome: "X", descricao: "d", valor: 1, vencimento: HOJE, hoje: HOJE }).split("?text=")[1]);
     expect(aVencer).toContain("vence hoje");
+  });
+});
+
+describe("aviso ao editar lançamento de mês anterior (RTQ-25)", () => {
+  const hoje = "2026-12-11";
+  it("honorário recebido em mês anterior: carnê-leão daquele mês e IR do ano", () => {
+    expect(avisoMesAnterior({ kind: "receita", pagoEm: "2026-11-28" }, "pf", hoje)).toBe(
+      "Recebido em novembro de 2026: mudar o valor, o IR retido ou a data do recebimento muda o carnê-leão de novembro de 2026 e o resumo do imposto de renda de 2026. Se você já pagou o carnê-leão desse mês, confira com o seu contador.",
+    );
+  });
+  it("despesa paga no ano anterior, regime PJ: sem carnê-leão", () => {
+    expect(avisoMesAnterior({ kind: "despesa", pagoEm: "2025-12-30" }, "pj", hoje)).toBe(
+      "Paga em dezembro de 2025: mudar o valor, a data ou se é dedutível muda o livro-caixa e o resumo do imposto de renda de 2025.",
+    );
+  });
+  it("não avisa no mês atual nem quando ainda não recebeu", () => {
+    expect(avisoMesAnterior({ kind: "receita", pagoEm: "2026-12-01" }, "pf", hoje)).toBeNull();
+    expect(avisoMesAnterior({ kind: "receita", pagoEm: null }, "pf", hoje)).toBeNull();
   });
 });

@@ -13,7 +13,7 @@ import { nomeCliente } from "../lib/portal";
 import { abrirFicha, navegar, ROTAS } from "../lib/rotas";
 import { CELULAR_GUARDADO } from "../../supabase/functions/_shared/celular";
 import {
-  agruparPorDia, bateBusca, CATEGORIAS, CLASSE_COBRANCA, contarHonorarios, dataBr, dataReferencia, despesasDoFiltro, doMes, hojeIso, honorariosDoFiltro, limitarGrupos,
+  agruparPorDia, avisoMesAnterior, bateBusca, CATEGORIAS, CLASSE_COBRANCA, contarHonorarios, dataBr, dataReferencia, despesasDoFiltro, doMes, hojeIso, honorariosDoFiltro, limitarGrupos,
   linkCobranca, reais, ROTULO_COBRANCA, ROTULO_ORIGEM, rotuloDoDia, semComprovante, somaValores, statusCobranca, textoAtraso,
   type FiltroDespesa, type FiltroHonorario, type Lancamento, type OrigemHonorario,
 } from "../lib/financeiro";
@@ -190,10 +190,12 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
   };
 
   /** Editar lançamento: mesmo formulário do novo; grava por cima do que já existe (a RLS "Own financial entries" já cobre o update). */
-  const atualizar = async (antes: Lancamento, novo: DadosLancamento, arquivo: File | null) => {
-    let caminho = antes.comprovante;
+  const atualizar = async (antes: Lancamento, novo: DadosLancamento, arquivo: File | null, tirarComprovante = false) => {
+    // Arquivo novo troca o comprovante; "Tirar o comprovante" sem arquivo novo deixa o lançamento sem
+    const tirar = tirarComprovante && !arquivo;
+    let caminho = tirar ? null : antes.comprovante;
     if (!supabase || !perfil) {
-      setLancamentos((atual) => atual.map((x) => (x.id === antes.id ? { ...x, ...novo, comprovante: arquivo ? arquivo.name : x.comprovante } : x)));
+      setLancamentos((atual) => atual.map((x) => (x.id === antes.id ? { ...x, ...novo, comprovante: arquivo ? arquivo.name : tirar ? null : x.comprovante } : x)));
     } else {
       if (arquivo) { caminho = await enviarComprovante(arquivo); if (!caminho) return; }
       const { error } = await supabase.from("financial_entries").update({
@@ -202,7 +204,7 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
         withheld_tax_cents: Math.round(novo.retido * 100), due_date: novo.vencimento, paid_on: novo.pagoEm, receipt_path: caminho,
       }).eq("id", antes.id);
       if (error) { console.error(error); showToast("Não consegui salvar as alterações."); return; }
-      if (arquivo && antes.comprovante) await supabase.storage.from("financeiro").remove([antes.comprovante]);
+      if ((arquivo || tirar) && antes.comprovante) await supabase.storage.from("financeiro").remove([antes.comprovante]);
       await carregar();
       onMudou?.();
     }
@@ -236,6 +238,19 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
     setSelecionados(new Set());
     setReceber(null);
     showToast(ids.length === 1 ? "Marcado como recebido." : `${ids.length} honorários marcados como recebidos.`);
+  };
+
+  // Desfazer recebimento (marcou por engano): o honorário volta a "a receber" e sai do carnê-leão daquele mês
+  const desfazerRecebimento = async (l: Lancamento) => {
+    const aviso = avisoMesAnterior(l, regime, hoje);
+    if (!(await confirmar({ titulo: "Desfazer o recebimento?", texto: `${empresaDe(l)}, ${reais(l.valor)}, recebido em ${dataBr(l.pagoEm!)}. Ele volta para a receber.${aviso ? ` ${aviso}` : ""}`, acao: "Desfazer recebimento" }))) return;
+    if (supabase) {
+      const { error } = await supabase.from("financial_entries").update({ paid_on: null }).eq("id", l.id);
+      if (error) { console.error(error); showToast("Não consegui desfazer o recebimento."); return; }
+      onMudou?.();
+    }
+    setLancamentos((atual) => atual.map((x) => (x.id === l.id ? { ...x, pagoEm: null } : x)));
+    showToast("Recebimento desfeito: o honorário voltou para a receber.");
   };
 
   const excluir = async (l: Lancamento) => {
@@ -451,7 +466,7 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
                         <span className={`ext-valor${st === "atraso" ? " atraso" : ""}`}>{reais(l.valor)}</span>
                         <span className="ext-menu" {...pararClique}>
                           <MenuAcoes rotulo={`${empresaDe(l)} ${dataBr(l.vencimento)}`} acoes={[
-                            ...(l.pagoEm ? [] : [{ texto: "Marcar como recebido", fazer: () => abrirRecebimento([l.id]) }]),
+                            ...(l.pagoEm ? [{ texto: "Desfazer recebimento", fazer: () => void desfazerRecebimento(l) }] : [{ texto: "Marcar como recebido", fazer: () => abrirRecebimento([l.id]) }]),
                             ...(!l.pagoEm && celularDe(l) ? [{ texto: "Cobrar pelo WhatsApp", fazer: () => cobrar(l) }] : []),
                             ...(servico ? [{ texto: "Abrir serviço", fazer: () => abrirFicha("servicos", servico) }] : []),
                             { texto: "Editar", fazer: () => setModal({ tipo: "editar", lancamento: l }) },
@@ -621,7 +636,7 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
       )}
 
       {modal?.tipo === "novo" && <FormularioLancamento kind={modal.kind} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={salvar} />}
-      {modal?.tipo === "editar" && <FormularioLancamento key={modal.lancamento.id} kind={modal.lancamento.kind} inicial={modal.lancamento} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={(dados, arquivo) => atualizar(modal.lancamento, dados, arquivo)} />}
+      {modal?.tipo === "editar" && <FormularioLancamento key={modal.lancamento.id} kind={modal.lancamento.kind} inicial={modal.lancamento} aviso={avisoMesAnterior(modal.lancamento, regime, hoje)} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={(dados, arquivo, tirar) => atualizar(modal.lancamento, dados, arquivo, tirar)} />}
       {receber && paraReceber.length > 0 && <RecebimentoModal quantidade={paraReceber.length} total={somaValores(paraReceber)} referencia={empresaDe(paraReceber[0])} onClose={() => setReceber(null)} onConfirmar={(data) => marcarRecebidos(paraReceber.map((l) => l.id), data)} />}
     </div>
   );

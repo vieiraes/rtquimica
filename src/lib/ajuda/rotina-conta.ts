@@ -29,6 +29,8 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       "mudar prazo",
       "marcar como feito",
       "cancelar compromisso",
+      "vários dias",
+      "plantão",
       "registrar no diário",
       "programação",
     ],
@@ -82,7 +84,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           "Clique em **Salvar compromisso**. Aparece o aviso “Compromisso criado.” e o calendário vai para o dia do compromisso.",
         ],
       },
-      { tipo: "tela", imagem: "novo-compromisso", legenda: "Janela Novo compromisso: título, tipo, cliente, serviço do cliente, dia, a caixa Dia inteiro, início e fim, local, observações e os lembretes." },
+      { tipo: "tela", imagem: "novo-compromisso", legenda: "Janela Novo compromisso: título, tipo, cliente, serviço do cliente, dia, até o dia, a caixa Dia inteiro, início e fim, local, observações e os lembretes." },
       {
         tipo: "tabela",
         titulo: "Campos da janela Novo compromisso",
@@ -92,9 +94,10 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           ["Tipo", "Visita técnica, Reunião, Treinamento ou Outro.", "Visita técnica"],
           ["Cliente", "O cliente do compromisso, ou **Sem cliente** (por exemplo, um curso que você vai fazer).", "BioLab Análises"],
           ["Serviço do cliente", "Um serviço ativo ou uma proposta do cliente escolhido, ou **Nenhum serviço**. Só abre depois de escolher o cliente.", "Licença sanitária"],
-          ["Dia", "O dia do compromisso.", "14/12/2026"],
+          ["Dia", "O dia em que o compromisso começa.", "14/12/2026"],
+          ["Até o dia", "O dia em que termina. Já vem igual ao **Dia**; mude só quando o compromisso dura vários dias ou passa da meia-noite. Se você mudar o **Dia**, o **Até o dia** anda junto.", "16/12/2026 (um treinamento de três dias)"],
           ["Dia inteiro", "Marque quando não há horário (por exemplo, uma inspeção que pode ser a qualquer hora). Os campos **Início** e **Fim** somem.", "Desmarcado"],
-          ["Início e Fim", "O horário, no fuso de Brasília. O fim precisa ser depois do início; ao mudar o início, o fim vai para uma hora depois se ficar antes.", "09:00 e 11:00"],
+          ["Início e Fim", "O horário, no fuso de Brasília. O fim não pode ser antes do início (pode ser igual, para um lembrete pontual). Num compromisso de um dia só, ao mudar o início o fim vai para uma hora depois se ficar antes. Num plantão das 22:00 às 06:00, ponha no **Até o dia** o dia seguinte.", "09:00 e 11:00"],
           ["Local", "Endereço, sala ou Online. Até 200 letras.", "Rua das Acácias, 120, Campinas"],
           ["Observações", "O que levar, com quem falar. Até 2.000 letras. Vai para o texto do diário se você registrar o compromisso depois.", "Levar o checklist de reagentes e falar com a gerente do laboratório"],
           ["Lembretes", "**Na hora**, **15 min antes**, **1 hora antes** e **1 dia antes**. Pode marcar mais de um ou nenhum. Já vêm marcados 1 dia e 1 hora antes.", "1 dia antes e 1 hora antes"],
@@ -155,6 +158,11 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         pergunta: "Cancelei um compromisso sem querer. Dá para voltar?",
         resposta:
           "Não. O compromisso cancelado sai do calendário. Clique em **Novo compromisso** e marque de novo.",
+      },
+      {
+        pergunta: "Apaguei sem querer um compromisso na Google Agenda. Ele volta?",
+        resposta:
+          "Volta. Clique em **Desfazer** no Google logo depois de apagar: o evento reaparece e, na próxima leitura do Google, o compromisso volta como **Agendado** no RTQuímico, com o horário que tinha.",
       },
       {
         pergunta: "Arrastei um prazo para o dia errado. Como desfaço?",

@@ -151,7 +151,8 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         passos: [
           "Clique na linha do honorário ou da despesa (ou abra o menu ⋮ da linha e clique em **Editar**).",
           "Abre **Editar honorário** (ou **Editar despesa**), com os mesmos campos do lançamento já preenchidos.",
-          "Mude o que precisar. No honorário, o campo **Recebido em (deixe vazio se ainda não recebeu)** traz a data do recebimento: apague a data para desfazer um recebimento marcado por engano.",
+          "Mude o que precisar. No honorário, o campo **Recebido em (deixe vazio se ainda não recebeu)** traz a data do recebimento: apague a data para desfazer um recebimento marcado por engano. Na despesa, **Trocar o comprovante** põe outro arquivo e **Tirar o comprovante (sem pôr outro)** deixa a despesa sem.",
+          "Se o lançamento foi recebido (ou pago) num mês que já passou, a janela avisa no topo, em amarelo, que a mudança muda o carnê-leão daquele mês e o resumo do imposto de renda do ano. Nada é bloqueado: se você já pagou o carnê-leão desse mês, confira com o seu contador.",
           "Clique em **Salvar**. Aparece “Lançamento atualizado.”",
         ],
       },
@@ -290,7 +291,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Marquei “Já recebi” sem querer. Como corrijo?",
         resposta:
-          "Clique na linha do honorário (ou menu ⋮, **Editar**), apague a data em **Recebido em (deixe vazio se ainda não recebeu)** e clique em **Salvar**. O honorário volta para **A receber** (ou **Em atraso**, se já venceu).",
+          "Abra o menu ⋮ da linha do honorário e clique em **Desfazer recebimento**, depois em **Desfazer recebimento** na confirmação. Aparece “Recebimento desfeito: o honorário voltou para a receber.” e ele volta para **A receber** (ou **Em atraso**, se já venceu). Também dá pela edição: clique na linha, apague a data em **Recebido em (deixe vazio se ainda não recebeu)** e salve.",
       },
     ],
   },

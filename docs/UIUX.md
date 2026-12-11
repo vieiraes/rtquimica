@@ -208,7 +208,7 @@ Direção de mercado: contas a receber e a pagar de Conta Azul, Omie, Bling e Ni
 | Origem | esq. (110 px) | Recorrente · Não recorrente · Avulso, em cinza, sem badge |
 | Status | esq. (120 px) | **A receber** (azul) · **Vence hoje** (âmbar) · **Em atraso** (vermelho, com "há 12 dias" em cinza ao lado) · **Recebido** (verde). "Em aberto" deixa de existir |
 | Valor | dir. (130 px) | `R$ 6.000,00`, tabular; vermelho só quando em atraso |
-| ⋮ | | **Marcar como recebido** (pede a data, hoje por padrão), Cobrar pelo WhatsApp (link `wa.me` com mensagem pronta, mesmo padrão de `whatsapp.tsx`; só se o cliente tem celular), Abrir serviço, Editar (novo), Excluir (perigo) |
+| ⋮ | | **Marcar como recebido** (pede a data, hoje por padrão) ou, no recebido, **Desfazer recebimento** (confirma; volta para a receber), Cobrar pelo WhatsApp (link `wa.me` com mensagem pronta, mesmo padrão de `whatsapp.tsx`; só se o cliente tem celular), Abrir serviço, Editar (todos os campos menos o tipo; na despesa, trocar ou tirar o comprovante; lançamento recebido ou pago em mês anterior mostra o aviso amarelo de que muda o carnê-leão daquele mês e o IR do ano, `avisoMesAnterior` em `src/lib/financeiro.ts`), Excluir (perigo) |
 
 Seleção em lote (caixa na primeira coluna, só no computador) com a barra "N selecionados · Marcar como recebidos": padrão de ERP, fase 3.
 

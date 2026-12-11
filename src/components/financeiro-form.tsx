@@ -1,5 +1,5 @@
 // Formulário de lançamento do Financeiro: serve para "Novo honorário", "Nova despesa" e "Editar" (mesmos campos).
-import { ScanText } from "lucide-react";
+import { AlertTriangle, ScanText } from "lucide-react";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Field, Modal } from "./primitives";
 import { lerReais, lerRetido } from "../lib/valor";
@@ -22,15 +22,18 @@ const referenciaDe = (l: Lancamento) => (l.rtId ? `rt:${l.rtId}` : l.projetoId ?
 
 const numeroBr = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 
-export function FormularioLancamento({ kind, inicial, rts, clientes, projetos, onClose, onSave }: {
+export function FormularioLancamento({ kind, inicial, aviso, rts, clientes, projetos, onClose, onSave }: {
   kind: Lancamento["kind"];
   /** Presente = edição do lançamento; ausente = lançamento novo */
   inicial?: Lancamento;
+  /** Edição de lançamento recebido ou pago em mês anterior: o que muda no carnê-leão e no IR (avisoMesAnterior) */
+  aviso?: string | null;
   rts: RT[];
   clientes: Cliente[];
   projetos: Projeto[];
   onClose: () => void;
-  onSave: (l: DadosLancamento, arquivo: File | null) => Promise<void>;
+  /** `tirarComprovante`: na edição da despesa, tirar o comprovante sem pôr outro */
+  onSave: (l: DadosLancamento, arquivo: File | null, tirarComprovante?: boolean) => Promise<void>;
 }) {
   const receita = kind === "receita";
   const edicao = Boolean(inicial);
@@ -117,7 +120,7 @@ export function FormularioLancamento({ kind, inicial, rts, clientes, projetos, o
         retido: retido.valor,
         vencimento: data,
         pagoEm,
-      }, arquivo instanceof File && arquivo.size > 0 ? arquivo : null);
+      }, arquivo instanceof File && arquivo.size > 0 ? arquivo : null, f.get("tirar-comprovante") === "on");
     } finally {
       setSalvando(false);
     }
@@ -131,6 +134,7 @@ export function FormularioLancamento({ kind, inicial, rts, clientes, projetos, o
   return (
     <Modal title={titulo} subtitle={subtitulo} onClose={onClose}>
       <form ref={formRef} onSubmit={enviar}>
+        {aviso && <div className="info-box alerta" role="note"><AlertTriangle size={19} /><span><b>Isso muda um mês que já passou</b>{aviso}</span></div>}
         <div className="form-grid">
           {receita ? (
             <>
@@ -176,6 +180,7 @@ export function FormularioLancamento({ kind, inicial, rts, clientes, projetos, o
               <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="450,00" defaultValue={inicial ? numeroBr(inicial.valor) : undefined} aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
               <Field label="Data do pagamento"><input name="data" type="date" required defaultValue={inicial ? inicial.pagoEm ?? inicial.vencimento : hojeIso()} /></Field>
               <Field label={inicial?.comprovante ? "Trocar o comprovante" : "Comprovante"}><input name="comprovante" type="file" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFoto(f && f.type.startsWith("image/") ? f : null); setOcr({ lendo: false, mensagem: "" }); }} /></Field>
+              {inicial?.comprovante && <label className="check-row"><input type="checkbox" name="tirar-comprovante" /> Tirar o comprovante (sem pôr outro)</label>}
               {foto && (
                 <div className="ocr-linha">
                   <button type="button" className="button secondary" onClick={() => void lerFoto()} disabled={ocr.lendo}><ScanText size={16} /> {ocr.lendo ? "Lendo a foto..." : "Ler valores da foto"}</button>

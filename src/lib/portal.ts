@@ -9,7 +9,7 @@ export const ROTULO_ETAPA: Record<StatusEtapa, string> = { todo: "A fazer", doin
  * Status do serviço, igual em toda a plataforma (lista, quadro, ficha, Dashboard). "Travado" e "atrasado" saem das
  * etapas e do prazo, não são gravados. Recorrente não atrasa nem conclui: termina como "encerrado".
  */
-export type StatusServico = "proposta" | "recusada" | "ativo" | "travado" | "atrasado" | "concluido" | "encerrado" | "cancelado";
+export type StatusServico = "proposta" | "recusada" | "ativo" | "travado" | "atrasado" | "vencida" | "concluido" | "encerrado" | "cancelado";
 
 export const ROTULO_STATUS: Record<StatusServico, string> = {
   proposta: "Proposta",
@@ -17,6 +17,7 @@ export const ROTULO_STATUS: Record<StatusServico, string> = {
   ativo: "Ativo",
   travado: "Travado",
   atrasado: "Atrasado",
+  vencida: "Vencida",
   concluido: "Concluído",
   encerrado: "Encerrado",
   cancelado: "Cancelado",
@@ -29,6 +30,7 @@ export const CLASSE_STATUS: Record<StatusServico, string> = {
   ativo: "st-ativo",
   travado: "st-alerta",
   atrasado: "st-atraso",
+  vencida: "st-atraso",
   concluido: "st-ok",
   encerrado: "st-fim",
   cancelado: "st-inativo",
@@ -76,10 +78,14 @@ export function statusServico(p: Pick<Projeto, "status" | "recorrente" | "prazo"
   return "ativo";
 }
 
-/** A RT mostra o status do serviço dela: em vigor é Ativo (o "pendente" é a comunicação ao CRQ, marcada à parte). */
+/**
+ * A RT mostra o status do serviço dela: em vigor é Ativo (o "pendente" é a comunicação ao CRQ, marcada à parte).
+ * Vencida (a vigência passou, RTQ-16) pede ação: renovar a vigência ou encerrar.
+ */
 export function statusDaRt(rt: Pick<RT, "status">): StatusServico {
   // RT encerrada (Cancelada na RT) vira o serviço recorrente encerrado (done), como qualquer recorrente
-  if (rt.status === "Cancelada" || rt.status === "Vencida") return "encerrado";
+  if (rt.status === "Cancelada") return "encerrado";
+  if (rt.status === "Vencida") return "vencida";
   return "ativo";
 }
 
@@ -208,9 +214,12 @@ export function pendencias({ rts, projetos, clientes = [], hoje = hojeIso(), ago
     if (dias <= diasPrazo) itens.push({ grupo: dias < 0 ? 2 : 3, chave: `proposta-${p.id}`, tipo: "proposta", servicoId: p.id, titulo: `Proposta: ${p.titulo}`, detalhe: `${cliente(p.clienteId)} · proposta sem resposta`, quando: quandoEm(dias, "vencida"), urgente: dias < 0, dias });
   }
   for (const rt of rts) {
-    if (!rtEmVigor(rt) || !rt.vigenciaIso) continue;
+    // Vencida (RTQ-16) continua aqui até o químico renovar a vigência ou encerrar a RT
+    const vencida = rt.status === "Vencida";
+    if ((!rtEmVigor(rt) && !vencida) || !rt.vigenciaIso) continue;
     const dias = diasEntre(hoje, rt.vigenciaIso);
-    if (dias <= diasTermino) itens.push({ grupo: dias < 0 ? 2 : 3, chave: `vigencia-${rt.id}`, tipo: "termino", servicoId: rt.servicoId ?? null, titulo: `Responsabilidade técnica: ${rt.empresa}`, detalhe: `${rt.documento} ${rt.numero} · fim da vigência`, quando: quandoEm(dias, "terminou"), urgente: dias < 0, dias });
+    const detalhe = `${rt.documento} ${rt.numero} · ${vencida ? "vigência vencida: renove ou encerre" : "fim da vigência"}`;
+    if (vencida || dias <= diasTermino) itens.push({ grupo: vencida || dias < 0 ? 2 : 3, chave: `vigencia-${rt.id}`, tipo: "termino", servicoId: rt.servicoId ?? null, titulo: `Responsabilidade técnica: ${rt.empresa}`, detalhe, quando: quandoEm(dias, "terminou"), urgente: vencida || dias < 0, dias });
   }
   return itens.sort((a, b) => a.grupo - b.grupo || a.dias - b.dias || a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
