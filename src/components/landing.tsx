@@ -43,6 +43,7 @@ const TELAS = [
   { img: "clientes", rotulo: "Clientes", titulo: "A ficha do cliente tem tudo o que você fez por ele.", texto: "Dados da empresa ou da pessoa, contato com WhatsApp, os serviços (a RT inclusa), o histórico do diário e os documentos. No resumo, o recorrente por mês e o valor em andamento daquele cliente, e onde está cada serviço.", itens: ["Empresa com CNPJ ou pessoa com CPF", "Documentos guardados por cliente", "Recorrente por mês e em andamento de cada um"] },
   { img: "ia-cliente", rotulo: "IA do cliente", titulo: "Pergunte em que pé está. A resposta vem do que você registrou.", texto: "Cada cliente tem a sua conversa com a IA. Ela lê os dados, os serviços (RT inclusa), as etapas, o histórico e os documentos daquele cliente e responde só com isso. Em Serviços, a IA da carteira olha todos os clientes juntos: o que está atrasado, o que travou, o que vence.", itens: ["Uma conversa por cliente, guardada", "IA da carteira para a visão geral", "Responde com o que está na plataforma"] },
   { img: "rt-crq", rotulo: "Responsabilidade técnica", titulo: "Nenhuma comunicação ao conselho esquecida.", texto: "A RT é um serviço como os outros, com o que o CRQ pede a mais na própria ficha: documento, vigência, quantas empresas o CRQ ainda permite e a comunicação de início e de baixa, com o texto pronto. O que falta comunicar sobe para o painel com os dias contados. A conformidade da empresa fica logo abaixo.", itens: ["Prazo de 24 h à vista", "Protocolo guardado em cada RT", "Conformidade na mesma ficha"] },
+  { img: "agenda", rotulo: "Agenda", titulo: "Visitas, reuniões e prazos na mesma agenda.", texto: "Os compromissos com os clientes aparecem junto com os prazos das etapas, as vigências de RT e os honorários a receber, em semana, mês ou lista. Conecte a sua Google Agenda e o que você muda pelo celular volta para o RTQuímico. Ative as notificações e receba o lembrete no celular antes de cada compromisso.", itens: ["Semana, mês ou lista", "Google Agenda nos dois sentidos", "Lembrete no celular por notificação"] },
   { img: "diario-ia", rotulo: "Diário técnico", titulo: "Sua anotação vira registro formal.", texto: "Escreva como você fala: \"conferi o armazenamento, orientei a separar ácidos das bases\". A IA redige em linguagem técnica e aponta o que faltou, como quem acompanhou a visita. Você revisa e salva. O registro fica datado, por cliente, com fotos e laudos anexados.", itens: ["Prova da sua atuação", "Relatório em PDF por período", "Nada é salvo sem a sua revisão"] },
   { img: "pops", rotulo: "Biblioteca de POPs", titulo: "POP com objetivo, procedimento e fonte.", texto: "Calibração de pHmetro, coleta e preservação de amostras, operação de ETE, gestão de resíduos, armazenamento de inflamáveis, controle de pragas. Cada modelo cita as normas em que se baseia. Escolha a empresa e a IA adapta ao CNAE dela.", itens: ["RDC 275, CONAMA 430, NBR 9898, NBR 14725, NR-06, NR-20", "Adaptação por IA para cada empresa", "POPs do escritório salvos à parte"] },
   { img: "radar", rotulo: "Radar regulatório", titulo: "A leitura do dia, sem garimpar site de órgão.", texto: "As novidades do CRQ, do CONAMA, do MMA e do Ibama chegam juntas, com o título grande e o resumo legível. Em \"Explicar com IA\", você recebe o resumo e a lista das suas empresas com RT que podem ser afetadas, pelo CNAE de cada uma.", itens: ["Fontes oficiais, link para o texto original", "Marca o que você já leu", "Explicação guardada, ver de novo não gasta"] },
@@ -83,7 +84,7 @@ function Tela({ img, alt, prioridade = false }: { img: string; alt: string; prio
   return (
     <figure className="tela-moldura">
       <div className="tela-barra"><span /><span /><span /><b>rtquimico.web.app</b></div>
-      <img src={`/telas/${img}.jpg`} alt={alt} loading={prioridade ? "eager" : "lazy"} decoding="async" />
+      <img src={`/telas/${img}.webp`} alt={alt} loading={prioridade ? "eager" : "lazy"} decoding="async" />
     </figure>
   );
 }
@@ -167,7 +168,7 @@ export function Landing() {
             <h3>Veja onde parou cada serviço, de onde estiver.</h3>
             <p>O painel abre no navegador do celular. Confira a etapa, marque o que foi feito e registre a visita com a foto do rótulo, da FDS na parede ou do ponto de coleta, ainda dentro da empresa.</p>
           </div>
-          <div className="celular-moldura"><img src="/telas/celular-servico.jpg" alt="Serviço de licença sanitária no RTQuímico, no celular" loading="lazy" decoding="async" /></div>
+          <div className="celular-moldura"><img src="/telas/celular-servico.webp" alt="Serviço de licença sanitária no RTQuímico, no celular" loading="lazy" decoding="async" /></div>
         </article>
       </section>
 

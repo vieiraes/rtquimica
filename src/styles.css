@@ -1214,7 +1214,8 @@ textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
 /* Ficha do cliente e do projeto */
 .pq-ficha { display: flex; flex-direction: column; gap: 16px; }
 .pq-voltar { width: fit-content; min-height: 40px; padding: 0 4px; display: inline-flex; align-items: center; gap: 6px; color: var(--primary-2); background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
-.pq-ficha-topo { padding: 20px; display: grid; grid-template-columns: 1fr auto; gap: 16px; align-items: start; }
+/* Ações com teto de largura: o aviso "Faltam N etapas" (linha inteira entre os botões) não pode esticar a coluna e espremer o título */
+.pq-ficha-topo { padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) fit-content(480px); gap: 16px; align-items: start; }
 .pq-ficha-titulo { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
 .pq-ficha-titulo h2 { margin: 0 0 4px; color: var(--heading); font-size: 22px; line-height: 1.25; }
 .pq-ficha-titulo p { margin: 2px 0; color: var(--muted); }
