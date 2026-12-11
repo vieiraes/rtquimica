@@ -4,7 +4,7 @@
 // do CRQ e, no aceite, vira a RT pelo formulário da RT, aproveitando o mesmo serviço.
 // Usa um escritório descartável (não mexe no seed).
 import { expect, test, type Page } from "@playwright/test";
-import { acaoDoMenu, aviso, entrar, novaPagina } from "./ajuda";
+import { acaoDoMenu, aviso, confirmarNoSistema, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -45,7 +45,6 @@ test.beforeAll(async ({ browser }) => {
   escritorio = await criarEscritorioE2E("Propostas");
   pagina = await novaPagina(browser);
   await entrar(pagina, escritorio.email);
-  // As confirmações (window.confirm) do aceite já são aceitas pela novaPagina
 });
 
 test.afterAll(async () => {
@@ -77,7 +76,7 @@ test("cadastra empresa em prospecção com segmento e necessidade; ela fica só 
   expect(c).toMatchObject({ prospect: true, segment: "Saneantes e produtos de limpeza" });
 
   await pagina.locator(".pq-voltar").click(); // volta da ficha
-  await filtro("Clientes").click();
+  await filtro("Ativos").click();
   await expect(pagina.getByRole("table", { name: "Clientes" })).not.toContainText(SANEANTE);
   await filtro("Prospecção").click();
   await expect(pagina.getByRole("table", { name: "Clientes" })).toContainText(SANEANTE);
@@ -127,6 +126,7 @@ test("a proposta aparece em Serviços no filtro Propostas e baixa o PDF", async 
 
 test("cliente aceitou: a proposta vira serviço ativo e a empresa vira cliente", async () => {
   await pagina.getByRole("button", { name: "Cliente aceitou" }).click();
+  await confirmarNoSistema(pagina, "Cliente aceitou", { titulo: "O cliente aceitou a proposta?" });
   await expect(aviso(pagina)).toContainText("Proposta aceita");
   await expect(pagina.getByRole("button", { name: "Cliente aceitou" })).toHaveCount(0);
 
@@ -138,8 +138,10 @@ test("cliente aceitou: a proposta vira serviço ativo e a empresa vira cliente",
 
 test("proposta recusada sai das abertas e pode ser reaberta", async () => {
   await abrirServicos("Propostas");
-  await pagina.getByRole("button", { name: "Nova proposta" }).click();
+  await pagina.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click(); // o formulário pergunta Contratado ou Proposta
   const modal = pagina.getByRole("dialog");
+  await modal.getByRole("radio", { name: /^Proposta/ }).check();
+  await expect(modal.getByRole("heading", { name: "Nova proposta" })).toBeVisible();
   await modal.getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: SANEANTE });
   await modal.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Treinamento" });
   await modal.getByLabel("Nome do serviço").fill(TREINAMENTO);
@@ -149,6 +151,9 @@ test("proposta recusada sai das abertas e pode ser reaberta", async () => {
   await abrirServicos("Propostas");
 
   await acaoDoMenu(pagina, `${SANEANTE} · ${TREINAMENTO}`, "Cliente recusou");
+  const recusa = pagina.getByRole("dialog", { name: "Marcar como recusada?" });
+  await recusa.getByLabel("Motivo da recusa (opcional)").fill("Achou caro");
+  await recusa.getByRole("button", { name: "Marcar como recusada" }).click();
   await expect(aviso(pagina)).toContainText("recusada");
   let s = await servicoNoBanco(TREINAMENTO);
   expect(s.status).toBe("declined");
@@ -190,6 +195,7 @@ test("proposta de RT não conta no limite e, no aceite, vira a RT pelo formulár
   await abrirServicos("Propostas");
   await acaoDoMenu(pagina, `${CONDOMINIO} · ${RT}`, "Abrir proposta");
   await pagina.getByRole("button", { name: "Cliente aceitou" }).click();
+  // Proposta de RT não pede confirmação: vai direto para o formulário da RT
   await expect(modal.getByRole("heading", { name: "RT da proposta aceita" })).toBeVisible();
   await expect(modal.getByRole("textbox", { name: "CNPJ" })).toHaveValue("11.222.333/0001-81");
   await expect(modal.getByLabel("Honorário mensal (opcional)")).toHaveValue(/900/);

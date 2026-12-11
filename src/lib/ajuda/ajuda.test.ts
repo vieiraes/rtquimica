@@ -41,7 +41,7 @@ describe("conteúdo da Central de ajuda", () => {
     }
   });
 
-  it("o link \"Como usar esta tela\" aponta para assunto que existe; o químico tem um em toda página dele", () => {
+  it("a ajuda da tela aponta para assunto que existe; o químico tem um em toda página dele", () => {
     for (const [pagina, id] of Object.entries(TOPICO_DA_PAGINA)) expect(TOPICOS.find((t) => t.id === id), `${pagina} → ${id}`).toBeDefined();
     for (const papel of QUIMICOS) {
       for (const pagina of paginasDoPapel(papel).filter((p) => p !== "ajuda")) expect(topicoDaPagina(TOPICOS, pagina, papel), `${pagina} (${papel})`).not.toBeNull();
@@ -71,9 +71,9 @@ describe("conteúdo da Central de ajuda", () => {
     expect(topicoDaPagina(TOPICOS, "checklist", "tenant_member")).toBe("servicos");
   });
 
-  it("não descreve telas que saíram (abas de Serviços, Quadro do CRQ para arrastar, contador no menu, cartões de RT do Dashboard)", () => {
+  it("não descreve telas que saíram (abas de Serviços, Quadro do CRQ, contador no menu, cartões de RT do Dashboard, Como usar esta tela)", () => {
     for (const t of TOPICOS) {
-      expect(normalizar(JSON.stringify(t)), t.id).not.toMatch(/aba \*\*(responsabilidade tecnica|todos os servicos)|botao \*\*nova rt\*\* no alto|contador ao lado de|ao lado de \*\*servicos\*\*, no menu|arraste o cartao|cartao \*\*(vencem em|alertas pendentes|conformidade media|empresas com rt)/);
+      expect(normalizar(JSON.stringify(t)), t.id).not.toMatch(/aba \*\*(responsabilidade tecnica|todos os servicos)|botao \*\*nova rt\*\* no alto|contador ao lado de|ao lado de \*\*servicos\*\*, no menu|\*\*quadro do crq\*\*|coluna \*\*(comunicar inicio|inicio comunicado|comunicar encerramento)|como usar esta tela|cartao \*\*(vencem em|alertas pendentes|conformidade media|empresas com rt)/);
     }
   });
 

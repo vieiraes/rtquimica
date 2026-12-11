@@ -27,7 +27,8 @@ export async function novaPagina(browser: Browser) {
   const contexto = await browser.newContext();
   await contexto.addInitScript(() => localStorage.setItem("rtq-aviso-cookies", "2:recusado"));
   const page = await contexto.newPage();
-  page.on("dialog", (d) => void d.accept());
+  // Não há janela do navegador (window.confirm): se alguma voltar, o Playwright a descarta e o teste falha. Confirmações
+  // são modais do sistema: use confirmarNoSistema().
   return page;
 }
 
@@ -65,6 +66,29 @@ export async function acaoDoMenu(page: Page, rotulo: string, acao: string) {
     if (!(await item.isVisible())) await page.getByRole("button", { name: `Mais detalhes: ${rotulo}`, exact: true }).first().click();
     await item.click({ timeout: 2000 });
   }).toPass({ timeout: 15000 });
+}
+
+/**
+ * Confirma o modal do sistema (src/components/confirmar.tsx): espera o diálogo aparecer e clica no botão com o verbo da
+ * ação ("Cancelar serviço", "Excluir", "Encerrar RT"...). Com `voltar: true`, clica em "Voltar" (desiste) em vez disso.
+ * `titulo` (a pergunta do modal) restringe a qual diálogo responder. Espera o modal fechar ao fim.
+ */
+export async function confirmarNoSistema(page: Page, acao: string, opcoes: { titulo?: string | RegExp; voltar?: boolean } = {}) {
+  const dialogo = opcoes.titulo ? page.getByRole("dialog", { name: opcoes.titulo }) : page.getByRole("dialog");
+  await expect(dialogo.getByRole("button", { name: opcoes.voltar ? "Voltar" : acao, exact: true })).toBeVisible();
+  await dialogo.getByRole("button", { name: opcoes.voltar ? "Voltar" : acao, exact: true }).click();
+  await expect(dialogo).toBeHidden();
+}
+
+/**
+ * Abre um item do grupo "Consulta" do menu lateral (Radar regulatório, Biblioteca de POPs). O grupo vem recolhido, exceto
+ * quando a página atual é /radar ou /pops: abre se estiver fechado e clica no item.
+ */
+export async function irParaConsulta(page: Page, item: "Radar regulatório" | "Biblioteca de POPs") {
+  const grupo = page.locator(".sidebar .menu-consulta-botao"); // o nome acessível leva o contador de novidades do Radar
+  if ((await grupo.getAttribute("aria-expanded")) !== "true") await grupo.click();
+  await expect(grupo).toHaveAttribute("aria-expanded", "true");
+  await page.locator(".sidebar").getByRole("button", { name: new RegExp(item) }).click();
 }
 
 export const aviso = (page: Page) => page.locator(".toast");

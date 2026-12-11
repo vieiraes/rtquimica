@@ -38,9 +38,9 @@ export function Assinatura({ assinatura, limites = LIMITES_INICIAIS, titular, em
   return (
     <section className="assinatura-grid">
       <article className={`panel assinatura-status ${s.liberado ? "" : "bloqueada"}`}>
-        <PanelHeader title="Situação do escritório" subtitle={s.mensagem || "Uso liberado."} />
+        <PanelHeader title="Status do escritório" subtitle={s.mensagem || "Uso liberado."} />
         <dl className="fin-calc assinatura-dados">
-          <div><dt>Situação</dt><dd>{nomeSituacao(assinatura)}</dd></div>
+          <div><dt>Status</dt><dd>{nomeSituacao(assinatura)}</dd></div>
           {assinatura?.status === "trial" && fimTeste && <div><dt>Teste grátis até</dt><dd>{fimTeste}</dd></div>}
           {pagoAte && assinatura?.status !== "trial" && <div><dt>Pago até</dt><dd>{pagoAte}</dd></div>}
         </dl>

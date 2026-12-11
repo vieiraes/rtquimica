@@ -30,6 +30,7 @@ import { traduzirErroAuth } from "./lib/auth-erros";
 import { Alerts, Dashboard, Profile, TechnicalDiary, type AcoesRt, type PerfilEditavel } from "./components/pages";
 import { Financeiro } from "./components/financeiro";
 import { Clientes } from "./components/clientes";
+import { RecusaDeProposta } from "./components/recusar-proposta";
 import { ServicoModal, Servicos } from "./components/servicos";
 import { usePortal } from "./lib/portal-dados";
 import { empresasComRt, idsDeRt, semRt } from "./lib/portal";
@@ -46,6 +47,7 @@ import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInic
 import { normalizarCelular } from "../supabase/functions/_shared/celular";
 import type { ActionInsertPayload, Alert, AuthPayload, Cliente, Page, Projeto, RT, RtInsertPayload, TechnicalAction } from "./types";
 import type { Session } from "@supabase/supabase-js";
+import { confirmar } from "./components/confirmar";
 
 interface Profile {
   id: string;
@@ -570,7 +572,7 @@ function App() {
   // Pendente conforme a comunicação do início, respeita o limite de RTs e fecha o alerta do encerramento.
   const reabrirRt = async (rt: RT) => {
     if (rt.status !== "Cancelada" || rt.crqFimEm) { showToast("O encerramento já foi comunicado ao CRQ: para assumir a empresa de novo, cadastre uma nova RT."); return; }
-    if (!window.confirm(`Desfazer o encerramento da RT da ${rt.empresa}? Ela volta para as RTs em vigor e o alerta de comunicar o encerramento é fechado.`)) return;
+    if (!(await confirmar({ titulo: `Desfazer o encerramento da RT da ${rt.empresa}?`, texto: "Ela volta para as RTs em vigor e o alerta de comunicar o encerramento é fechado.", acao: "Desfazer encerramento" }))) return;
     if (!supabase || !session?.user) return;
     const { data, error } = await supabase.from("technical_responsibilities").update({ status: "pending" }).eq("id", rt.id).select().single();
     if (error) {
@@ -593,7 +595,7 @@ function App() {
 
   // Encerrar a RT: o trigger do banco cria o alerta de comunicação do encerramento; em seguida abre a comunicação
   const encerrarRt = async (rt: RT, abrirComunicacao = true) => {
-    if (!window.confirm(`Encerrar a RT da ${rt.empresa}? Ela sai das RTs ativas e fica o alerta para comunicar o CRQ.`)) return;
+    if (!(await confirmar({ titulo: `Encerrar a RT da ${rt.empresa}?`, texto: "Ela sai das RTs ativas e fica o alerta para comunicar o CRQ.", acao: "Encerrar RT", perigo: true }))) return;
     if (supabase && session?.user) {
       const { data, error } = await supabase.from("technical_responsibilities").update({ status: "canceled" }).eq("id", rt.id).select().single();
       if (error) { showToast("Não consegui encerrar a RT."); return; }
@@ -639,7 +641,7 @@ function App() {
 
   // Desfazer (menu ⋮ da lista ou da ficha): a RT volta a "comunicar" e o alerta pendente reabre
   const desfazerComunicacao = async (rt: RT, tipo: TipoComunicacao) => {
-    if (!window.confirm(`Desfazer a comunicação do ${tipo === "inicio" ? "início" : "encerramento"} da RT da ${rt.empresa}? Ela volta para "Comunicar ${tipo === "inicio" ? "início" : "encerramento"}".`)) return;
+    if (!(await confirmar({ titulo: `Desfazer a comunicação do ${tipo === "inicio" ? "início" : "encerramento"}?`, texto: `A RT da ${rt.empresa} volta para "Comunicar ${tipo === "inicio" ? "início" : "encerramento"}".`, acao: "Desfazer comunicação" }))) return;
     const campos = tipo === "inicio" ? { crq_start_communicated_at: null, crq_start_protocol: null } : { crq_end_communicated_at: null, crq_end_protocol: null };
     if (supabase && session?.user) {
       const [{ data: linha, error }] = await Promise.all([
@@ -799,7 +801,7 @@ function App() {
             <button className="faixa-assinatura faixa-crq" onClick={() => goTo("perfil")}>Falta o seu número do CRQ: ele vai na comunicação ao CRQ, no diário e nos relatórios. Informar agora</button>
           )}
           <InstalarApp />
-          <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => { if (page === "acoes") setModal("action"); else { setProjetoDoCliente(null); setModal("projeto"); } }} onAjuda={abrirAjuda} />
+          <PageHeading page={page} name={displayName} onPrimary={() => { if (page === "acoes") setModal("action"); else { setProjetoDoCliente(null); setModal("projeto"); } }} />
           {page === "dashboard" && quimico && mostrarPrimeiraVez && (
             <div className="primeira-vez" role="note">
               <LifeBuoy size={26} aria-hidden />
@@ -811,7 +813,12 @@ function App() {
             </div>
           )}
           {page === "dashboard" && <Dashboard rts={rts} actions={actions} projetos={servicosSemRt} clientes={portal.clientes} tipos={portal.servicos} />}
-          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNavigate={goTo} acoes={{ onNovoServico: (cid, opcoes) => { setProjetoDoCliente(cid); setOpcoesServico(opcoes ?? {}); setModal("projeto"); }, onRegistrar: registrar }} />}
+          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNavigate={goTo} acoes={{
+            onNovoServico: (cid, opcoes) => { setProjetoDoCliente(cid); setOpcoesServico(opcoes ?? {}); setModal("projeto"); },
+            onRegistrar: registrar,
+            onAceitarRt: (p) => { setPropostaRt(p); setRtDoCliente(portal.clientes.find((c) => c.id === p.clienteId) ?? null); setModal("rt"); },
+            quimico: { nome: displayName, crq: crq || null, email: profile?.email ?? session?.user.email ?? null, celular: profile?.phone ?? null },
+          }} />}
           {(page === "servicos" || page === "projetos" || page === "rts" || page === "checklist") && (
             // Os endereços antigos da RT (/responsabilidades, /conformidade) abrem a lista já filtrada pelo tipo
             <Servicos key={`${page}-${tipoDaRota}`} portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} acoesRt={acoesRt}
@@ -819,7 +826,7 @@ function App() {
               crq={{ minhas: minhasRtsAtivas, limite: limites.crq_empresas }}
               quimico={{ nome: displayName, crq: crq || null, email: profile?.email ?? session?.user.email ?? null, celular: profile?.phone ?? null }}
               onConformidadeSalva={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))}
-              onNavigate={goTo} showToast={showToast} onNovoServico={(cid, opcoes) => { setProjetoDoCliente(cid ?? null); setOpcoesServico(opcoes ?? {}); setModal("projeto"); }} onRegistrar={registrar}
+              onNavigate={goTo} showToast={showToast} onRegistrar={registrar}
               onAceitarRt={(p) => { setPropostaRt(p); setRtDoCliente(portal.clientes.find((c) => c.id === p.clienteId) ?? null); setModal("rt"); }} />
           )}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
@@ -827,7 +834,7 @@ function App() {
           {page === "pops" && <Pops rts={rts} tenantId={profile?.tenant_id} showToast={showToast} />}
           {page === "financeiro" && <Financeiro rts={rts} clientes={portal.clientes} projetos={servicosSemRt} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
           {page === "radar" && <Radar userId={session?.user.id} showToast={showToast} onMudou={() => session && void contarRadar(session.user.id)} />}
-          {page === "assinatura" && <Assinatura assinatura={assinatura} limites={limites} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Situação atualizada.")); }} />}
+          {page === "assinatura" && <Assinatura assinatura={assinatura} limites={limites} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Status atualizado.")); }} />}
           {page === "plataforma" && <Plataforma showToast={showToast} />}
           {page === "ajuda" && <Ajuda topicos={TOPICOS} papel={papel} onNavigate={goTo} nomeDaPagina={(p) => NOME_DA_PAGINA[p]} />}
           {page === "equipe" && <Equipe tenantId={profile?.tenant_id} euId={profile?.id} limiteQuimicos={limites.quimicos} showToast={showToast} />}
@@ -840,7 +847,7 @@ function App() {
           )}
           {page === "perfil" && quimico && <GoogleAgenda showToast={showToast} />}
           {page === "perfil" && <PrivacidadeDados email={profile?.email ?? session?.user.email ?? ""} tenantId={profile?.tenant_id} titular={papel === "tenant_admin"} aceiteEm={profile?.terms_accepted_at ?? null} showToast={showToast} />}
-          <RodapeLegal />
+          <RodapeLegal painel />
         </main>
         <VoltarAoTopo />
       </div>
@@ -860,6 +867,7 @@ function App() {
           }}
         />
       )}
+      <RecusaDeProposta />
       {modal === "projeto" && (
         <ServicoModal
           portal={portal}

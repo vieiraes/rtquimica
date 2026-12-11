@@ -4,14 +4,20 @@
 // vigência, conformidade) que ficam na ficha dela: os dados vêm de `rts` e ela se cadastra pelo formulário da RT.
 // Lista única (filtro por tipo) em /servicos; a ficha abre em /servicos?id=.
 import { ArrowLeft, Briefcase, CheckCircle2, Circle, CircleDot, FileText, Lock, MessageSquareText, Plus, Search, Send, Sparkles, ThumbsUp } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import "../styles/servicos.css";
 import { abrirFicha, termoDaUrl, useIdDaUrl } from "../lib/rotas";
-import { diasEntre, ehProposta, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, podeConcluir, progresso, ROTULO_ETAPA, ROTULO_RECORRENTE, ROTULO_SITUACAO, rtEmVigor, situacao } from "../lib/portal";
+import { diasEntre, ehProposta, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, podeConcluir, progresso, CLASSE_STATUS, ROTULO_ETAPA, ROTULO_STATUS, rtEmVigor, statusDaRt, statusServico } from "../lib/portal";
 import { montarProposta, type QuimicoDaProposta } from "../lib/proposta";
 import { diasSemComunicar, etapaCrq } from "../lib/comunicacao-crq";
 import type { Portal } from "../lib/portal-dados";
 import { lerReais } from "../lib/valor";
+import { ROTULO_COLUNA_SERVICO, colunaDoServico, contextoDoServico, motivoBloqueioExecucao, transicaoExecucao, type ColunaServico, type ContextoExecucao } from "../lib/quadro-servicos";
 import { Empty, Field, MenuAcoes, Modal } from "./primitives";
+import { AcoesDaPagina, AlternanciaVisao } from "./erp";
+import { Quadro, type ColunaQuadro } from "./quadro";
+import { confirmar } from "./confirmar";
+import { pedirMotivoDaRecusa } from "./recusar-proposta";
 import { DocumentosCliente } from "./documentos-cliente";
 import { ConversaIa } from "./conversa-ia";
 import { Compliance, CrqChip } from "./pages";
@@ -66,13 +72,9 @@ const abrirLinha = (l: Linha, onNavigate: (p: Page) => void) => {
   else onNavigate("servicos");
 };
 
-function SituacaoDa({ l, hoje }: { l: Linha; hoje: string }) {
-  if (l.tipo === "rt") return <span className={`status ${l.rt.status.toLowerCase()}`}>{l.rt.status}</span>;
-  const p = l.projeto;
-  if (ehProposta(p)) { const s = situacao(p, hoje); return <span className={`status pq-sit-${s}`}>{ROTULO_SITUACAO[s]}</span>; }
-  if (p.recorrente) return <span className={`status pq-sit-${p.status === "active" ? (etapaTravada(p) ? "travado" : "andamento") : p.status === "done" ? "concluido" : "cancelado"}`}>{p.status === "active" && etapaTravada(p) ? "Travado" : ROTULO_RECORRENTE[p.status]}</span>;
-  const s = situacao(p, hoje);
-  return <span className={`status pq-sit-${s}`}>{ROTULO_SITUACAO[s]}</span>;
+function StatusDa({ l, hoje }: { l: Linha; hoje: string }) {
+  const s = l.tipo === "rt" ? statusDaRt(l.rt) : statusServico(l.projeto, hoje);
+  return <span className={`status ${CLASSE_STATUS[s]}`}>{ROTULO_STATUS[s]}</span>;
 }
 
 function OndeEsta({ l }: { l: Linha }) {
@@ -91,27 +93,60 @@ function OndeEsta({ l }: { l: Linha }) {
 function Valor({ l }: { l: Linha }) {
   const valor = l.tipo === "rt" ? l.rt.honorarioMensal ?? null : l.projeto.valor;
   const mensal = l.tipo === "rt" || l.projeto.recorrente;
-  if (valor == null) return <small className="pq-fraco">Não informado</small>;
+  if (valor == null) return <small className="pq-fraco">—</small>;
   return <b>{reais(valor)}{mensal && <small>/mês</small>}</b>;
 }
+
+/** "em 19 dias", "hoje" ou "há 3 dias" */
+const relativo = (dias: number) => (dias < 0 ? `há ${plural(-dias, "dia", "dias")}` : dias === 0 ? "hoje" : `em ${plural(dias, "dia", "dias")}`);
+
+/** Só vale mostrar o tempo relativo até 30 dias ou quando já venceu */
+const importa = (dias: number) => dias <= 30;
 
 function Prazo({ l, hoje }: { l: Linha; hoje: string }) {
   if (l.tipo === "servico" && ehProposta(l.projeto)) {
     const v = l.projeto.validade;
-    if (!v) return <small className="pq-fraco">Sem validade</small>;
+    if (!v) return <small className="pq-fraco">—</small>;
     const dias = diasEntre(hoje, v);
-    return <><b><small>validade </small>{dataBr(v)}</b>{l.projeto.status === "proposal" && <small className={dias < 0 ? "pq-vermelho" : ""}>{dias < 0 ? `venceu há ${plural(-dias, "dia", "dias")}` : dias === 0 ? "vence hoje" : `vence em ${plural(dias, "dia", "dias")}`}</small>}</>;
+    return <><b>{dataBr(v)}</b>{l.projeto.status === "proposal" && importa(dias) && <small className={`prazo-rel${dias < 0 ? " pq-vermelho" : ""}`}>{relativo(dias)}</small>}</>;
   }
   const ativo = l.tipo === "rt" ? rtEmVigor(l.rt) : l.projeto.status === "active";
   const fim = l.tipo === "rt" ? l.rt.vigenciaIso ?? null : l.projeto.prazo;
-  const rotulo = l.tipo === "rt" ? "vigência" : l.projeto.recorrente ? "até" : "prazo";
-  if (!fim) return <small className="pq-fraco">{l.tipo === "servico" && l.projeto.recorrente ? "Sem data de fim" : "Sem prazo"}</small>;
+  if (!fim) return <small className="pq-fraco">—</small>;
   const dias = diasEntre(hoje, fim);
-  const fala = l.tipo === "servico" && !l.projeto.recorrente
-    ? (dias < 0 ? `atrasado ${plural(-dias, "dia", "dias")}` : dias === 0 ? "hoje" : `faltam ${plural(dias, "dia", "dias")}`)
-    : (dias < 0 ? `terminou há ${plural(-dias, "dia", "dias")}` : dias === 0 ? "termina hoje" : `termina em ${plural(dias, "dia", "dias")}`);
-  return <><b><small>{rotulo} </small>{dataBr(fim)}</b>{ativo && <small className={dias < 0 ? "pq-vermelho" : ""}>{fala}</small>}</>;
+  return <><b>{dataBr(fim)}</b>{ativo && importa(dias) && <small className={`prazo-rel${dias < 0 ? " pq-vermelho" : ""}`}>{relativo(dias)}</small>}</>;
 }
+
+/** Dia e mês ("03/12") de um carimbo de data e hora */
+const diaMes = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+
+/** Mini barra de 4 px com o percentual ao lado */
+function BarraMini({ pct }: { pct: number }) {
+  return <span className="mini-barra" aria-label={`${pct}% concluído`}><span className="progress"><i style={{ width: `${pct}%` }} /></span><small>{pct}%</small></span>;
+}
+
+/** Coluna Andamento da lista: onde o serviço está, sem repetir o que o cabeçalho já diz */
+function Andamento({ l }: { l: Linha }) {
+  if (l.tipo === "rt") return <><b>{l.rt.documento} {l.rt.numeroDocumento ?? ""}</b><CrqChip rt={l.rt} /></>;
+  const p = l.projeto;
+  if (p.status === "proposal") return <><b>Aguardando o cliente</b>{p.propostaEm && <small>enviada {diaMes(p.propostaEm)}</small>}</>;
+  if (p.status === "declined") return <small className="pq-fraco">{p.recusadaEm ? `recusada ${diaMes(p.recusadaEm)}` : "—"}</small>;
+  const travada = etapaTravada(p);
+  if (travada) return <><b className="pq-travada"><Lock size={13} /> {travada.nome}</b><small className="pq-ambar">{travada.motivoTrava}</small></>;
+  if (!p.etapas.length) return <small className="pq-fraco">—</small>;
+  const atual = etapaAtual(p);
+  return <>{atual && <b className="pq-uma-linha">{atual.nome}</b>}<BarraMini pct={progresso(p.etapas)} /></>;
+}
+
+/** O Andamento tem algo urgente para mostrar no celular (etapa travada ou comunicação ao CRQ)? */
+const andamentoUrgente = (l: Linha) => (l.tipo === "rt" ? true : Boolean(etapaTravada(l.projeto)));
+
+/** O título já traz o nome do cliente ("Licença sanitária: Cliente X")? Então a 2ª linha não repete. */
+const tituloTemCliente = (titulo: string, cliente: string) => Boolean(cliente) && titulo.toLowerCase().includes(cliente.toLowerCase());
+
+type Visao = "lista" | "quadro";
+/** A visão escolhida vem da URL (?visao=quadro): F5 e o voltar do navegador (da ficha para a lista) a mantêm. */
+const visaoDaUrl = (): Visao => (new URLSearchParams(window.location.search).get("visao") === "quadro" ? "quadro" : "lista");
 
 type Filtro = "ativos" | "propostas" | "travados" | "fim" | "cancelados" | "todos";
 type Recorrencia = "" | "sim" | "nao";
@@ -119,7 +154,7 @@ type Recorrencia = "" | "sim" | "nao";
 /** Abrir o Novo serviço já como proposta e, se vier de uma sugestão do segmento, com o tipo escolhido */
 export interface OpcoesNovoServico { proposta?: boolean; servicoId?: string }
 
-export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipoInicial = "", crq, quimico, onConformidadeSalva, onNavigate, onNovoServico, onAceitarRt, onRegistrar, showToast }: {
+export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipoInicial = "", crq, quimico, onConformidadeSalva, onNavigate, onAceitarRt, onRegistrar, showToast }: {
   portal: Portal;
   /** Filtro de tipo já escolhido (os endereços antigos da RT abrem a lista filtrada) */
   tipoInicial?: string;
@@ -134,7 +169,6 @@ export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipo
   userId: string | null | undefined;
   acoesRt: AcoesRt;
   onNavigate: (p: Page) => void;
-  onNovoServico: (clienteId?: string | null, opcoes?: OpcoesNovoServico) => void;
   /** Proposta de RT aceita: abre o formulário da RT, que ocupa o serviço da proposta */
   onAceitarRt: (proposta: Projeto) => void;
   onRegistrar: (clienteId: string, projetoId?: string | null, rtId?: string | number | null) => void;
@@ -152,20 +186,22 @@ export function Servicos({ portal, rts, actions, tenantId, userId, acoesRt, tipo
   }
   return (
     <>
-      <ListaServicos portal={portal} rts={rts} acoesRt={acoesRt} tipoInicial={tipoInicial} quimico={quimico} onNavigate={onNavigate} onNovo={() => onNovoServico(null)} onNovaProposta={() => onNovoServico(null, { proposta: true })} onAceitarRt={onAceitarRt} onVerIa={() => setVerIa((v) => !v)} verIa={verIa} showToast={showToast} />
+      <ListaServicos portal={portal} rts={rts} acoesRt={acoesRt} tipoInicial={tipoInicial} quimico={quimico} onNavigate={onNavigate} onAceitarRt={onAceitarRt} onVerIa={() => setVerIa((v) => !v)} verIa={verIa} showToast={showToast} />
       {verIa && <article className="panel pq-pad pq-ia-carteira"><ConversaIa clienteId={null} nome="carteira" showToast={showToast} /></article>}
     </>
   );
 }
 
-function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate, onNovo, onNovaProposta, onAceitarRt, onVerIa, verIa, showToast }: {
-  portal: Portal; rts: RT[]; acoesRt: AcoesRt; tipoInicial: string; quimico: QuimicoDaProposta; onNavigate: (p: Page) => void; onNovo: () => void; onNovaProposta: () => void;
+function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate, onAceitarRt, onVerIa, verIa, showToast }: {
+  portal: Portal; rts: RT[]; acoesRt: AcoesRt; tipoInicial: string; quimico: QuimicoDaProposta; onNavigate: (p: Page) => void;
   onAceitarRt: (p: Projeto) => void; onVerIa: () => void; verIa: boolean; showToast: (m: string) => void;
 }) {
   const [busca, setBusca] = useState(termoDaUrl);
   const [filtro, setFiltro] = useState<Filtro>("ativos");
   const [tipoId, setTipoId] = useState(tipoInicial);
   const [recorrencia, setRecorrencia] = useState<Recorrencia>("");
+  const [visao, setVisao] = useState<Visao>(visaoDaUrl);
+  const [incluirRecorrentes, setIncluirRecorrentes] = useState(false);
   const hoje = hojeIso();
   const tiposRt = idsDeRt(portal.servicos);
   const todas = linhasDeServico(portal, rts).map((l) => ({ l, g: grupoDa(l, hoje) }));
@@ -183,12 +219,13 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
   const conta = (f: Filtro) => todas.filter(({ g }) => passa(g, f)).length;
   const tiposUsados = portal.servicos.filter((s) => s.ehRt ? rts.length > 0 || portal.projetos.some((p) => p.servicoId === s.id) : s.ativo || portal.projetos.some((p) => p.servicoId === s.id));
 
-  const mudar = async (p: Projeto, status: Projeto["status"], ok: string) => {
-    try { await portal.mudarStatusProjeto(p.id, status); showToast(ok); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui mudar o serviço."); }
+  const mudar = async (p: Projeto, status: Projeto["status"], ok: string, motivo?: string | null) => {
+    try { await portal.mudarStatusProjeto(p.id, status, motivo); showToast(ok); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui mudar o serviço."); }
   };
-  const aceitar = (p: Projeto) => {
+  const aceitar = async (p: Projeto) => {
     if (tiposRt.has(p.servicoId)) { onAceitarRt(p); return; }
-    if (window.confirm(`O cliente aceitou "${p.titulo}"? A proposta vira serviço ativo${portal.clientes.find((c) => c.id === p.clienteId)?.prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`)) void mudar(p, "active", "Proposta aceita: o serviço está ativo.");
+    const prospeccao = portal.clientes.find((c) => c.id === p.clienteId)?.prospeccao;
+    if (await confirmar({ titulo: "O cliente aceitou a proposta?", texto: `"${p.titulo}" vira serviço ativo${prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`, acao: "Cliente aceitou" })) await mudar(p, "active", "Proposta aceita: o serviço está ativo.");
   };
   const acoesDoServico = (p: Projeto) => ehProposta(p) ? [
     { texto: "Abrir proposta", fazer: () => abrirFicha("servicos", p.id) },
@@ -196,8 +233,8 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
     { texto: "Baixar PDF da proposta", fazer: () => void baixarProposta(portal, p, quimico, showToast) },
     ...(p.status === "proposal"
       ? [
-          { texto: "Cliente aceitou", fazer: () => aceitar(p) },
-          { texto: "Cliente recusou", fazer: () => void mudar(p, "declined", "Proposta marcada como recusada.") },
+          { texto: "Cliente aceitou", fazer: () => void aceitar(p) },
+          { texto: "Cliente recusou", fazer: () => void (async () => { const r = await pedirMotivoDaRecusa({ titulo: `"${p.titulo}"` }); if (r) await mudar(p, "declined", "Proposta marcada como recusada.", r.motivo); })() },
         ]
       : [{ texto: "Reabrir proposta", fazer: () => void mudar(p, "proposal", "Proposta reaberta.") }]),
   ] : [
@@ -205,63 +242,382 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
     { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", p.clienteId) },
     ...(p.status === "active"
       ? p.recorrente
-        ? [{ texto: "Encerrar serviço", fazer: () => window.confirm(`Encerrar "${p.titulo}"? Ele sai do recorrente por mês; dá para reativar.`) && void mudar(p, "done", "Serviço encerrado.") }]
+        ? [{ texto: "Encerrar serviço", fazer: () => void (async () => { if (await confirmar({ titulo: "Encerrar o serviço?", texto: `"${p.titulo}" sai do recorrente por mês; dá para reativar.`, acao: "Encerrar serviço" })) await mudar(p, "done", "Serviço encerrado."); })() }]
         : [
             ...(podeConcluir(p) ? [{ texto: "Concluir serviço", fazer: () => void mudar(p, "done", "Serviço concluído.") }] : []),
-            { texto: "Cancelar serviço", perigo: true, fazer: () => window.confirm(`Cancelar "${p.titulo}"? Ele sai da lista de ativos; dá para reabrir.`) && void mudar(p, "canceled", "Serviço cancelado.") },
+            { texto: "Cancelar serviço", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Cancelar o serviço?", texto: `"${p.titulo}" sai da lista de ativos; dá para reabrir.`, acao: "Cancelar serviço", perigo: true })) await mudar(p, "canceled", "Serviço cancelado."); })() },
           ]
       : [{ texto: p.recorrente ? "Reativar serviço" : "Reabrir serviço", fazer: () => void mudar(p, "active", p.recorrente ? "Serviço reativado." : "Serviço reaberto.") }]),
   ];
 
+  const trocarVisao = (v: Visao) => {
+    setVisao(v);
+    const url = new URL(window.location.href);
+    if (v === "quadro") url.searchParams.set("visao", "quadro"); else url.searchParams.delete("visao");
+    window.history.replaceState(null, "", url.pathname + url.search);
+  };
+  const noQuadro = visao === "quadro";
+
+  // Quadro: só contratados; recorrentes e RT só quando o chip pede; busca e tipo valem
+  const itensQuadro: ItemQuadro[] = portal.projetos
+    .filter((p) => !ehProposta(p))
+    .map((p): ItemQuadro | null => {
+      const ehRt = tiposRt.has(p.servicoId);
+      const rt = ehRt ? rts.find((r) => r.servicoId === p.id) ?? null : null;
+      // A RT encerrada (Cancelada) já é "concluída" aqui, mesmo antes de o serviço dela ser atualizado
+      const efetivo: Projeto = rt?.status === "Cancelada" && p.status === "active" ? { ...p, status: "done" } : p;
+      const coluna = colunaDoServico(efetivo, hoje);
+      if (!coluna) return null;
+      return { chave: p.id, projeto: efetivo, rt, ehRt, coluna, ctx: contextoDoServico(efetivo, ehRt) };
+    })
+    .filter((x): x is ItemQuadro => x !== null)
+    .filter((x) => incluirRecorrentes || !(x.projeto.recorrente || x.ehRt))
+    .filter((x) => !tipoId || x.projeto.servicoId === tipoId)
+    .filter((x) => !termo || [x.projeto.titulo, nomeCliente(portal.clientes.find((c) => c.id === x.projeto.clienteId)), portal.servicos.find((s) => s.id === x.projeto.servicoId)?.nome ?? "", x.rt ? `${x.rt.empresa} ${x.rt.numero}` : ""].some((t) => t.toLowerCase().includes(termo)));
+
   return (
     <article className="panel table-panel">
-      <div className="toolbar">
+      <AcoesDaPagina><button className="button secondary pq-perguntar-ia" onClick={onVerIa} aria-expanded={verIa} aria-label="Perguntar à IA"><Sparkles size={16} /> <span className="pq-perguntar-rotulo">Perguntar à IA</span></button></AcoesDaPagina>
+      <div className="toolbar pq-barra-servicos">
         <div className="search-field"><Search size={18} /><input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar por serviço, cliente ou número da RT..." aria-label="Buscar serviço" /></div>
-        <div className="filter-tabs">
-          {([["ativos", "Ativos"], ["propostas", "Propostas"], ["travados", "Travados"], ["fim", "Concluídos e encerrados"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
-        </div>
+        <div className="pq-filtros-servico">
+        {noQuadro ? (
+          <button type="button" className={`chip-incluir${incluirRecorrentes ? " ativo" : ""}`} aria-pressed={incluirRecorrentes} onClick={() => setIncluirRecorrentes((v) => !v)}>Incluir recorrentes</button>
+        ) : (
+          <div className="filter-tabs">
+            {([["ativos", "Ativos"], ["propostas", "Propostas"], ["travados", "Travados"], ["fim", "Concluídos"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
+          </div>
+        )}
         <select className="pq-filtro-servico" value={tipoId} onChange={(e) => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">
           <option value="">Todos os tipos</option>
           {tiposUsados.map((s) => <option key={s.id} value={s.id}>{s.nome}</option>)}
         </select>
-        <select className="pq-filtro-servico" value={recorrencia} onChange={(e) => setRecorrencia(e.target.value as Recorrencia)} aria-label="Filtrar por recorrência">
-          <option value="">Recorrentes e não recorrentes</option>
-          <option value="sim">Só recorrentes</option>
-          <option value="nao">Só não recorrentes</option>
-        </select>
-        <button className="button secondary" onClick={onVerIa} aria-expanded={verIa}><Sparkles size={16} /> Perguntar à IA</button>
-        <button className="button secondary" onClick={onNovaProposta}><FileText size={16} /> Nova proposta</button>
-        <button className="button primary so-celular" onClick={onNovo}><Plus size={17} /> Novo serviço</button>
+        {!noQuadro && (
+          <select className="pq-filtro-servico" value={recorrencia} onChange={(e) => setRecorrencia(e.target.value as Recorrencia)} aria-label="Filtrar por recorrência">
+            <option value="">Recorrentes e não recorrentes</option>
+            <option value="sim">Só recorrentes</option>
+            <option value="nao">Só não recorrentes</option>
+          </select>
+        )}
+        </div>
+        <AlternanciaVisao rotulo="Visão dos serviços" valor={visao} onChange={trocarVisao} opcoes={[{ id: "lista", rotulo: "Lista" }, { id: "quadro", rotulo: "Quadro" }]} />
       </div>
-      <div className="pq-tabela pq-tabela-servicos" role="table" aria-label="Serviços">
-        <div className="pq-cabeca" role="row"><span role="columnheader">Serviço</span><span role="columnheader">Onde está</span><span role="columnheader">Valor</span><span role="columnheader">Prazo</span><span role="columnheader">Situação</span><span /></div>
-        {lista.map(({ l }) => (
-          <div className="pq-linha" role="row" key={l.chave}>
-            <button type="button" className="pq-nome" onClick={() => abrirLinha(l, onNavigate)}>
-              <span className="pq-icone-servico"><Briefcase size={18} /></span>
-              <span><b>{tituloDa(l)}</b><small>{nomeDoCliente(portal, l)} · {nomeTipo(l)}{recorrente(l) ? " · recorrente" : ""}</small></span>
-            </button>
-            <span role="cell" data-rotulo="Onde está" className="pq-onde"><OndeEsta l={l} /></span>
-            <span role="cell" data-rotulo="Valor"><Valor l={l} /></span>
-            <span role="cell" data-rotulo="Prazo"><Prazo l={l} hoje={hoje} /></span>
-            <span role="cell" data-rotulo="Situação"><SituacaoDa l={l} hoje={hoje} /></span>
-            <MenuAcoes rotulo={`${nomeDoCliente(portal, l)} · ${tituloDa(l)}`} acoes={l.tipo === "rt"
-              ? [
-                  ...(l.rt.servicoId ? [{ texto: "Abrir serviço", fazer: () => abrirFicha("servicos", l.rt.servicoId!) }] : []),
-                  ...(l.clienteId ? [{ texto: "Abrir cliente", fazer: () => abrirFicha("clientes", l.clienteId!) }] : []),
-                  ...acoesDaRt(l.rt, acoesRt),
-                ]
-              : acoesDoServico(l.projeto)} />
+      {noQuadro ? (
+        <QuadroDeServicos portal={portal} acoesRt={acoesRt} itens={itensQuadro} hoje={hoje} showToast={showToast} />
+      ) : (
+        <>
+          <div className="pq-tabela pq-tabela-servicos" role="table" aria-label="Serviços">
+            <div className="pq-cabeca" role="row"><span role="columnheader">Serviço</span><span role="columnheader">Andamento</span><span role="columnheader" className="pq-c-valor">Valor</span><span role="columnheader" title="Prazo de entrega, fim do contrato ou validade da proposta">Prazo</span><span role="columnheader">Status</span><span /></div>
+            {lista.map(({ l }) => {
+              const cliente = nomeDoCliente(portal, l);
+              const valor = l.tipo === "rt" ? l.rt.honorarioMensal ?? null : l.projeto.valor;
+              const fim = l.tipo === "rt" ? l.rt.vigenciaIso ?? null : l.projeto.status === "proposal" ? l.projeto.validade : l.projeto.prazo;
+              return (
+                <div className="pq-linha" role="row" key={l.chave}>
+                  <button type="button" className="pq-nome" onClick={() => abrirLinha(l, onNavigate)}>
+                    <span><b>{tituloDa(l)}</b>{!tituloTemCliente(tituloDa(l), cliente) && <small>{cliente}</small>}</span>
+                  </button>
+                  <span role="cell" className={`pq-onde pq-c-andamento${andamentoUrgente(l) ? " urgente" : ""}`}><Andamento l={l} /></span>
+                  <span role="cell" className={`pq-c-valor${valor == null ? " vazio" : ""}`}><Valor l={l} /></span>
+                  <span role="cell" className={`pq-c-prazo${fim ? "" : " vazio"}`}><Prazo l={l} hoje={hoje} /></span>
+                  <span role="cell" className="pq-c-status"><StatusDa l={l} hoje={hoje} /></span>
+                  <MenuAcoes rotulo={`${cliente} · ${tituloDa(l)}`} acoes={l.tipo === "rt"
+                    ? [
+                        ...(l.rt.servicoId ? [{ texto: "Abrir serviço", fazer: () => abrirFicha("servicos", l.rt.servicoId!) }] : []),
+                        ...(l.clienteId ? [{ texto: "Abrir cliente", fazer: () => abrirFicha("clientes", l.clienteId!) }] : []),
+                        ...acoesDaRt(l.rt, acoesRt),
+                      ]
+                    : acoesDoServico(l.projeto)} />
+                </div>
+              );
+            })}
           </div>
-        ))}
-      </div>
-      {lista.length === 0 && <Empty title={portal.carregando ? "Carregando serviços..." : "Nenhum serviço aqui"} text={todas.length ? "Ajuste a busca ou o filtro." : "Crie o primeiro em \"Novo serviço\": RT, consultoria, licença sanitária, AFE, parecer..."} />}
+          {lista.length === 0 && <Empty title={portal.carregando ? "Carregando serviços..." : "Nenhum serviço aqui"} text={todas.length ? "Ajuste a busca ou o filtro." : "Crie o primeiro em \"Novo serviço\": RT, consultoria, licença sanitária, AFE, parecer..."} />}
+        </>
+      )}
     </article>
   );
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Quadro de serviços (docs/UIUX.md §2.2): o que preciso entregar. As colunas saem do status, das etapas e das datas;
+// quem decide se um movimento vale é `transicaoExecucao` (src/lib/quadro-servicos.ts). Aqui ficam os modais e a gravação.
+
+interface ItemQuadro { chave: string; projeto: Projeto; rt: RT | null; ehRt: boolean; coluna: ColunaServico; ctx: ContextoExecucao }
+
+const COLUNAS_DO_QUADRO: Array<Pick<ColunaQuadro<ColunaServico>, "id" | "titulo" | "tom">> = [
+  { id: "iniciar", titulo: ROTULO_COLUNA_SERVICO.iniciar, tom: "neutro" },
+  { id: "andamento", titulo: ROTULO_COLUNA_SERVICO.andamento, tom: "azul" },
+  { id: "travado", titulo: ROTULO_COLUNA_SERVICO.travado, tom: "ambar" },
+  { id: "concluido", titulo: ROTULO_COLUNA_SERVICO.concluido, tom: "verde" },
+];
+
+const valorDoItem = (i: ItemQuadro) => (i.rt ? i.rt.honorarioMensal ?? null : i.projeto.valor);
+const mensalDoItem = (i: ItemQuadro) => i.ehRt || i.projeto.recorrente;
+
+/** Soma do valor da coluna. Os recorrentes somam o mensal; se houver dos dois tipos, mostra os dois totais. */
+function totalDaColuna(itens: ItemQuadro[]): ReactNode {
+  const avulso = itens.filter((i) => !mensalDoItem(i)).reduce((t, i) => t + (valorDoItem(i) ?? 0), 0);
+  const mensal = itens.filter(mensalDoItem).reduce((t, i) => t + (valorDoItem(i) ?? 0), 0);
+  if (!avulso && !mensal) return null;
+  if (avulso && mensal) return <span className="qs-totais"><span>{reais(avulso)}</span><span>{reais(mensal)}/mês</span></span>;
+  return mensal ? `${reais(mensal)}/mês` : reais(avulso);
+}
+
+const payloadDe = (p: Projeto, extra: Partial<Omit<ProjetoPayload, "etapas" | "salvarModelo">> = {}): Omit<ProjetoPayload, "etapas" | "salvarModelo"> => ({
+  clienteId: p.clienteId, servicoId: p.servicoId, recorrente: p.recorrente, titulo: p.titulo, valor: p.valor, cobranca: p.cobranca, inicio: p.inicio,
+  prazo: p.prazo, observacoes: p.observacoes, escopo: p.escopo, condicoes: p.condicoes, validade: p.validade, ...extra,
+});
+
+function QuadroDeServicos({ portal, acoesRt, itens, hoje, showToast }: { portal: Portal; acoesRt: AcoesRt; itens: ItemQuadro[]; hoje: string; showToast: (m: string) => void }) {
+  const [travando, setTravando] = useState<ItemQuadro | null>(null);
+  const [encerrando, setEncerrando] = useState<ItemQuadro | null>(null);
+  const [editando, setEditando] = useState<Projeto | null>(null);
+  const [desfazer, setDesfazer] = useState<{ texto: string; fazer: () => Promise<void> } | null>(null);
+  // O portal muda de objeto a cada leitura: o que roda depois de um `await` precisa do mais recente
+  const portalRef = useRef(portal);
+  portalRef.current = portal;
+
+  useEffect(() => {
+    if (!desfazer) return;
+    const t = window.setTimeout(() => setDesfazer(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [desfazer]);
+
+  const tentar = async (fazer: () => Promise<void>, ok?: string) => {
+    try { await fazer(); if (ok) showToast(ok); } catch (e) { showToast(e instanceof Error ? e.message : "Não consegui salvar."); }
+  };
+
+  /** Depois de `adicionarEtapa` a etapa nova só aparece no portal na próxima leitura: espera até 3 s por ela */
+  const esperarEtapaNova = async (projetoId: string, antes: Set<string>): Promise<Etapa | null> => {
+    for (let i = 0; i < 60; i++) {
+      const nova = portalRef.current.projetos.find((p) => p.id === projetoId)?.etapas.find((e) => !antes.has(e.id));
+      if (nova) return nova;
+      await new Promise((r) => window.setTimeout(r, 50));
+    }
+    return null;
+  };
+
+  const mover = async (it: ItemQuadro, para: ColunaServico) => {
+    const r = transicaoExecucao(it.coluna, para, it.ctx);
+    if (!r.ok) {
+      if (!r.abrirFicha) { showToast(r.motivo); return; }
+      if (await confirmar({ titulo: "Ainda não dá para concluir", texto: r.motivo, acao: "Abrir ficha", voltar: "Fechar" })) abrirFicha("servicos", it.projeto.id);
+      return;
+    }
+    const p = it.projeto;
+    switch (r.acao) {
+      case "iniciar-hoje": {
+        const antes = p.inicio;
+        await tentar(async () => {
+          await portal.editarProjeto(p.id, payloadDe(p, { inicio: hoje }));
+          setDesfazer({ texto: "Início ajustado para hoje.", fazer: () => portalRef.current.editarProjeto(p.id, payloadDe(p, { inicio: antes })) });
+        });
+        return;
+      }
+      case "travar":
+        setTravando(it);
+        return;
+      case "destravar": {
+        const travadas = p.etapas.filter((e) => e.status === "blocked");
+        const texto = travadas.length === 1 ? `A etapa "${travadas[0].nome}" volta para Em andamento.` : "As etapas travadas voltam para Em andamento.";
+        if (await confirmar({ titulo: "Destravar o serviço?", texto, acao: "Destravar" })) await tentar(async () => { for (const e of travadas) await portalRef.current.editarEtapa(e, { status: "doing" }); }, "Serviço destravado.");
+        return;
+      }
+      case "concluir":
+        if (await confirmar({ titulo: "Concluir o serviço?", texto: `"${p.titulo}" vai para Concluído e todas as etapas estão feitas.`, acao: "Concluir serviço" })) await tentar(() => portal.mudarStatusProjeto(p.id, "done"), "Serviço concluído.");
+        return;
+      case "encerrar":
+        setEncerrando(it);
+        return;
+      case "encerrar-rt":
+        // RN-022: a RT não muda direto; o fluxo de Encerrar RT confirma e abre a comunicação ao CRQ
+        if (it.rt) acoesRt.onEncerrar(it.rt);
+        else showToast("Abra a ficha e use Encerrar RT no menu ⋮.");
+        return;
+      case "reativar":
+        if (await confirmar({ titulo: "Reativar o serviço?", texto: `"${p.titulo}" volta para Em andamento.`, acao: "Reativar serviço" })) await tentar(() => portal.mudarStatusProjeto(p.id, "active"), "Serviço reativado.");
+        return;
+    }
+  };
+
+  const acoesDoCartao = (it: ItemQuadro, destinos: ColunaQuadro<ColunaServico>[]) => {
+    const p = it.projeto;
+    return [
+      ...destinos.map((d) => ({ texto: `Mover para "${d.titulo}"`, fazer: () => void mover(it, d.id) })),
+      { texto: "Abrir ficha", fazer: () => abrirFicha("servicos", p.id) },
+      { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", p.clienteId) },
+      ...(it.rt
+        ? acoesDaRt(it.rt, acoesRt)
+        : it.ehRt
+        ? []
+        : [
+            { texto: "Editar serviço", fazer: () => setEditando(p) },
+            ...(p.status === "active" && !p.recorrente
+              ? [{ texto: "Cancelar serviço", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Cancelar o serviço?", texto: `"${p.titulo}" sai do quadro; dá para reabrir pela lista.`, acao: "Cancelar serviço", perigo: true })) await tentar(() => portal.mudarStatusProjeto(p.id, "canceled"), "Serviço cancelado."); })() }]
+              : []),
+          ]),
+    ];
+  };
+
+  const cartao = (it: ItemQuadro, destinos: ColunaQuadro<ColunaServico>[]) => {
+    const p = it.projeto;
+    const cliente = nomeCliente(portal.clientes.find((c) => c.id === p.clienteId));
+    const valor = valorDoItem(it);
+    const travada = etapaTravada(p);
+    const atual = etapaAtual(p);
+    const vencido = !p.recorrente && !it.ehRt && Boolean(p.prazo) && p.prazo! < hoje && (it.coluna === "andamento" || it.coluna === "travado");
+    return (
+      <>
+        <div className="qc-topo">
+          <button type="button" className="qc-titulo" title={p.titulo} onClick={() => abrirFicha("servicos", p.id)}>{p.titulo}</button>
+          <MenuAcoes rotulo={`${cliente} · ${p.titulo}`} acoes={acoesDoCartao(it, destinos)} />
+        </div>
+        <span className="qc-cliente">{cliente}</span>
+        {it.coluna === "iniciar" && <span className="qc-detalhe">Começa em {dataBr(p.inicio)}</span>}
+        {it.coluna === "andamento" && (p.etapas.length > 0
+          ? <span className="qc-detalhe">{atual && <span className="qc-etapa">{atual.nome}</span>}<BarraMini pct={progresso(p.etapas)} /></span>
+          : null)}
+        {it.coluna === "travado" && travada && (
+          <span className="qc-detalhe">
+            <span className="qc-etapa pq-travada"><Lock size={13} /> {travada.nome}</span>
+            {travada.motivoTrava && <span className="qc-motivo">{travada.motivoTrava}</span>}
+            {travada.travadaEm && <small>travado {relativo(-Math.max(0, diasEntre(travada.travadaEm.slice(0, 10), hoje)))}</small>}
+          </span>
+        )}
+        {it.coluna === "concluido" && p.concluidoEm && <span className="qc-detalhe">{p.recorrente || it.ehRt ? "Encerrado" : "Concluído"} em {dataBr(p.concluidoEm.slice(0, 10))}</span>}
+        <div className="qc-rodape">
+          <span className="qc-valor">{valor != null ? <>{reais(valor)}{mensalDoItem(it) && <small>/mês</small>}</> : <small className="pq-fraco">—</small>}</span>
+          {vencido
+            ? <span className="qc-prazo pq-vermelho"><span className="status st-atraso">Atrasado</span> {dataBr(p.prazo)}</span>
+            : (it.coluna === "andamento" || it.coluna === "travado") && p.prazo && !p.recorrente && <span className="qc-prazo">{dataBr(p.prazo)}</span>}
+        </div>
+      </>
+    );
+  };
+
+  const colunas: ColunaQuadro<ColunaServico>[] = COLUNAS_DO_QUADRO.map((c) => ({ ...c, total: totalDaColuna(itens.filter((i) => i.coluna === c.id)) }));
+
+  return (
+    <div className="pq-quadro-servicos">
+      <Quadro<ItemQuadro, ColunaServico>
+        rotulo="Quadro de serviços"
+        colunas={colunas}
+        itens={itens}
+        chave={(i) => i.chave}
+        colunaDe={(i) => i.coluna}
+        motivoBloqueio={(i, para) => motivoBloqueioExecucao(i.coluna, para, i.ctx)}
+        onMover={(i, para) => void mover(i, para)}
+        onRecusado={showToast}
+        cartao={cartao}
+      />
+      {travando && (
+        <TravarServicoModal
+          projeto={travando.projeto}
+          onClose={() => setTravando(null)}
+          onTravar={async (etapaId, nome, motivo) => {
+            const p = travando.projeto;
+            if (etapaId) {
+              const e = p.etapas.find((x) => x.id === etapaId);
+              if (!e) throw new Error("Escolha a etapa.");
+              await portal.editarEtapa(e, { status: "blocked", motivoTrava: motivo });
+            } else {
+              const antes = new Set(p.etapas.map((e) => e.id));
+              await portal.adicionarEtapa(p.id, nome);
+              const nova = await esperarEtapaNova(p.id, antes);
+              if (!nova) throw new Error("Não consegui criar a etapa.");
+              await portalRef.current.editarEtapa(nova, { status: "blocked", motivoTrava: motivo });
+            }
+            setTravando(null);
+            showToast("Serviço travado: o motivo aparece no painel.");
+          }}
+        />
+      )}
+      {encerrando && (
+        <EncerrarServicoModal
+          projeto={encerrando.projeto}
+          hoje={hoje}
+          onClose={() => setEncerrando(null)}
+          onEncerrar={async (dataFim) => {
+            const p = encerrando.projeto;
+            await portal.editarProjeto(p.id, payloadDe(p, { prazo: dataFim }));
+            await portalRef.current.mudarStatusProjeto(p.id, "done");
+            setEncerrando(null);
+            showToast("Serviço encerrado.");
+          }}
+        />
+      )}
+      {editando && <ServicoModal portal={portal} projeto={editando} onClose={() => setEditando(null)} onSalvo={() => { setEditando(null); showToast("Serviço atualizado."); }} />}
+      {desfazer && (
+        <div className="qs-desfazer" role="status">
+          <span>{desfazer.texto}</span>
+          <button type="button" onClick={() => { const d = desfazer; setDesfazer(null); void tentar(d.fazer, "Desfeito."); }}>Desfazer</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Modal "Travar serviço": a etapa que travou (ou o nome de uma etapa nova, se o serviço não tem etapa aberta) e o motivo. */
+function TravarServicoModal({ projeto, onClose, onTravar }: { projeto: Projeto; onClose: () => void; onTravar: (etapaId: string | null, nomeNovaEtapa: string, motivo: string) => Promise<void> }) {
+  const abertas = ordenar(projeto.etapas).filter((e) => e.status === "todo" || e.status === "doing");
+  const [etapaId, setEtapaId] = useState(abertas.find((e) => e.status === "doing")?.id ?? abertas[0]?.id ?? "");
+  const [nome, setNome] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (!motivo.trim() || (abertas.length === 0 && !nome.trim())) return;
+    setSalvando(true);
+    setErro("");
+    try { await onTravar(abertas.length ? etapaId : null, nome.trim(), motivo.trim()); } catch (x) { setErro(x instanceof Error ? x.message : "Não consegui salvar."); setSalvando(false); }
+  };
+  return (
+    <Modal title="Travar serviço" subtitle={projeto.titulo} onClose={onClose}>
+      <form onSubmit={submit}>
+        {abertas.length > 0 ? (
+          <Field label="Qual etapa travou?">
+            <select autoFocus value={etapaId} onChange={(e) => setEtapaId(e.target.value)}>
+              {abertas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select>
+          </Field>
+        ) : (
+          <Field label="Nome da etapa que travou"><input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Aguardando o alvará do cliente" maxLength={160} required /></Field>
+        )}
+        <Field label="Por que travou?"><textarea rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: Aguardando o cliente enviar o alvará atualizado" required maxLength={500} /></Field>
+        {erro && <p className="campo-erro" role="alert">{erro}</p>}
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !motivo.trim() || (abertas.length === 0 && !nome.trim())}><Lock size={15} /> Travar serviço</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+/** Modal "Encerrar serviço" (recorrente que vai para Concluído): a data em que o contrato termina. */
+function EncerrarServicoModal({ projeto, hoje, onClose, onEncerrar }: { projeto: Projeto; hoje: string; onClose: () => void; onEncerrar: (dataFim: string) => Promise<void> }) {
+  const [dataFim, setDataFim] = useState(hoje < projeto.inicio ? projeto.inicio : hoje);
+  const [erro, setErro] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const submit = async (ev: FormEvent) => {
+    ev.preventDefault();
+    if (!dataFim) return;
+    setSalvando(true);
+    setErro("");
+    try { await onEncerrar(dataFim); } catch (x) { setErro(x instanceof Error ? x.message : "Não consegui salvar."); setSalvando(false); }
+  };
+  return (
+    <Modal title="Encerrar serviço" subtitle={`${projeto.titulo}. Ele sai do recorrente por mês; dá para reativar.`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <Field label="Data de fim"><input autoFocus type="date" value={dataFim} min={projeto.inicio} onChange={(e) => setDataFim(e.target.value)} required /></Field>
+        {erro && <p className="campo-erro" role="alert">{erro}</p>}
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !dataFim}>Encerrar serviço</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
 /** Monta e baixa o PDF da proposta comercial (jsPDF só carrega aqui). */
-async function baixarProposta(portal: Portal, p: Projeto, quimico: QuimicoDaProposta, showToast: (m: string) => void) {
+export async function baixarProposta(portal: Portal, p: Projeto, quimico: QuimicoDaProposta, showToast: (m: string) => void) {
   try {
     const tipo = portal.servicos.find((s) => s.id === p.servicoId);
     const proposta = montarProposta({ projeto: p, cliente: portal.clientes.find((c) => c.id === p.clienteId), tipo: tipo?.nome ?? "Serviço", ehRt: Boolean(tipo?.ehRt), quimico });
@@ -291,7 +647,7 @@ export function ServicosDoCliente({ portal, rts, clienteId, onNavigate, soAtivos
               <span className="pq-pc-titulo"><b>{tituloDa(l)}</b><small>{nomeTipo(l)}{l.tipo === "rt" || l.projeto.recorrente ? " · recorrente" : ""}</small></span>
               <span className="pq-pc-etapa"><OndeEsta l={l} /></span>
               <span className="pq-pc-pct">{pct !== null ? <><span className="progress"><i style={{ width: `${pct}%` }} /></span><b>{pct}%</b></> : <Valor l={l} />}</span>
-              <SituacaoDa l={l} hoje={hoje} />
+              <StatusDa l={l} hoje={hoje} />
             </button>
           </li>
         );
@@ -373,7 +729,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
   const cliente = portal.clientes.find((c) => c.id === projeto.clienteId);
   const servico = rt ? "Responsabilidade técnica" : portal.servicos.find((x) => x.id === projeto.servicoId)?.nome ?? "Serviço";
   const recorrente = projeto.recorrente;
-  const s = situacao(projeto);
+  const s = rt ? statusDaRt(rt) : statusServico(projeto);
   const pct = progresso(projeto.etapas);
   const etapas = ordenar(projeto.etapas);
   const historico = actions.filter((a) => a.projetoId === projeto.id || (rt && a.rtId === rt.id)).sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""));
@@ -384,9 +740,9 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
   const montaEtapas = ativo || aguardando;
   const tipoEhRt = Boolean(portal.servicos.find((x) => x.id === projeto.servicoId)?.ehRt);
   const valor = rt ? rt.honorarioMensal ?? null : projeto.valor;
-  const aceitar = () => {
+  const aceitar = async () => {
     if (tipoEhRt) { onAceitarRt(projeto); return; }
-    if (window.confirm(`O cliente aceitou "${projeto.titulo}"? A proposta vira serviço ativo${cliente?.prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`)) void tentar(() => portal.mudarStatusProjeto(projeto.id, "active"), "Proposta aceita: o serviço está ativo.");
+    if (await confirmar({ titulo: "O cliente aceitou a proposta?", texto: `"${projeto.titulo}" vira serviço ativo${cliente?.prospeccao ? " e a empresa passa de prospecção para cliente" : ""}.`, acao: "Cliente aceitou" })) await tentar(() => portal.mudarStatusProjeto(projeto.id, "active"), "Proposta aceita: o serviço está ativo.");
   };
 
   const tentar = async (fazer: () => Promise<void>, ok?: string) => {
@@ -408,13 +764,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
         <div className="pq-ficha-titulo">
           <span className="pq-icone-servico grande"><Briefcase size={24} /></span>
           <div>
-            <h2>{projeto.titulo} {rt
-              ? <span className={`status ${rt.status.toLowerCase()} pq-mini`}>{rt.status}</span>
-              : proposta
-                ? <span className={`status pq-sit-${s} pq-mini`}>{ROTULO_SITUACAO[s]}</span>
-              : recorrente
-                ? <span className={`status pq-sit-${ativo ? "andamento" : projeto.status === "done" ? "concluido" : "cancelado"} pq-mini`}>{ROTULO_RECORRENTE[projeto.status]}</span>
-                : <span className={`status pq-sit-${s} pq-mini`}>{ROTULO_SITUACAO[s]}</span>}</h2>
+            <h2>{projeto.titulo} <span className={`status ${CLASSE_STATUS[s]} pq-mini`}>{ROTULO_STATUS[s]}</span></h2>
             <p><button type="button" className="link-botao" onClick={() => abrirFicha("clientes", projeto.clienteId)}>{nomeCliente(cliente)}</button> · {servico} · {recorrente ? "recorrente" : "não recorrente"}{valor != null ? ` · ${reais(valor)}${recorrente ? "/mês" : ""}` : ""}{projeto.cobranca ? ` (${projeto.cobranca})` : ""}</p>
             {proposta
               ? <p className="pq-nota">{[
@@ -433,9 +783,9 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
         </div>
         <div className="pq-ficha-acoes">
           {proposta && <button className="button secondary" onClick={() => void baixarProposta(portal, projeto, quimico, showToast)}><FileText size={16} /> Baixar PDF da proposta</button>}
-          {aguardando && <button className="button primary" onClick={aceitar}><ThumbsUp size={16} /> Cliente aceitou</button>}
+          {aguardando && <button className="button primary" onClick={() => void aceitar()}><ThumbsUp size={16} /> Cliente aceitou</button>}
           {rt && <button className="button secondary" onClick={() => acoesRt.onEditar(rt)}>Editar RT</button>}
-          {!rt && ativo && recorrente && <button className="button secondary" onClick={() => window.confirm(`Encerrar "${projeto.titulo}"? Ele sai do recorrente por mês; dá para reativar depois.`) && void tentar(() => portal.mudarStatusProjeto(projeto.id, "done"), "Serviço encerrado.")}><CheckCircle2 size={16} /> Encerrar serviço</button>}
+          {!rt && ativo && recorrente && <button className="button secondary" onClick={() => void (async () => { if (await confirmar({ titulo: "Encerrar o serviço?", texto: `"${projeto.titulo}" sai do recorrente por mês; dá para reativar depois.`, acao: "Encerrar serviço" })) await tentar(() => portal.mudarStatusProjeto(projeto.id, "done"), "Serviço encerrado."); })()}><CheckCircle2 size={16} /> Encerrar serviço</button>}
           {!rt && ativo && !recorrente && (
             <>
               <button className={`button ${abertas === 0 ? "primary" : "secondary"}`} disabled={abertas > 0} aria-describedby={abertas > 0 ? "pq-falta-concluir" : undefined} onClick={() => void tentar(() => portal.mudarStatusProjeto(projeto.id, "done"), "Serviço concluído.")}><CheckCircle2 size={16} /> Concluir serviço</button>
@@ -449,9 +799,9 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
                 { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", projeto.clienteId) },
                 { texto: "Registrar no histórico", fazer: () => onRegistrar(projeto.clienteId, projeto.id, null) },
                 aguardando
-                  ? { texto: "Cliente recusou", fazer: () => void tentar(() => portal.mudarStatusProjeto(projeto.id, "declined"), "Proposta marcada como recusada.") }
+                  ? { texto: "Cliente recusou", fazer: () => void (async () => { const r = await pedirMotivoDaRecusa({ titulo: `"${projeto.titulo}"` }); if (r) await tentar(() => portal.mudarStatusProjeto(projeto.id, "declined", r.motivo), "Proposta marcada como recusada."); })() }
                   : { texto: "Reabrir proposta", fazer: () => void tentar(() => portal.mudarStatusProjeto(projeto.id, "proposal"), "Proposta reaberta.") },
-                { texto: "Excluir proposta", perigo: true, fazer: () => { if (window.confirm("Excluir a proposta? O histórico e os documentos continuam no cliente.")) void tentar(async () => { await portal.excluirProjeto(projeto.id); abrirFicha("servicos", null); }, "Proposta excluída."); } },
+                { texto: "Excluir proposta", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Excluir a proposta?", texto: "O histórico e os documentos continuam no cliente.", acao: "Excluir proposta", perigo: true })) await tentar(async () => { await portal.excluirProjeto(projeto.id); abrirFicha("servicos", null); }, "Proposta excluída."); })() },
               ]
             : rt
             ? [
@@ -464,9 +814,9 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
                 { texto: "Abrir cliente", fazer: () => abrirFicha("clientes", projeto.clienteId) },
                 ...(etapas.length ? [{ texto: "Salvar etapas como modelo do tipo", fazer: () => void tentar(() => portal.salvarModelo(projeto.servicoId, etapas.map((e) => e.nome)), `Modelo de ${servico} salvo: os próximos serviços deste tipo já começam com estas etapas.`) }] : []),
                 ...(ativo
-                  ? (recorrente ? [] : [{ texto: "Cancelar serviço", perigo: true, fazer: () => window.confirm("Cancelar este serviço? Dá para reabrir depois.") && void tentar(() => portal.mudarStatusProjeto(projeto.id, "canceled"), "Serviço cancelado.") }])
+                  ? (recorrente ? [] : [{ texto: "Cancelar serviço", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Cancelar o serviço?", texto: "Ele sai da lista de ativos; dá para reabrir depois.", acao: "Cancelar serviço", perigo: true })) await tentar(() => portal.mudarStatusProjeto(projeto.id, "canceled"), "Serviço cancelado."); })() }])
                   : [{ texto: recorrente ? "Reativar serviço" : "Reabrir serviço", fazer: () => void tentar(() => portal.mudarStatusProjeto(projeto.id, "active"), recorrente ? "Serviço reativado." : "Serviço reaberto.") }]),
-                { texto: "Excluir serviço", perigo: true, fazer: () => { if (window.confirm("Excluir o serviço e as etapas? O histórico e os documentos continuam no cliente.")) void tentar(async () => { await portal.excluirProjeto(projeto.id); abrirFicha("servicos", null); }, "Serviço excluído."); } },
+                { texto: "Excluir serviço", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Excluir o serviço?", texto: "As etapas somem; o histórico e os documentos continuam no cliente.", acao: "Excluir serviço", perigo: true })) await tentar(async () => { await portal.excluirProjeto(projeto.id); abrirFicha("servicos", null); }, "Serviço excluído."); })() },
               ]} />
         </div>
         {etapas.length > 0 && (
@@ -484,6 +834,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
             <div><dt>O que será entregue</dt><dd>{projeto.escopo?.trim() ? <span className="pq-obs">{projeto.escopo}</span> : <span className="pq-fraco">Não escrito. Use Editar proposta para dizer o que o cliente recebe.</span>}</dd></div>
             <div><dt>Valor</dt><dd>{valor != null ? `${reais(valor)}${recorrente ? " por mês" : " pelo serviço"}` : "A combinar"}{projeto.cobranca ? ` · ${projeto.cobranca}` : ""}</dd></div>
             <div><dt>Condições</dt><dd>{projeto.condicoes?.trim() ? <span className="pq-obs">{projeto.condicoes}</span> : <span className="pq-fraco">Nenhuma escrita.</span>}</dd></div>
+            {projeto.status === "declined" && projeto.motivoRecusa && <div><dt>Motivo da recusa</dt><dd><span className="pq-obs">{projeto.motivoRecusa}</span></dd></div>}
           </dl>
           {aguardando && <p className="pq-nota">{tipoEhRt ? "Quando o cliente aceitar, a RT é cadastrada pelo formulário da RT: o limite do CRQ é conferido e o prazo de 24 h para comunicar começa." : "Quando o cliente aceitar, a proposta vira serviço ativo e as etapas passam a ser marcadas."}</p>}
         </article>
@@ -513,7 +864,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
                   { texto: "Renomear", fazer: () => setRenomeando(e) },
                   ...(i > 0 ? [{ texto: "Mover para cima", fazer: () => void tentar(() => portal.moverEtapa(e, -1)) }] : []),
                   ...(i < etapas.length - 1 ? [{ texto: "Mover para baixo", fazer: () => void tentar(() => portal.moverEtapa(e, 1)) }] : []),
-                  { texto: "Remover etapa", perigo: true, fazer: () => window.confirm(`Remover a etapa "${e.nome}"?`) && void tentar(() => portal.removerEtapa(e)) },
+                  { texto: "Remover etapa", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: "Remover a etapa?", texto: `"${e.nome}" some do serviço.`, acao: "Remover etapa", perigo: true })) await tentar(() => portal.removerEtapa(e)); })() },
                 ]} />}
               </li>
             ))}
@@ -529,7 +880,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
         </article>
         <div className="pq-coluna-lado">
           <article className="panel">
-            <header className="panel-header"><div><h2>Histórico do serviço</h2><p>Registros do diário ligados a este serviço</p></div></header>
+            <header className="panel-header"><div><h2>Histórico do serviço</h2></div></header>
             {historico.length === 0 ? <p className="dash-vazio pq-pad">Nada registrado. Use "Registrar no histórico".</p> : (
               <ul className="pq-historico">{historico.map((a) => <li key={a.id}><span className="pq-h-data">{a.dataIso ? new Date(a.dataIso).toLocaleDateString("pt-BR") : a.date}</span><span><b>{a.category}</b><p>{a.description}</p></span></li>)}</ul>
             )}

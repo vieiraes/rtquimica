@@ -3,7 +3,7 @@
 // desativar tira o tipo do "Novo serviço" e excluir (nunca vendido) apaga.
 // O químico é de um escritório descartável; o serviço criado aqui é apagado no fim.
 import { expect, test, type Page } from "@playwright/test";
-import { abaDaGestao, acaoDoMenu, aviso, entrar, novaPagina, SUPERADMIN } from "./ajuda";
+import { abaDaGestao, acaoDoMenu, aviso, confirmarNoSistema, entrar, novaPagina, SUPERADMIN } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -113,8 +113,8 @@ test("desativar tira o tipo do Novo serviço; excluir (nunca vendido) apaga do c
   await expect(modal.getByRole("combobox", { name: /^Serviço/ }).locator("option", { hasText: SERVICO })).toHaveCount(0);
   await modal.getByRole("button", { name: "Cancelar" }).click();
 
-  // A confirmação de excluir é aceita pelo novaPagina
   await acaoDoMenu(gestao, SERVICO, "Excluir");
+  await confirmarNoSistema(gestao, "Excluir", { titulo: `Excluir ${SERVICO} do catálogo?` });
   await expect(aviso(gestao)).toContainText(`${SERVICO} excluído do catálogo.`);
   await expect(gestao.locator(".servicos-lista li", { hasText: SERVICO })).toHaveCount(0);
   expect(await servicoNoBanco()).toBeNull();

@@ -19,12 +19,14 @@ import { termoDaUrl } from "../lib/rotas";
 import { papelDe } from "../lib/papeis";
 import { usuariosDemo } from "../data/mock";
 import { CampoCelular, LinkWhatsapp } from "./whatsapp";
+import { EmailCopiavel } from "./copiar";
 import { erroCelular, formatarCelular, linkWhatsapp, mensagemDeAcesso } from "../../supabase/functions/_shared/celular";
 import {
   combina, FILTROS_CLIENTE, FILTROS_CONTA, paraCampoData, passaFiltroCliente, passaFiltroConta, rotuloSituacao, tomSituacao,
   type Escritorio, type FiltroCliente, type FiltroConta,
 } from "../lib/plataforma";
 import { confirmaExclusao, ROTULO_SITUACAO, SITUACOES } from "../../supabase/functions/_shared/plataforma";
+import { confirmar } from "./confirmar";
 
 interface RtResumo { id: string; tenant_id: string; company_name: string; status: string; end_date: string; user_id: string | null }
 interface Pagamento { id: string; event_type: string; status: string; created_at: string }
@@ -123,8 +125,8 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
     }
     lista.push(e.subscription_status === "paused"
       ? { texto: "Reativar assinatura", fazer: () => void agir({ acao: "reativar", tenant_id: e.id }, `Assinatura de ${e.name} reativada.`) }
-      : { texto: "Pausar assinatura", perigo: true, fazer: () => window.confirm(`Pausar a assinatura de ${e.name}? Os químicos só vão ver Assinatura e Configurações até o pagamento entrar ou você reativar.`) && void agir({ acao: "pausar", tenant_id: e.id }, `Assinatura de ${e.name} pausada.`) });
-    lista.push({ texto: "Arquivar cliente", perigo: true, fazer: () => window.confirm(`Arquivar ${e.name}? Ninguém do escritório consegue entrar, e os dados ficam guardados para restaurar.`) && void agir({ acao: "arquivar", tenant_id: e.id }, `${e.name} arquivado.`) });
+      : { texto: "Pausar assinatura", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: `Pausar a assinatura de ${e.name}?`, texto: "Os químicos só vão ver Assinatura e Configurações até o pagamento entrar ou você reativar.", acao: "Pausar assinatura", perigo: true })) await agir({ acao: "pausar", tenant_id: e.id }, `Assinatura de ${e.name} pausada.`); })() });
+    lista.push({ texto: "Arquivar cliente", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: `Arquivar ${e.name}?`, texto: "Ninguém do escritório consegue entrar, e os dados ficam guardados para restaurar.", acao: "Arquivar cliente", perigo: true })) await agir({ acao: "arquivar", tenant_id: e.id }, `${e.name} arquivado.`); })() });
     return lista;
   };
 
@@ -143,8 +145,8 @@ export function Plataforma({ showToast }: { showToast: (m: string) => void }) {
         : { texto: "Tornar químico da equipe", fazer: () => void chamarEquipe({ acao: "mudar_papel", user_id: u.id, papel: "tenant_member" }, `${u.name} agora é da equipe.`) },
       u.active === false
         ? { texto: "Reativar acesso", fazer: () => void chamarEquipe({ acao: "ativar", user_id: u.id }, `Acesso de ${u.name} reativado.`) }
-        : { texto: "Desativar acesso", fazer: () => window.confirm(`Desativar o acesso de ${u.name}? Os dados ficam guardados.`) && void chamarEquipe({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`) },
-      { texto: "Excluir conta", perigo: true, fazer: () => window.confirm(`Excluir a conta de ${u.name}? O login é bloqueado e os registros ficam guardados (dá para restaurar em "Excluídos").`) && void agir({ acao: "excluir_quimico", user_id: u.id }, `Conta de ${u.name} excluída.`) },
+        : { texto: "Desativar acesso", fazer: () => void (async () => { if (await confirmar({ titulo: `Desativar o acesso de ${u.name}?`, texto: "Os dados ficam guardados.", acao: "Desativar acesso", perigo: true })) await chamarEquipe({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`); })() },
+      { texto: "Excluir conta", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: `Excluir a conta de ${u.name}?`, texto: "O login é bloqueado e os registros ficam guardados (dá para restaurar em \"Excluídos\").", acao: "Excluir conta", perigo: true })) await agir({ acao: "excluir_quimico", user_id: u.id }, `Conta de ${u.name} excluída.`); })() },
     ];
   };
 
@@ -295,7 +297,7 @@ function NovoClienteModal({ onClose, onCriar }: { onClose: () => void; onCriar: 
           <Field label="Nome do escritório"><input {...campo("escritorio")} placeholder="Vazio = nome do químico (independente)" autoComplete="off" /></Field>
           <Field label="E-mail de cobrança (opcional)"><input type="email" {...campo("email_cobranca")} placeholder="Vazio = e-mail do titular" autoComplete="off" /></Field>
         </div>
-        <p className="form-hint">O cliente começa com 7 dias de teste grátis. Você pode mudar a situação e as datas na ficha dele.</p>
+        <p className="form-hint">O cliente começa com 7 dias de teste grátis. Você pode mudar o status e as datas na ficha dele.</p>
         <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={enviando || Boolean(erro)}>{enviando ? "Criando..." : "Criar cliente"}</button></footer>
       </form>
     </Modal>
@@ -310,7 +312,7 @@ function SenhaTemporariaModal({ titulo, nome, email, senha, celular, onClose, on
   return (
     <Modal title={titulo} subtitle="Esta senha aparece só agora. Passe ao cliente; no primeiro login ele cria a própria." onClose={onClose}>
       <dl className="fin-calc senha-temporaria">
-        <div><dt>E-mail</dt><dd>{email}</dd></div>
+        <div><dt>E-mail</dt><dd><EmailCopiavel email={email} /></dd></div>
         <div><dt>Senha temporária</dt><dd><code data-testid="senha-temporaria">{senha}</code></dd></div>
         {celular && <div><dt>Celular</dt><dd>{formatarCelular(celular)}</dd></div>}
       </dl>
@@ -416,7 +418,7 @@ function FichaCliente({ escritorio, planos, onSalvarPlano, pessoas, rts, acoes, 
         <div className="form-grid">
           <Field label="Nome do escritório"><input {...campo("nome")} required minLength={2} /></Field>
           <Field label="E-mail de cobrança"><input type="email" {...campo("email_cobranca")} /></Field>
-          <Field label="Situação da assinatura">
+          <Field label="Status da assinatura">
             <select {...campo("situacao")}>{SITUACOES.map((s) => <option key={s} value={s}>{ROTULO_SITUACAO[s]}</option>)}</select>
           </Field>
           <Field label="Fim do teste grátis"><input type="date" {...campo("fim_teste")} /></Field>
@@ -434,7 +436,7 @@ function FichaCliente({ escritorio, planos, onSalvarPlano, pessoas, rts, acoes, 
       <ul className="ficha-lista">
         {pessoas.map((u) => (
           <li key={u.id}>
-            <span><b>{u.name}</b><small>{u.email}</small>{u.phone && <LinkWhatsapp celular={u.phone} nome={u.name} />}</span>
+            <span><b>{u.name}</b><small><EmailCopiavel email={u.email} /></small>{u.phone && <LinkWhatsapp celular={u.phone} nome={u.name} />}</span>
             <span>{rotuloPapel(u.role)}</span>
             <i className={`status ${u.deleted_at || u.active === false ? "vencida" : "ativa"}`}>{u.deleted_at ? "Excluído" : u.active === false ? "Desativado" : "Com acesso"}</i>
           </li>

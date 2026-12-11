@@ -4,14 +4,14 @@
 // como um dos serviços (o serviço dela nasce da RT e o formulário "Novo serviço" leva à "Nova RT").
 // Usa um escritório descartável (não mexe no seed).
 import { expect, test, type Page } from "@playwright/test";
-import { aviso, entrar, novaPagina } from "./ajuda";
+import { aviso, confirmarNoSistema, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
 
 let escritorio: EscritorioE2E;
 let pagina: Page;
-const cartao = (rotulo: string) => pagina.locator(".stat-card", { hasText: rotulo });
+const cartao = (rotulo: string) => pagina.locator(".resumo-celula", { hasText: rotulo });
 const marca = Date.now().toString(36);
 const CLIENTE = `Sítio Boa Água ${marca}`;
 const SERVICO = `Licença sanitária: ${CLIENTE}`;
@@ -100,9 +100,10 @@ test("marca a primeira etapa, trava a segunda com o motivo e o painel mostra ond
   await menu("Dashboard").click();
   // O travado sobe para o topo do "O que fazer agora", com o motivo
   const travado = pagina.locator(".dash-fazer .dash-link", { hasText: SERVICO });
-  await expect(travado).toContainText('Travado em "Protocolar na vigilância": Aguardando o laudo da água');
-  await expect(cartao("Em andamento").locator("strong")).toHaveText(/R\$\s2\.400,00/);
-  await expect(cartao("Em andamento")).toContainText("1 travado");
+  await expect(travado.locator(".dash-link-detalhe")).toContainText("Protocolar na vigilância: Aguardando o laudo da água");
+  await expect(travado.locator(".dash-link-quando")).toHaveText("travado");
+  await expect(cartao("Não recorrentes ativos").locator("strong")).toHaveText(/R\$\s2\.400,00/);
+  await expect(cartao("Não recorrentes ativos")).toContainText("1 travado");
   await travado.click();
   await expect(pagina).toHaveURL(/\/servicos\?id=/);
 });
@@ -127,7 +128,7 @@ test("registra no histórico do serviço, destrava, conclui e o serviço sai dos
 
   await menu("Dashboard").click();
   await expect(pagina.locator(".dash-fazer .dash-link", { hasText: SERVICO })).toHaveCount(0);
-  await expect(cartao("Em andamento")).not.toContainText("travado");
+  await expect(cartao("Não recorrentes ativos")).not.toContainText("travado");
 });
 
 test("o próximo serviço do mesmo tipo já começa com as etapas do modelo", async () => {
@@ -159,15 +160,16 @@ test("serviço recorrente: valor por mês no painel, encerra sem etapas e sai do
 
   await menu("Dashboard").click();
   await expect(cartao("Recorrente por mês").locator("strong")).toHaveText(/R\$\s1\.200,00/);
-  await expect(cartao("Recorrente por mês")).toContainText("1 serviço recorrente");
+  await expect(cartao("Serviços ativos").locator("strong")).toHaveText("1");
+  await expect(cartao("Serviços ativos")).toContainText("0 não recorrentes");
 
   await menu("Serviços").click();
   const linha = pagina.locator(".pq-linha", { hasText: CONSULTORIA });
-  await expect(linha).toContainText("/mês");
-  await expect(linha).toContainText("recorrente");
+  await expect(linha).toContainText("R$ 1.200,00/mês"); // o "/mês" no valor é o que marca o recorrente
+  await expect(linha).toContainText("Ativo");
   await linha.locator("button.pq-nome").click();
-  // A confirmação de encerrar é aceita pelo novaPagina
   await pagina.getByRole("button", { name: "Encerrar serviço" }).click();
+  await confirmarNoSistema(pagina, "Encerrar serviço", { titulo: "Encerrar o serviço?" });
   await expect(aviso(pagina)).toContainText("Serviço encerrado.");
   await expect(titulo).toContainText("Encerrado");
 

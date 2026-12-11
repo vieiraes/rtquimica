@@ -1,14 +1,14 @@
 // Regressão do Financeiro pela tela, num escritório descartável (criarEscritorioE2E) com uma RT ativa criada pelo banco.
-// Honorários: modal fecha sem gravar, valor obrigatório, lançamento ligado ao cliente e à RT (com IR retido), pagador
-// sem cadastro (pessoa física) vencido que vira "Em atraso" (card, alerta nas outras abas e badge do menu), honorário já recebido,
-// marcar como recebido e os 4 totais batendo com os lançamentos. Despesas: com comprovante (vai para o storage e abre
-// por link assinado), dedutível × não dedutível e os totais. Carnê-leão do mês e resumo do IR (planilha CSV e guia em
-// PDF baixam). Excluir pede confirmação: cancelar não apaga; confirmar apaga do banco e o comprovante do storage.
-// A tela não tem edição de lançamento (só marcar como recebido e excluir), então isso não é testado aqui.
+// Honorários (extrato por dia, período = mês): modal fecha sem gravar, valor obrigatório, lançamento ligado ao cliente e à
+// RT (com IR retido), pagador sem cadastro (pessoa física) vencido que vira "Em atraso" (célula do resumo, chip nas outras
+// abas e badge do menu), honorário já recebido, marcar como recebido (modal com a data), seleção em lote, editar lançamento
+// e as 4 células do resumo batendo com os lançamentos. Despesas: com comprovante (vai para o storage e abre por link
+// assinado), dedutível × não dedutível e o resumo. Carnê-leão do mês e resumo do IR (planilha CSV e guia em PDF baixam).
+// Excluir pede confirmação (modal do sistema): voltar não apaga; confirmar apaga do banco e o comprovante do storage.
 // Em todo teste: nenhum erro de JavaScript na página.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { acaoDoMenu, aviso, entrar, novaPagina } from "./ajuda";
+import { acaoDoMenu, aviso, confirmarNoSistema, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -35,14 +35,32 @@ const reais = (texto: string) => new RegExp(`R\\$\\s${texto.replace(/\./g, "\\."
 const PDF_MINIMO = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 
 const dialogo = (p: Page) => p.getByRole("dialog");
-const card = (p: Page, rotulo: string) => p.locator(".stat-card").filter({ has: p.locator("span", { hasText: new RegExp(`^${rotulo}$`) }) });
-const linha = (p: Page, texto: string) => p.locator(".fin-table > div").filter({ hasText: texto });
+/** Célula da faixa de resumo (.resumo-celula) pelo rótulo exato */
+const card = (p: Page, rotulo: string) => p.locator(".resumo-celula").filter({ has: p.locator(".resumo-rotulo", { hasText: new RegExp(`^${rotulo}$`) }) });
+/** Linha do extrato (.ext-linha) pelo texto (cliente, descrição ou categoria) */
+const linha = (p: Page, texto: string) => p.locator(".ext-linha").filter({ hasText: texto });
+/** O botão da linha do título da página (o do estado vazio repete o nome) */
+const botaoDaPagina = (p: Page, nome: string) => p.locator("#acoes-da-pagina").getByRole("button", { name: nome });
+/** Chip de filtro da lista de honorários (Todos, A receber, Em atraso, Recebidos) */
+const filtrarHonorarios = async (p: Page, chip: "Todos" | "A receber" | "Em atraso" | "Recebidos") => {
+  const botao = p.getByRole("group", { name: "Filtrar honorários" }).getByRole("button", { name: new RegExp(`^${chip}`) });
+  await botao.click();
+  await expect(botao).toHaveAttribute("aria-pressed", "true");
+};
+/** A lista é por mês: o vencimento "a receber" fica no mês atual (até 10 dias à frente, no máximo o último dia do mês). */
+const vencimentoNoMes = () => {
+  const d = new Date(Date.now() + 10 * 86_400_000);
+  const hojeData = new Date();
+  if (d.getMonth() !== hojeData.getMonth()) return iso(new Date(hojeData.getFullYear(), hojeData.getMonth() + 1, 0));
+  return iso(d);
+};
+const statusDoVencimento = (venc: string) => (venc === hoje() ? "Vence hoje" : "A receber");
 const aba = (p: Page, nome: string) => p.getByRole("tablist", { name: "Seções do financeiro" }).getByRole("tab", { name: nome });
 const menuFinanceiro = (p: Page) => p.locator(".sidebar").getByRole("button", { name: /^Financeiro/ });
 const lancamentos = async () => (await db.from("financial_entries").select("*").eq("tenant_id", esc.tenantId).order("created_at")).data ?? [];
 
 async function novoHonorario(campos: { empresa?: string; pagador?: string; quemPaga?: "pj" | "pf"; documento?: string; descricao?: string; valor: string; vencimento: string; retido?: string; recebido?: boolean }) {
-  await page.getByRole("button", { name: "Novo honorário" }).click();
+  await botaoDaPagina(page, "Novo honorário").click();
   const d = dialogo(page);
   await expect(d.getByRole("heading", { name: "Novo honorário" })).toBeVisible();
   if (campos.empresa) await d.getByRole("combobox", { name: /^Cliente/ }).selectOption({ label: campos.empresa });
@@ -100,12 +118,23 @@ test.afterAll(async () => {
   }
 });
 
-test("abre na aba Honorários, sem lançamentos e com os quatro totais zerados", async () => {
+
+/** Menu ⋮ da linha escolhida pelo texto (quando o rótulo "cliente + data" repete); o menu fecha ao rolar, então reabre se preciso */
+async function acaoDaLinha(p: Page, texto: string, acao: string) {
+  const item = p.getByRole("menuitem", { name: acao, exact: true });
+  await expect(async () => {
+    if (!(await item.isVisible())) await linha(p, texto).getByRole("button", { name: /^Mais detalhes: / }).click();
+    await item.click({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+}
+
+test("abre na aba Honorários, sem lançamentos e com o resumo zerado", async () => {
   await expect(aba(page, "Honorários")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Nenhum honorário lançado ainda.")).toBeVisible();
-  for (const rotulo of ["Recebido no mês", "A receber", "Em atraso", "Recebido no ano"]) {
+  for (const rotulo of ["Recebido", "A receber", "Em atraso", "Total do período"]) {
     await expect(card(page, rotulo).locator("strong")).toHaveText(reais("0,00"));
   }
+  await expect(card(page, "Em atraso").locator("small")).toHaveText("0 cobranças");
   await expect(menuFinanceiro(page).locator(".nav-badge")).toHaveCount(0);
 });
 
@@ -117,7 +146,7 @@ test("o modal de honorário fecha com Esc, Cancelar, Fechar e clique fora sem gr
     () => page.mouse.click(8, 8),
   ];
   for (const fechar of fechamentos) {
-    await page.getByRole("button", { name: "Novo honorário" }).click();
+    await botaoDaPagina(page, "Novo honorário").click();
     // O cliente da RT vem escolhido, e o honorário já vem como referente à RT dele
     await expect(dialogo(page).getByRole("combobox", { name: /^Cliente/ }).locator("option:checked")).toHaveText(ALFA);
     await expect(dialogo(page).getByRole("combobox", { name: /^Referente a/ })).toHaveValue(`rt:${rtId}`);
@@ -129,7 +158,7 @@ test("o modal de honorário fecha com Esc, Cancelar, Fechar e clique fora sem gr
 });
 
 test("valor vazio ou zero não salva o honorário", async () => {
-  await page.getByRole("button", { name: "Novo honorário" }).click();
+  await botaoDaPagina(page, "Novo honorário").click();
   const valor = dialogo(page).getByLabel("Valor (R$)");
   await dialogo(page).getByRole("button", { name: "Salvar" }).click();
   await expect(dialogo(page)).toBeVisible();
@@ -141,15 +170,18 @@ test("valor vazio ou zero não salva o honorário", async () => {
   await page.keyboard.press("Escape");
 });
 
-test("lança honorário ligado à RT, em aberto, com IR retido: aparece na lista, soma em A receber e grava no banco", async () => {
-  const vencimento = emDias(10);
+test("lança honorário ligado à RT, a receber, com IR retido: aparece no extrato do dia, soma em A receber e grava no banco", async () => {
+  const vencimento = vencimentoNoMes();
   await novoHonorario({ empresa: ALFA, descricao: `Honorários mensais ${marca}`, valor: "1.500,00", vencimento, retido: "22,50" });
   const l = linha(page, `Honorários mensais ${marca}`);
   await expect(l).toContainText(ALFA);
-  await expect(l).toContainText(dataBr(vencimento));
-  await expect(l.locator(".fin-valor")).toHaveText(reais("1.500,00"));
-  await expect(l.locator(".status")).toHaveText("Em aberto");
+  await expect(l.locator(".ext-origem")).toHaveText("Recorrente");
+  await expect(l.locator(".ext-valor")).toHaveText(reais("1.500,00"));
+  await expect(l.locator(".status")).toHaveText(statusDoVencimento(vencimento));
+  // O extrato agrupa por dia: a linha fica sob o cabeçalho do dia do vencimento
+  await expect(page.locator("section.ext-dia", { has: l }).locator(".ext-dia-cab")).toContainText(new RegExp(`\\b${Number(vencimento.slice(8))} de `));
   await expect(card(page, "A receber").locator("strong")).toHaveText(reais("1.500,00"));
+  await expect(card(page, "Total do período").locator("strong")).toHaveText(reais("1.500,00"));
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("0,00"));
 
   const [salvo] = await lancamentos();
@@ -162,60 +194,117 @@ test("lança honorário ligado à RT, em aberto, com IR retido: aparece na lista
   });
 });
 
-test("honorário vencido de pessoa física sem RT fica Em atraso: card, alerta nas outras abas e badge no menu", async () => {
+test("honorário vencido de pessoa física sem RT fica Em atraso: resumo, chip nas outras abas e badge no menu", async () => {
   const vencimento = emDias(-15);
   await novoHonorario({ pagador: SITIO, quemPaga: "pf", documento: "123.456.789-09", valor: "800,00", vencimento });
-  const l = linha(page, SITIO);
-  await expect(l).toContainText("pessoa física");
-  await expect(l.locator(".status")).toHaveText("Em atraso");
+  // O vencimento pode cair no mês passado (a lista é por mês): o atraso olha tudo, então o chip Em atraso mostra a linha
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("800,00"));
   await expect(card(page, "Em atraso").locator("small")).toHaveText("1 cobrança");
   await expect(card(page, "A receber").locator("strong")).toHaveText(reais("1.500,00"));
   await expect(menuFinanceiro(page).locator(".nav-badge")).toHaveText("1");
+  await filtrarHonorarios(page, "Em atraso");
+  const l = linha(page, SITIO);
+  await expect(l.locator(".marca-pf")).toHaveText("PF");
+  await expect(l.locator(".status")).toHaveText("Em atraso");
+  await expect(l.locator(".ext-status small")).toHaveText("há 15 dias");
+  await expect(l.locator(".ext-origem")).toHaveText("Avulso");
+  await expect(page.locator(".ext-rodape")).toContainText("Total em atraso");
 
   await aba(page, "Despesas").click();
-  const alerta = page.locator(".fin-alerta");
-  await expect(alerta).toContainText("1 honorário em atraso");
-  await expect(alerta).toContainText(reais("800,00"));
-  await alerta.click();
+  const chip = page.locator(".fin-chip-atraso");
+  await expect(chip).toContainText("Em atraso");
+  await expect(chip.locator("b")).toHaveText("1");
+  await chip.click();
   await expect(aba(page, "Honorários")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("group", { name: "Filtrar honorários" }).getByRole("button", { name: /^Em atraso/ })).toHaveAttribute("aria-pressed", "true");
 
   const sitio = (await lancamentos()).find((x) => x.payer_name === SITIO);
   expect(sitio).toMatchObject({ rt_id: null, payer_type: "pf", payer_document: "123.456.789-09", amount_cents: 80000, withheld_tax_cents: 0, paid_on: null, description: "Serviço avulso", client_id: null });
 });
 
-test("honorário já recebido entra como Recebido no mês e no ano, com a data do recebimento", async () => {
+test("honorário já recebido entra em Recebido, com a data do recebimento", async () => {
+  await filtrarHonorarios(page, "Todos");
   await novoHonorario({ empresa: ALFA, descricao: `Honorários pagos ${marca}`, valor: "2.000,00", vencimento: hoje(), retido: "30,00", recebido: true });
   const l = linha(page, `Honorários pagos ${marca}`);
   await expect(l.locator(".status")).toHaveText("Recebido");
-  await expect(l).toContainText(`recebido em ${dataBr(hoje())}`);
-  await expect(card(page, "Recebido no mês").locator("strong")).toHaveText(reais("2.000,00"));
-  await expect(card(page, "Recebido no ano").locator("strong")).toHaveText(reais("2.000,00"));
-  // O menu ⋮ de quem já recebeu não oferece "Marcar como recebido"
-  await page.getByRole("button", { name: `Mais detalhes: ${ALFA} ${dataBr(hoje())}`, exact: true }).click();
+  await expect(l.locator(".ext-valor")).toHaveText(reais("2.000,00"));
+  await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.000,00"));
+  await expect(card(page, "Total do período").locator("strong")).toHaveText(reais("3.500,00"));
+  // Quem já recebeu não tem caixa de seleção; o menu ⋮ não oferece "Marcar como recebido"
+  await expect(l.getByRole("checkbox")).toHaveCount(0);
+  await l.getByRole("button", { name: /^Mais detalhes: / }).click();
   await expect(page.getByRole("menuitem", { name: "Marcar como recebido" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Editar" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+  const salvo = (await lancamentos()).find((x) => x.description === `Honorários pagos ${marca}`);
+  expect(salvo?.paid_on).toBe(hoje());
 });
 
-test("marcar como recebido tira do atraso, soma no recebido, apaga o badge e grava a data no banco", async () => {
+test("marcar como recebido pede a data, tira do atraso, soma no recebido, apaga o badge e grava a data no banco", async () => {
+  await filtrarHonorarios(page, "Em atraso");
   await acaoDoMenu(page, `${SITIO} ${dataBr(emDias(-15))}`, "Marcar como recebido");
+  const d = dialogo(page);
+  await expect(d.getByRole("heading", { name: "Marcar como recebido?" })).toBeVisible();
+  await expect(d.getByLabel("Data do recebimento")).toHaveValue(hoje());
+  await d.getByRole("button", { name: "Marcar como recebido" }).click();
   await expect(aviso(page)).toContainText("Marcado como recebido.");
-  const l = linha(page, SITIO);
-  await expect(l.locator(".status")).toHaveText("Recebido");
-  await expect(l).toContainText(`recebido em ${dataBr(hoje())}`);
+  await expect(dialogo(page)).toHaveCount(0);
+  await expect(page.getByText("Nenhum honorário neste filtro.")).toBeVisible(); // saiu do atraso
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("0,00"));
-  await expect(card(page, "Recebido no mês").locator("strong")).toHaveText(reais("2.800,00"));
-  await expect(card(page, "Recebido no ano").locator("strong")).toHaveText(reais("2.800,00"));
+  await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.800,00"));
   await expect(card(page, "A receber").locator("strong")).toHaveText(reais("1.500,00"));
   await expect(menuFinanceiro(page).locator(".nav-badge")).toHaveCount(0);
+  await filtrarHonorarios(page, "Recebidos");
+  await expect(linha(page, SITIO).locator(".status")).toHaveText("Recebido");
+  await filtrarHonorarios(page, "Todos");
   expect((await lancamentos()).find((x) => x.payer_name === SITIO)?.paid_on).toBe(hoje());
+});
+
+test("seleção em lote marca vários como recebidos e Editar corrige o lançamento (valores de apoio saem do banco no fim)", async () => {
+  const vencimento = vencimentoNoMes();
+  const L1 = `Lote um ${marca}`;
+  const L2 = `Lote dois ${marca}`;
+  await novoHonorario({ empresa: ALFA, descricao: L1, valor: "100,00", vencimento });
+  await novoHonorario({ empresa: ALFA, descricao: L2, valor: "50,00", vencimento });
+
+  // Editar: o clique na linha abre o formulário preenchido
+  await linha(page, L2).locator(".ext-principal").click();
+  const edicao = dialogo(page);
+  await expect(edicao.getByRole("heading", { name: "Editar honorário" })).toBeVisible();
+  await expect(edicao.getByLabel("Descrição")).toHaveValue(L2);
+  await edicao.getByLabel("Valor (R$)").fill("75,00");
+  await edicao.getByRole("button", { name: "Salvar" }).click();
+  await expect(aviso(page)).toContainText("Lançamento atualizado.");
+  await expect(linha(page, L2).locator(".ext-valor")).toHaveText(reais("75,00"));
+  expect((await lancamentos()).find((x) => x.description === L2)?.amount_cents).toBe(7500);
+
+  // Lote: marca os dois em aberto e confirma a data uma vez só
+  await linha(page, L1).getByRole("checkbox").check();
+  await linha(page, L2).getByRole("checkbox").check();
+  const lote = page.locator(".fin-lote");
+  await expect(lote).toContainText("2 selecionados");
+  await lote.getByRole("button", { name: "Marcar como recebidos" }).click();
+  await expect(dialogo(page).getByRole("heading", { name: "Marcar 2 honorários como recebidos?" })).toBeVisible();
+  await dialogo(page).getByRole("button", { name: "Marcar como recebidos" }).click();
+  await expect(aviso(page)).toContainText("2 honorários marcados como recebidos.");
+  await expect(linha(page, L1).locator(".status")).toHaveText("Recebido");
+  await expect(linha(page, L2).locator(".status")).toHaveText("Recebido");
+  await expect(page.locator(".fin-lote")).toHaveCount(0);
+  const feitos = (await lancamentos()).filter((x) => x.description === L1 || x.description === L2);
+  expect(feitos.map((x) => x.paid_on)).toEqual([hoje(), hoje()]);
+
+  // Limpa o apoio para os totais dos próximos testes ficarem como antes
+  await db.from("financial_entries").delete().in("description", [L1, L2]);
+  await page.reload();
+  await expect(page.locator(".loading-strip")).toHaveCount(0);
+  await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.800,00"));
 });
 
 test("despesa dedutível com comprovante: grava no banco, o arquivo vai para o storage e abre por link assinado", async () => {
   await aba(page, "Despesas").click();
   await expect(page.getByText("Nenhuma despesa lançada ainda.")).toBeVisible();
-  await page.getByRole("button", { name: "Nova despesa" }).click();
+  await botaoDaPagina(page, "Nova despesa").click();
   const d = dialogo(page);
   await expect(d.getByRole("combobox", { name: /^Categoria/ })).toHaveValue("anuidade_crq");
   await expect(d.getByLabel("Dedutível no livro-caixa")).toBeChecked();
@@ -230,9 +319,10 @@ test("despesa dedutível com comprovante: grava no banco, o arquivo vai para o s
   const l = linha(page, ANUIDADE);
   await expect(l).toContainText("Anuidade do CRQ");
   await expect(l.locator(".status")).toHaveText("Dedutível");
-  await expect(l.locator(".fin-valor")).toHaveText(reais("450,00"));
-  await expect(card(page, "Despesas no mês").locator("strong")).toHaveText(reais("450,00"));
-  await expect(card(page, "Dedutíveis no ano").locator("strong")).toHaveText(reais("450,00"));
+  await expect(l.locator(".ext-valor")).toHaveText(reais("450,00"));
+  await expect(card(page, "Pagas no período").locator("strong")).toHaveText(reais("450,00"));
+  await expect(card(page, "Dedutíveis").locator("strong")).toHaveText(reais("450,00"));
+  await expect(card(page, "Sem comprovante").locator("strong")).toHaveText("0");
 
   const despesa = (await lancamentos()).find((x) => x.description === ANUIDADE)!;
   expect(despesa).toMatchObject({ kind: "despesa", category: "anuidade_crq", deductible: true, amount_cents: 45000, paid_on: hoje(), rt_id: null });
@@ -243,7 +333,7 @@ test("despesa dedutível com comprovante: grava no banco, o arquivo vai para o s
   // A aba nova vai para o link assinado; o Chromium sem tela baixa o PDF em vez de mostrar, então confere o pedido e baixa o link
   const pedido = page.context().waitForEvent("request", (r) => /\/storage\/v1\/object\/sign\/financeiro\/.*[?&]token=/.test(r.url()));
   const abriu = page.waitForEvent("popup");
-  await l.getByRole("button", { name: "ver comprovante" }).click();
+  await l.getByRole("button", { name: /^Ver comprovante/ }).click();
   const link = (await pedido).url();
   const resposta = await page.request.get(link);
   expect(resposta.status(), `${link} -> ${await resposta.text()}`).toBe(200);
@@ -252,7 +342,7 @@ test("despesa dedutível com comprovante: grava no banco, o arquivo vai para o s
 });
 
 test("despesa de deslocamento já vem como não dedutível e não soma no livro-caixa", async () => {
-  await page.getByRole("button", { name: "Nova despesa" }).click();
+  await botaoDaPagina(page, "Nova despesa").click();
   const d = dialogo(page);
   await d.getByRole("combobox", { name: /^Categoria/ }).selectOption({ label: "Deslocamento e combustível" });
   await expect(d.getByLabel("Dedutível no livro-caixa")).not.toBeChecked();
@@ -263,38 +353,43 @@ test("despesa de deslocamento já vem como não dedutível e não soma no livro-
 
   const l = linha(page, COMBUSTIVEL);
   await expect(l.locator(".status")).toHaveText("Não dedutível");
-  await expect(l).toContainText("sem comprovante");
-  await expect(card(page, "Despesas no mês").locator("strong")).toHaveText(reais("570,00"));
-  await expect(card(page, "Dedutíveis no ano").locator("strong")).toHaveText(reais("450,00"));
+  await expect(card(page, "Pagas no período").locator("strong")).toHaveText(reais("570,00"));
+  await expect(card(page, "Dedutíveis").locator("strong")).toHaveText(reais("450,00"));
   expect((await lancamentos()).find((x) => x.description === COMBUSTIVEL)).toMatchObject({ category: "deslocamento", deductible: false, receipt_path: null });
 });
 
 test("o carnê-leão do mês soma só o recebido de pessoa física e desconta o livro-caixa", async () => {
   await aba(page, "Carnê-leão").click();
-  await expect(page.getByText('Informe em "Perfil e configurações"', { exact: false })).toBeVisible(); // regime ainda não informado
-  await expect(page.getByLabel("Mês")).toHaveValue(hoje().slice(0, 7));
-  const calc = page.locator(".fin-calc");
+  await expect(page.getByText("Informe se você recebe no CPF ou pela empresa.")).toBeVisible(); // regime ainda não informado
+  await expect(page.getByLabel("Escolher o mês")).toHaveValue(hoje().slice(0, 7));
+  const calc = page.locator(".fin-demo");
   await expect(calc.locator("div", { hasText: "Recebido de pessoas físicas" }).locator("dd")).toHaveText(reais("800,00"));
   // R$ 800 de PF: entra o desconto simplificado (maior que o livro-caixa de R$ 450) e a base fica na faixa isenta
   await expect(calc.locator("div", { hasText: "Desconto simplificado" }).locator("dt")).toContainText(reais("450,00"));
   await expect(calc.locator("div", { hasText: "Base de cálculo" }).locator("dd")).toHaveText(reais("192,80"));
   await expect(calc.locator("div.total dd")).toHaveText(reais("0,00"));
-  await expect(page.locator(".fin-darf")).toContainText("Sem imposto a pagar neste mês.");
+  await expect(card(page, "Base de cálculo").locator("strong")).toHaveText(reais("192,80"));
+  await expect(card(page, "Imposto estimado").locator("strong")).toHaveText(reais("0,00"));
+  await expect(card(page, "DARF vence em").locator("strong")).toHaveText("sem imposto");
 });
 
 test("o resumo do IR lista a empresa com o IR retido e o livro-caixa; planilha e guia em PDF baixam", async () => {
   await aba(page, "Imposto de renda").click();
   const ano = hoje().slice(0, 4);
-  const empresas = page.locator("article.panel", { has: page.getByRole("heading", { name: "Rendimentos de empresas" }) });
-  const fonte = empresas.locator(".fin-table > div").filter({ hasText: ALFA });
+  await expect(card(page, "Recebido de empresas").locator("strong")).toHaveText(reais("2.000,00"));
+  await expect(card(page, "Recebido de pessoas físicas").locator("strong")).toHaveText(reais("800,00"));
+  await expect(card(page, "IR retido").locator("strong")).toHaveText(reais("30,00"));
+  await expect(card(page, "Despesas dedutíveis").locator("strong")).toHaveText(reais("450,00"));
+  const empresas = page.locator("section.fin-tabela-bloco", { has: page.getByRole("heading", { name: "Rendimentos de empresas" }) });
+  const fonte = empresas.locator("tbody tr").filter({ hasText: ALFA });
   await expect(fonte).toHaveCount(1);
   await expect(fonte).toContainText(CNPJ_ALFA);
-  await expect(fonte.locator(".fin-valor")).toHaveText(reais("2.000,00")); // só o recebido; o de R$ 1.500 está em aberto
-  await expect(fonte).toContainText(reais("30,00"));
-  const livro = page.locator("article.panel", { has: page.getByRole("heading", { name: "Livro-caixa" }) });
-  await expect(livro.locator(".fin-table > div")).toHaveCount(1);
-  await expect(livro.locator(".fin-table > div")).toContainText("Anuidade do CRQ");
-  await expect(livro.locator(".fin-valor")).toHaveText(reais("450,00"));
+  await expect(fonte.locator("td").nth(2)).toHaveText(reais("2.000,00")); // só o recebido; o de R$ 1.500 está a receber
+  await expect(fonte.locator("td").nth(3)).toHaveText(reais("30,00"));
+  const livro = page.locator("section.fin-tabela-bloco", { has: page.getByRole("heading", { name: "Livro-caixa" }) });
+  await expect(livro.locator("tbody tr")).toHaveCount(1);
+  await expect(livro.locator("tbody tr")).toContainText("Anuidade do CRQ");
+  await expect(livro.locator("tbody td.num")).toHaveText(reais("450,00"));
 
   const baixouCsv = page.waitForEvent("download");
   await page.getByRole("button", { name: "Planilha" }).click();
@@ -312,41 +407,41 @@ test("o resumo do IR lista a empresa com o IR retido e o livro-caixa; planilha e
   await expect(page.getByText("Não consegui gerar o guia em PDF.")).toHaveCount(0);
 });
 
-test("os lançamentos e os totais continuam iguais depois de recarregar", async () => {
+test("os lançamentos e o resumo continuam iguais depois de recarregar", async () => {
   await page.reload();
   await expect(page.locator(".loading-strip")).toHaveCount(0);
-  await expect(page.locator(".fin-table > div")).toHaveCount(3);
-  await expect(card(page, "Recebido no mês").locator("strong")).toHaveText(reais("2.800,00"));
+  await expect(page.locator(".ext-linha")).toHaveCount(3);
+  await expect(card(page, "Recebido").locator("strong")).toHaveText(reais("2.800,00"));
   await expect(card(page, "A receber").locator("strong")).toHaveText(reais("1.500,00"));
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("0,00"));
   await aba(page, "Despesas").click();
-  await expect(page.locator(".fin-table > div")).toHaveCount(2);
+  await expect(page.locator(".ext-linha")).toHaveCount(2);
 });
 
-test("excluir pede confirmação: cancelar mantém; confirmar apaga do banco e o comprovante do storage", async () => {
-  // Cancelar a confirmação não apaga
-  page.removeAllListeners("dialog");
-  page.once("dialog", (d) => void d.dismiss());
+test("excluir pede confirmação: voltar mantém; confirmar apaga do banco e o comprovante do storage", async () => {
+  // Voltar na confirmação não apaga
   await acaoDoMenu(page, ANUIDADE, "Excluir");
+  await confirmarNoSistema(page, "Excluir", { titulo: "Excluir lançamento?", voltar: true });
   await expect(linha(page, ANUIDADE)).toHaveCount(1);
   expect((await lancamentos()).some((x) => x.description === ANUIDADE)).toBe(true);
-  page.on("dialog", (d) => void d.accept());
 
   const caminho = (await lancamentos()).find((x) => x.description === ANUIDADE)!.receipt_path as string;
   await acaoDoMenu(page, ANUIDADE, "Excluir");
+  await confirmarNoSistema(page, "Excluir", { titulo: "Excluir lançamento?" });
   await expect(aviso(page)).toContainText("Lançamento excluído.");
   await expect(linha(page, ANUIDADE)).toHaveCount(0);
-  await expect(card(page, "Despesas no mês").locator("strong")).toHaveText(reais("120,00"));
-  await expect(card(page, "Dedutíveis no ano").locator("strong")).toHaveText(reais("0,00"));
+  await expect(card(page, "Pagas no período").locator("strong")).toHaveText(reais("120,00"));
+  await expect(card(page, "Dedutíveis").locator("strong")).toHaveText(reais("0,00"));
   expect((await lancamentos()).some((x) => x.description === ANUIDADE)).toBe(false);
   const { data: arquivos } = await db.storage.from("financeiro").list(esc.userId);
   expect((arquivos ?? []).map((o) => `${esc.userId}/${o.name}`)).not.toContain(caminho);
 
-  // Excluir o honorário em aberto zera o A receber
+  // Excluir o honorário a receber zera o A receber
   await aba(page, "Honorários").click();
-  await acaoDoMenu(page, `${ALFA} ${dataBr(emDias(10))}`, "Excluir");
+  await acaoDaLinha(page, `Honorários mensais ${marca}`, "Excluir");
+  await confirmarNoSistema(page, "Excluir", { titulo: "Excluir lançamento?" });
   await expect(aviso(page)).toContainText("Lançamento excluído.");
   await expect(card(page, "A receber").locator("strong")).toHaveText(reais("0,00"));
-  await expect(page.locator(".fin-table > div")).toHaveCount(2);
+  await expect(page.locator(".ext-linha")).toHaveCount(2);
   expect(await lancamentos()).toHaveLength(3);
 });

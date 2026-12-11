@@ -5,7 +5,7 @@ import { Bell, BookOpen, Building2, FileText, Briefcase, LayoutDashboard, Search
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { paginasDoPapel, ehQuimico, type Papel } from "../lib/papeis";
-import { formatarDocumento, nomeCliente, progresso, ROTULO_RECORRENTE, ROTULO_SITUACAO, situacao } from "../lib/portal";
+import { formatarDocumento, nomeCliente, progresso, ROTULO_STATUS, statusDaRt, statusServico } from "../lib/portal";
 import { abrirFicha } from "../lib/rotas";
 import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 
@@ -130,11 +130,11 @@ export function BuscaGeral({ papel, tenantId, rts, actions, alerts, clientes = [
         busca: `${c.nome} ${c.atividade ?? ""} ${c.contatoNome ?? ""} ${c.documento ?? ""}`, pagina: "clientes" as const, ficha: { pagina: "clientes" as const, id: c.id },
       })),
       ...projetos.map((p) => ({
-        grupo: "Serviços" as const, titulo: p.titulo, detalhe: `${nomeCliente(porId.get(p.clienteId))} · ${p.recorrente ? ROTULO_RECORRENTE[p.status] : ROTULO_SITUACAO[situacao(p)]}${p.etapas.length ? ` · ${progresso(p.etapas)}%` : ""}`,
+        grupo: "Serviços" as const, titulo: p.titulo, detalhe: `${nomeCliente(porId.get(p.clienteId))} · ${ROTULO_STATUS[statusServico(p)]}${p.etapas.length ? ` · ${progresso(p.etapas)}%` : ""}`,
         busca: p.etapas.map((e) => `${e.nome} ${e.motivoTrava ?? ""}`).join(" "), pagina: "servicos" as const, ficha: { pagina: "servicos" as const, id: p.id },
       })),
       // A RT é um serviço: abre a ficha do serviço dela (o tipo vem no detalhe)
-      ...rts.map((rt) => ({ grupo: "Serviços" as const, titulo: rt.empresa, detalhe: `Responsabilidade técnica · ${rt.documento} ${rt.numero} · ${rt.status} · CNPJ ${rt.cnpj}`, busca: `${rt.razaoSocial ?? ""} ${rt.cidade ?? ""} ${rt.uf ?? ""} ${rt.regional} responsabilidade tecnica rt`, pagina: "servicos" as const, ...(rt.servicoId ? { ficha: { pagina: "servicos" as const, id: rt.servicoId } } : { termo: rt.empresa }) })),
+      ...rts.map((rt) => ({ grupo: "Serviços" as const, titulo: rt.empresa, detalhe: `Responsabilidade técnica · ${rt.documento} ${rt.numero} · ${ROTULO_STATUS[statusDaRt(rt)]} · CNPJ ${rt.cnpj}`, busca: `${rt.razaoSocial ?? ""} ${rt.cidade ?? ""} ${rt.uf ?? ""} ${rt.regional} responsabilidade tecnica rt`, pagina: "servicos" as const, ...(rt.servicoId ? { ficha: { pagina: "servicos" as const, id: rt.servicoId } } : { termo: rt.empresa }) })),
       ...actions.map((a) => ({ grupo: "Diário técnico" as const, titulo: `${a.company}: ${a.category}`, detalhe: a.description.length > 90 ? `${a.description.slice(0, 87)}...` : a.description, busca: a.description, pagina: "acoes" as const, termo: a.company })),
       ...alerts.map((a) => ({ grupo: "Alertas" as const, titulo: a.title, detalhe: a.text, busca: "", pagina: "alertas" as const })),
     ];

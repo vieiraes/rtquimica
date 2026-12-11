@@ -1,5 +1,6 @@
 // Gera as capturas da Central de ajuda (public/ajuda/<tela>.webp) com os dados do seed local.
-// Uso: npm run ajuda:telas   (app local em http://localhost:5308, pelo portal da infraestrutura-local; outro endereço: AJUDA_BASE_URL)
+// Uso: npm run ajuda:telas   (app local em http://localhost:5308, pelo portal da infraestrutura-local; outro endereço: AJUDA_BASE_URL,
+// ex.: AJUDA_BASE_URL=http://localhost:5173 node scripts/ajuda-telas.mjs)
 // Só abre telas e janelas, sem salvar nada. Roda só contra o Supabase local. Depois de mudar uma tela, rode de novo.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -95,6 +96,11 @@ try {
 
   // Serviços: lista única; a RT é um serviço e o cadastro dela passa pelo "Novo serviço"
   await ir(page, "/servicos"); await capturar(page, "servicos-lista");
+  // Quadro de serviços: colunas A iniciar, Em andamento, Travado e Concluído, com os recorrentes incluídos
+  await ir(page, "/servicos?visao=quadro");
+  await page.getByRole("region", { name: "Quadro de serviços" }).waitFor();
+  await page.locator(".chip-incluir").click(); await capturar(page, "servicos-quadro");
+  await ir(page, "/servicos");
   await page.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
   await page.getByRole("dialog").getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Responsabilidade técnica (RT)" });
   await capturar(page, "novo-servico");
@@ -109,6 +115,12 @@ try {
   await page.locator(".pq-linha").first().locator("button.pq-nome").click();
   await page.getByRole("article", { name: "Comunicação ao CRQ" }).waitFor(); await capturar(page, "servico-rt-ficha");
   await rolarAte(page, page.getByRole("region", { name: "Conformidade" })); await capturar(page, "conformidade");
+
+  // Clientes: lista e funil de prospecção (a forma de ver fica guardada na aba; volta para Lista no fim)
+  await ir(page, "/clientes"); await capturar(page, "clientes-lista");
+  await page.getByRole("tablist", { name: "Forma de ver os clientes" }).getByRole("tab", { name: "Funil" }).click();
+  await page.getByRole("region", { name: "Funil de prospecção" }).waitFor(); await capturar(page, "funil");
+  await page.getByRole("tablist", { name: "Forma de ver os clientes" }).getByRole("tab", { name: "Lista" }).click();
 
   // Prospecção e proposta comercial: empresa do seed em prospecção (Limpa Bem) e a proposta de AFE dela
   await ir(page, "/clientes");
@@ -131,7 +143,8 @@ try {
   await ir(page, "/financeiro"); await capturar(page, "financeiro");
   await page.getByRole("button", { name: "Novo honorário" }).click(); await capturar(page, "financeiro-novo");
   await ir(page, "/financeiro");
-  await page.getByRole("tab", { name: "Carnê-leão" }).click(); await capturar(page, "financeiro-ir");
+  await page.getByRole("tab", { name: "Carnê-leão" }).click(); await capturar(page, "financeiro-carne");
+  await page.getByRole("tab", { name: "Imposto de renda" }).click(); await capturar(page, "financeiro-ir");
   await ir(page, "/configuracoes"); await capturar(page, "perfil");
   await ir(page, "/equipe"); await capturar(page, "equipe");
   await ir(page, "/assinatura"); await capturar(page, "assinatura");

@@ -1,0 +1,95 @@
+/* Clientes: lista (docs/UIUX.md §3.1) e Funil de prospecção (§2.1). Usa os tokens de src/styles.css. */
+
+/* Barra: busca, visão e ação na primeira linha; os chips de status embaixo, em uma faixa que rola no celular */
+.cl-barra { flex-wrap: wrap; }
+.cl-barra .search-field { order: 1; flex: 1 1 240px; }
+.cl-barra .alternancia-visao { order: 2; }
+.toolbar.cl-barra > .button { order: 3; display: inline-flex; }
+.cl-barra .filter-tabs { order: 4; flex: 1 0 100%; margin: 0; overflow-x: auto; }
+.cl-barra .filter-tabs button { flex: none; white-space: nowrap; }
+
+/* Lista: Cliente | Status | Serviços | Recorrente /mês | Contato (só em tela larga) | ⋮ */
+.cl-tabela .pq-cabeca, .cl-tabela .pq-linha { grid-template-columns: minmax(0, 2fr) 136px minmax(0, 1.1fr) 140px 40px; column-gap: 14px; }
+.cl-tabela .pq-linha { min-height: 64px; }
+.cl-tabela .pq-linha:hover { background: var(--surface-2); }
+.cl-tabela .pq-nome { align-items: center; }
+.cl-tabela .pq-nome > span { min-width: 0; display: flex; flex-direction: column; }
+.cl-tabela .pq-nome b { font-weight: 600; white-space: nowrap; }
+.cl-contato { display: none !important; }
+.cl-tabela .pq-cabeca .cl-num { white-space: nowrap; }
+.cl-num { align-items: flex-end !important; text-align: right; font-variant-numeric: tabular-nums; }
+.cl-recorrente { font-weight: 700; color: var(--heading); }
+.cl-marcas { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.cl-marcas > span + span::before { content: "·"; margin-right: 6px; color: var(--muted); }
+.cl-alerta { color: var(--amber); font-weight: 700; }
+.cl-fraco { color: var(--muted); }
+.cl-contato .contato-copiavel { min-width: 0; }
+.cl-contato .link-whatsapp { font-size: 14px; }
+
+@media (min-width: 1180px) {
+  .cl-tabela .pq-cabeca, .cl-tabela .pq-linha { grid-template-columns: minmax(0, 2fr) 136px minmax(0, 1.1fr) 140px minmax(0, 1.5fr) 40px; }
+  .cl-contato { display: flex !important; }
+}
+
+/* Celular: linha-cartão sem rótulos. Nome e ⋮; documento · cidade; status e serviços; contato */
+@media (max-width: 819px) {
+  .toolbar.cl-barra > .button { flex: 1 1 140px; justify-content: center; white-space: nowrap; }
+  .cl-tabela .pq-linha { padding: 12px 16px; grid-template-columns: auto minmax(0, 1fr) 40px; row-gap: 6px; align-items: center; }
+  .cl-tabela .pq-linha > .pq-nome { grid-column: 1 / 3; grid-row: 1; }
+  .cl-tabela .pq-linha > .pq-nome b { white-space: normal; }
+  .cl-tabela .pq-linha > .menu-acoes { grid-column: 3; grid-row: 1; }
+  .cl-tabela .pq-linha > span[role=cell] { padding-left: 0; }
+  .cl-tabela .pq-linha > span[role=cell]::before { content: none; }
+  .cl-tabela .pq-linha > .cl-status { grid-column: 1; grid-row: 2; }
+  .cl-tabela .pq-linha > .cl-servicos { grid-column: 2 / 4; grid-row: 2; }
+  .cl-tabela .pq-linha > .cl-recorrente { display: none; }
+  .cl-tabela .pq-linha > .cl-contato { grid-column: 1 / -1; grid-row: 3; display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .cl-tabela .pq-linha > .cl-contato.vazio { display: none !important; }
+}
+
+/* Funil */
+.funil { padding: 12px; }
+.funil-topo { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.funil-topo .menu-acoes { flex: none; }
+.funil-topo .menu-acoes .icon-button { width: 28px; height: 28px; }
+.funil-nome { flex: 1; min-width: 0; padding: 0; background: none; border: 0; color: var(--heading); font: inherit; font-weight: 600; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.funil-nome:hover { color: var(--primary-2); text-decoration: underline; }
+.funil-marca { flex: none; padding: 1px 6px; color: var(--primary); background: var(--blue-soft); border-radius: 6px; font-size: 13px; font-weight: 700; }
+.funil-servico { margin: 0; padding: 0; background: none; border: 0; color: var(--muted); font: inherit; font-size: 14px; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+button.funil-servico:hover { color: var(--primary-2); text-decoration: underline; }
+.funil-servico.texto { cursor: default; }
+.funil-base { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 14px; }
+.funil-valor { color: var(--heading); font-weight: 700; font-variant-numeric: tabular-nums; }
+.funil-prazo { color: var(--muted); text-align: right; }
+.funil-prazo.perto { color: var(--amber); font-weight: 700; }
+.funil-prazo.vencida { color: var(--red); font-weight: 700; }
+.funil-motivo { margin: 0; display: flex; align-items: flex-start; gap: 4px; color: var(--muted); font-size: 13px; line-height: 1.35; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.funil-motivo svg { vertical-align: -2px; margin-right: 2px; }
+.funil-total { display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; }
+
+@media (max-width: 819px) {
+  .funil { padding: 10px 0; }
+  .funil-topo .menu-acoes .icon-button { width: 36px; height: 36px; }
+}
+@media (pointer: coarse) {
+  .funil-topo .menu-acoes .icon-button { width: 36px; height: 36px; }
+}
+
+/* Logo ou foto do cliente (src/components/logo-cliente.tsx) */
+.logo-cliente { flex: none; display: grid; place-items: center; object-fit: contain; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+.logo-cliente.lista { width: 32px; height: 32px; padding: 2px; }
+.logo-cliente.ficha { width: 64px; height: 64px; padding: 4px; border-radius: 12px; }
+.logo-cliente.sem-imagem { color: var(--primary); background: var(--blue-soft); border-color: transparent; font-family: "Manrope", sans-serif; font-weight: 800; font-size: 20px; }
+.logo-cliente.lista.sem-imagem { font-size: 12px; }
+.pq-linha .pq-nome { display: flex; align-items: center; gap: 10px; }
+.logo-da-ficha { position: relative; flex: none; padding: 0; background: none; border: 0; border-radius: 12px; cursor: pointer; }
+.logo-da-ficha-trocar { position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; display: grid; place-items: center; color: var(--primary); background: var(--surface); border: 1px solid var(--border); border-radius: 50%; }
+.logo-da-ficha:hover .logo-cliente, .logo-da-ficha:focus-visible .logo-cliente { border-color: var(--primary-2); }
+.logo-da-ficha.enviando { opacity: .5; cursor: progress; }
+.campo-logo { margin: 4px 0 14px; }
+.campo-logo-rotulo { display: block; margin-bottom: 6px; font-weight: 700; font-size: 15px; }
+.campo-logo-rotulo small { color: var(--muted); font-weight: 500; }
+.campo-logo-linha { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.campo-logo-linha img, .campo-logo-vazio { width: 56px; height: 56px; object-fit: contain; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.campo-logo-vazio { display: grid; place-items: center; color: var(--muted); background: var(--surface-2); }
+.campo-logo-linha .button { cursor: pointer; }

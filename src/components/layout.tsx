@@ -5,7 +5,6 @@ import {
   Briefcase,
   CreditCard,
   FileText,
-  Home,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -16,14 +15,12 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, LifeBuoy, MessageSquareText } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, LifeBuoy, MessageSquareText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Brand, VersaoSistema } from "./primitives";
-import { ehQuimico, PAGINAS_DE_SERVICOS, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
+import { ehQuimico, PAGINAS_DE_SERVICOS, paginasDoPapel, type Papel } from "../lib/papeis";
 import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
-import { topicoDaPagina } from "../lib/ajuda/busca";
-import { TOPICOS } from "../lib/ajuda";
 
 const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "plataforma", label: "Clientes e contas", icon: UsersRound },
@@ -31,7 +28,6 @@ const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "clientes", label: "Clientes", icon: Building2 },
   { id: "servicos", label: "Serviços", icon: Briefcase },
   { id: "acoes", label: "Diário técnico", icon: BookOpen },
-  { id: "pops", label: "Biblioteca de POPs", icon: FileText },
   { id: "financeiro", label: "Financeiro", icon: Wallet },
 ];
 // Ficam no menu do nome (canto superior direito), não no menu lateral
@@ -41,25 +37,24 @@ const navConta: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "assinatura", label: "Assinatura", icon: CreditCard },
 ];
 
-const GRUPO: Record<Papel, string> = { superadmin: "PLATAFORMA", tenant_admin: "GESTÃO", tenant_member: "GESTÃO", tenant_external_client: "CONTA" };
-
-const pageTitles: Record<Page, { eyebrow: string; title: string; description: string }> = {
-  dashboard: { eyebrow: "", title: "", description: "Aqui está o panorama do seu trabalho: os serviços de cada cliente e o dinheiro de cada frente." },
-  clientes: { eyebrow: "", title: "Clientes", description: "Empresas e pessoas que você atende, com os serviços, os documentos e a IA de cada uma." },
-  servicos: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
-  projetos: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
-  rts: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
-  alertas: { eyebrow: "", title: "Alertas e notificações", description: "Priorize prazos críticos e mantenha as empresas regulares." },
-  acoes: { eyebrow: "", title: "Diário técnico", description: "Documente orientações, visitas, análises e evidências." },
-  checklist: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
-  pops: { eyebrow: "", title: "Biblioteca de POPs", description: "Parta de procedimentos estruturados e adapte à sua operação." },
-  radar: { eyebrow: "", title: "Radar regulatório", description: "Novidades do CFQ, do CRQ, do CONAMA, do MMA e do Ibama num lugar só." },
-  assinatura: { eyebrow: "", title: "Assinatura", description: "Situação do plano do escritório e pagamento." },
-  financeiro: { eyebrow: "", title: "Financeiro", description: "Honorários, despesas dedutíveis, carnê-leão e o resumo para o imposto de renda." },
-  plataforma: { eyebrow: "", title: "Clientes e contas", description: "Seus clientes (escritórios e químicos independentes), assinaturas e logins." },
-  equipe: { eyebrow: "", title: "Equipe", description: "Pessoas com acesso ao workspace do escritório." },
-  perfil: { eyebrow: "", title: "Perfil e configurações", description: "Seus dados e preferências." },
-  ajuda: { eyebrow: "", title: "Central de ajuda", description: "Passo a passo de cada tela, com exemplos. Comece por \"Primeiros passos\" se é a sua primeira vez." },
+// Título de cada página. Sem descrição embaixo nem breadcrumb (docs/UIUX.md §3.0): a ajuda fica no menu do nome.
+const TITULO: Record<Page, string> = {
+  dashboard: "",
+  clientes: "Clientes",
+  servicos: "Serviços",
+  projetos: "Serviços",
+  rts: "Serviços",
+  alertas: "Alertas e notificações",
+  acoes: "Diário técnico",
+  checklist: "Serviços",
+  pops: "Biblioteca de POPs",
+  radar: "Radar regulatório",
+  assinatura: "Assinatura",
+  financeiro: "Financeiro",
+  plataforma: "Clientes e contas",
+  equipe: "Equipe",
+  perfil: "Perfil e configurações",
+  ajuda: "Central de ajuda",
 };
 
 function saudacao(nome: string) {
@@ -67,11 +62,6 @@ function saudacao(nome: string) {
   const periodo = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
   return `${periodo}, ${nome.split(" ")[0]}`;
 }
-
-const hoje = () => {
-  const texto = new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" });
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-};
 
 export function Sidebar({
   page,
@@ -94,6 +84,10 @@ export function Sidebar({
   restringir?: Page[];
 }) {
   const permitidas = paginasDoPapel(papel).filter((p) => !restringir || restringir.includes(p));
+  const temConsulta = permitidas.includes("radar") || permitidas.includes("pops");
+  // Recolhido por padrão; abre sozinho quando a página aberta é do grupo
+  const [consultaAberta, setConsultaAberta] = useState(page === "radar" || page === "pops");
+  useEffect(() => { if (page === "radar" || page === "pops") setConsultaAberta(true); }, [page]);
   const item = ({ id, label, icon: Icon }: (typeof nav)[number]) => (
     <button key={id} className={page === id || (id === "servicos" && PAGINAS_DE_SERVICOS.includes(page)) ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
@@ -106,24 +100,42 @@ export function Sidebar({
       {open && <button className="sidebar-backdrop" onClick={onClose} aria-label="Fechar menu" />}
       <aside className={`sidebar ${open ? "open" : ""}`}>
         <div className="sidebar-brand"><Brand /><button className="mobile-close" onClick={onClose} aria-label="Fechar menu"><X size={20} /></button></div>
-        {permitidas.includes("radar") && (
-          <button className={`radar-destaque ${page === "radar" ? "active" : ""} ${radarNovas > 0 ? "tem-novidade" : ""}`} onClick={() => onNavigate("radar")}>
-            <span className="radar-destaque-icone"><Radar size={19} />{radarNovas > 0 && <i />}</span>
-            <span>
-              <small>Leitura do dia</small>
-              <b>Radar regulatório</b>
-              <em>{radarNovas > 0 ? `${radarNovas > 99 ? "99+" : radarNovas} ${radarNovas === 1 ? "novidade para ler" : "novidades para ler"}` : "Tudo lido por hoje"}</em>
-            </span>
-          </button>
-        )}
         <nav className="nav-list">
-          <small>{GRUPO[papel ?? "tenant_member"]}</small>
           {nav.filter((n) => permitidas.includes(n.id)).map(item)}
         </nav>
-        {permitidas.includes("ajuda") && (
-          <nav className="nav-list nav-ajuda" aria-label="Ajuda">
-            <button className={page === "ajuda" ? "active" : ""} onClick={() => onNavigate("ajuda")}><LifeBuoy size={19} /><span>Central de ajuda</span></button>
-          </nav>
+        {temConsulta && (
+          // Radar e Biblioteca de POPs são material de consulta, não áreas de trabalho: ficam num grupo recolhido
+          <div className={`menu-consulta ${consultaAberta ? "aberta" : ""}`}>
+            <button type="button" className="menu-consulta-botao" onClick={() => setConsultaAberta((v) => !v)} aria-expanded={consultaAberta} aria-controls="menu-consulta-itens">
+              <span>Consulta</span>
+              {!consultaAberta && radarNovas > 0 && <b className="menu-consulta-novas" title="Novidades do Radar regulatório para ler">{radarNovas > 99 ? "99+" : radarNovas}</b>}
+              <ChevronDown size={16} className="menu-consulta-seta" />
+            </button>
+            {consultaAberta && (
+              <div id="menu-consulta-itens">
+            {permitidas.includes("radar") && (
+              <button className={`radar-destaque ${page === "radar" ? "active" : ""} ${radarNovas > 0 ? "tem-novidade" : ""}`} onClick={() => onNavigate("radar")}>
+                <span className="radar-destaque-icone"><Radar size={19} />{radarNovas > 0 && <i />}</span>
+                <span>
+                  <small>Leitura do dia</small>
+                  <b>Radar regulatório</b>
+                  <em>{radarNovas > 0 ? `${radarNovas > 99 ? "99+" : radarNovas} ${radarNovas === 1 ? "novidade para ler" : "novidades para ler"}` : "Tudo lido por hoje"}</em>
+                </span>
+              </button>
+            )}
+            {permitidas.includes("pops") && (
+              <button className={`radar-destaque pops-destaque ${page === "pops" ? "active" : ""}`} onClick={() => onNavigate("pops")}>
+                <span className="radar-destaque-icone"><FileText size={19} /></span>
+                <span>
+                  <small>Consulta</small>
+                  <b>Biblioteca de POPs</b>
+                  <em>Modelos prontos</em>
+                </span>
+              </button>
+            )}
+              </div>
+            )}
+          </div>
         )}
         <VersaoSistema className="no-menu" />
       </aside>
@@ -183,42 +195,22 @@ export function Header({
       <button className="icon-button menu-button" onClick={onMenu} aria-label="Abrir menu"><Menu size={21} /></button>
       <BuscaGeral papel={papel} tenantId={tenantId} rts={rts} actions={actions} alerts={alerts} clientes={clientes} projetos={projetos} onAbrir={onBuscaAbrir} />
       <div className="topbar-actions">
-        {permitidas.includes("ajuda") && <button className="icon-button botao-ajuda" onClick={onAjuda} aria-label="Ajuda" title="Ajuda: como usar esta tela"><CircleHelp size={19} /></button>}
         {quimico && <SinoAlertas alerts={alerts} onMarkRead={onMarkRead} onVerTodos={onAlerts} />}
-        <MenuConta name={name} subtitle={subtitle} email={email} initials={initials} foto={foto} itens={itensConta} onNavigate={onNavigate} onLogout={onLogout} />
+        <MenuConta name={name} subtitle={subtitle} email={email} initials={initials} foto={foto} itens={itensConta} onNavigate={onNavigate} onAjuda={permitidas.includes("ajuda") ? onAjuda : undefined} onLogout={onLogout} />
       </div>
     </header>
   );
 }
 
-const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório", ajuda: "Central de ajuda", rts: "Serviços", projetos: "Serviços", checklist: "Serviços" };
-const rotuloDa = (page: Page) => [...nav, ...navConta].find((n) => n.id === page)?.label ?? ROTULO[page] ?? pageTitles[page].title;
-
-/** Início › seção › página. "Início" leva à página inicial do papel (Dashboard ou Clientes e contas). */
-function Breadcrumb({ page, papel, onNavigate }: { page: Page; papel: Papel | null; onNavigate: (page: Page) => void }) {
-  const inicio = paginaInicial(papel);
-  const secao = navConta.some((n) => n.id === page) ? "Conta" : GRUPO[papel ?? "tenant_member"].charAt(0) + GRUPO[papel ?? "tenant_member"].slice(1).toLowerCase();
-  return (
-    <nav className="breadcrumb" aria-label="Você está em">
-      <ol>
-        <li>{page === inicio ? <span aria-current="page"><Home size={14} /> {rotuloDa(inicio)}</span> : <button onClick={() => onNavigate(inicio)}><Home size={14} /> {rotuloDa(inicio)}</button>}</li>
-        {page !== inicio && <li><span>{secao}</span></li>}
-        {page !== inicio && <li><span aria-current="page">{rotuloDa(page)}</span></li>}
-      </ol>
-    </nav>
-  );
-}
-
-export function PageHeading({ page, name, papel, onNavigate, onPrimary, onAjuda }: { page: Page; name: string; papel: Papel | null; onNavigate: (page: Page) => void; onPrimary: () => void; onAjuda?: (topico: string) => void }) {
-  const meta = page === "dashboard"
-    ? { ...pageTitles.dashboard, eyebrow: hoje(), title: saudacao(name) }
-    : pageTitles[page];
+export function PageHeading({ page, name, onPrimary }: { page: Page; name: string; onPrimary: () => void }) {
+  const titulo = page === "dashboard" ? saudacao(name) : TITULO[page];
   const hasPrimary = page === "acoes" || page === "servicos" || page === "projetos" || page === "rts" || page === "checklist";
-  const topicoAjuda = paginasDoPapel(papel).includes("ajuda") ? topicoDaPagina(TOPICOS, page, papel) : null;
   return (
     <div className="page-heading">
-      <div><Breadcrumb page={page} papel={papel} onNavigate={onNavigate} />{page === "dashboard" && <span className="eyebrow">{meta.eyebrow}</span>}<h1>{meta.title}</h1><p>{meta.description}</p>{onAjuda && topicoAjuda && <button className="como-usar-tela" onClick={() => onAjuda(topicoAjuda)}><CircleHelp size={16} /> Como usar esta tela</button>}</div>
-      {hasPrimary && <button className="button primary" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Novo serviço"}</button>}
+      <h1>{titulo}</h1>
+      <div className="page-heading-acoes" id="acoes-da-pagina">
+        {hasPrimary && <button className="button primary heading-primaria" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Novo serviço"}</button>}
+      </div>
     </div>
   );
 }
@@ -265,8 +257,8 @@ function SinoAlertas({ alerts, onMarkRead, onVerTodos }: { alerts: Alert[]; onMa
   );
 }
 
-/** Clique no nome (canto superior direito): menu com o perfil e o Sair. */
-function MenuConta({ name, subtitle, email, initials, foto, itens, onNavigate, onLogout }: { name: string; subtitle: string; email: string; initials: string; foto: string | null; itens: typeof navConta; onNavigate: (page: Page) => void; onLogout: () => void }) {
+/** Clique no nome (canto superior direito): menu com o perfil, a Central de ajuda e o Sair. */
+function MenuConta({ name, subtitle, email, initials, foto, itens, onNavigate, onAjuda, onLogout }: { name: string; subtitle: string; email: string; initials: string; foto: string | null; itens: typeof navConta; onNavigate: (page: Page) => void; onAjuda?: () => void; onLogout: () => void }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useFechaAoClicarFora(aberto, () => setAberto(false));
   return (
@@ -280,6 +272,7 @@ function MenuConta({ name, subtitle, email, initials, foto, itens, onNavigate, o
         <div className="menu-conta-painel" role="menu">
           <div className="menu-conta-quem"><Avatar foto={foto} iniciais={initials} /><span><b>{name}</b><small>{email}</small></span></div>
           {itens.map(({ id, label, icon: Icon }) => <button key={id} role="menuitem" onClick={() => { setAberto(false); onNavigate(id); }}><Icon size={17} /> {label}</button>)}
+          {onAjuda && <button role="menuitem" onClick={() => { setAberto(false); onAjuda(); }}><LifeBuoy size={17} /> Central de ajuda</button>}
           <button role="menuitem" className="logout" onClick={() => { setAberto(false); onLogout(); }}><LogOut size={17} /> Sair da conta</button>
         </div>
       )}

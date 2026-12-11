@@ -5,6 +5,7 @@ import { abrirDocumento, enviarDocumento, listarDocumentos, removerDocumento } f
 import { isSupabaseConfigured } from "../lib/supabase";
 import { Empty, MenuAcoes } from "./primitives";
 import type { DocumentoCliente } from "../types";
+import { confirmar } from "./confirmar";
 
 const tamanho = (b: number | null) => (b == null ? "" : b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`);
 
@@ -45,7 +46,7 @@ export function DocumentosCliente({ tenantId, userId, clienteId, projetoId = nul
   };
 
   const remover = async (doc: DocumentoCliente) => {
-    if (!window.confirm(`Remover ${doc.nome}? O arquivo é apagado.`)) return;
+    if (!(await confirmar({ titulo: `Remover ${doc.nome}?`, texto: "O arquivo é apagado.", acao: "Remover", perigo: true }))) return;
     try {
       await removerDocumento(doc);
       setDocs((atual) => atual.filter((d) => d.id !== doc.id));

@@ -2,7 +2,7 @@
 // no primeiro login, edição na ficha e na conta, pausa e reativação, arquivamento e restauração, exclusão lógica da
 // conta, nova senha temporária e, no fim, exclusão definitiva. O cliente criado aqui é apagado no fim (ou no afterAll).
 import { expect, test, type Page } from "@playwright/test";
-import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN, supabaseLocal } from "./ajuda";
+import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, confirmarNoSistema, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN, supabaseLocal } from "./ajuda";
 
 const marca = Date.now().toString(36);
 const emailTitular = `e2e-titular-${marca}@rtquimico.local`;
@@ -101,7 +101,7 @@ test("superadmin edita o cliente na ficha e o nome da conta do titular", async (
 
   nomeEscritorio = `${nomeEscritorio} Ltda`;
   await ficha.getByLabel("Nome do escritório").fill(nomeEscritorio);
-  await ficha.getByLabel("Situação da assinatura").selectOption("active");
+  await ficha.getByLabel("Status da assinatura").selectOption("active");
   await ficha.getByLabel("Pago até").fill("2030-01-31");
   await ficha.getByRole("button", { name: "Salvar dados" }).click();
   await expect(aviso(gestao)).toContainText("Dados do cliente salvos.");
@@ -120,6 +120,7 @@ test("superadmin edita o cliente na ficha e o nome da conta do titular", async (
 test("pausar a assinatura deixa o titular só com Assinatura e Configurações; reativar devolve o painel", async () => {
   await abaDaGestao(gestao, "Clientes");
   await acaoDoMenu(gestao, nomeEscritorio, "Pausar assinatura");
+  await confirmarNoSistema(gestao, "Pausar assinatura");
   await expect(aviso(gestao)).toContainText(`Assinatura de ${nomeEscritorio} pausada.`);
   await filtrarClientes(gestao, "Pausados");
   await expect(painelClientes(gestao).locator(".clientes-table > div", { hasText: nomeEscritorio })).toContainText("Pausada");
@@ -141,6 +142,7 @@ test("pausar a assinatura deixa o titular só com Assinatura e Configurações; 
 test("arquivar o cliente bloqueia o login de todos; restaurar devolve o acesso", async () => {
   await abaDaGestao(gestao, "Clientes");
   await acaoDoMenu(gestao, nomeEscritorio, "Arquivar cliente");
+  await confirmarNoSistema(gestao, "Arquivar cliente");
   await expect(aviso(gestao)).toContainText(`${nomeEscritorio} arquivado.`);
   await expect(painelClientes(gestao).getByText(nomeEscritorio)).toHaveCount(0);
 
@@ -162,6 +164,7 @@ test("arquivar o cliente bloqueia o login de todos; restaurar devolve o acesso",
 test("excluir a conta do químico é soft delete: some da lista, perde o login e pode ser restaurada", async () => {
   await filtrarContas(gestao, "Químicos");
   await acaoDoMenu(gestao, nomeTitular, "Excluir conta");
+  await confirmarNoSistema(gestao, "Excluir conta");
   await expect(aviso(gestao)).toContainText(`Conta de ${nomeTitular} excluída.`);
   await expect(painelContas(gestao).getByText(nomeTitular, { exact: true })).toHaveCount(0);
 
@@ -198,6 +201,8 @@ test("excluir de vez só depois de arquivar e digitando o nome; o login some", a
   await gestao.keyboard.press("Escape");
 
   await acaoDoMenu(gestao, nomeEscritorio, "Arquivar cliente");
+
+  await confirmarNoSistema(gestao, "Arquivar cliente");
   await expect(aviso(gestao)).toContainText(`${nomeEscritorio} arquivado.`);
   await filtrarClientes(gestao, "Arquivados");
   await acaoDoMenu(gestao, nomeEscritorio, "Excluir de vez");

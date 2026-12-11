@@ -3,11 +3,11 @@
 // real (Brevo), então o link não chega a uma caixa que o teste leia. Para a pessoa entrar, o teste usa o caminho que o
 // produto oferece sem e-mail: a gestão do produto (superadmin) gera uma senha temporária em Clientes e contas, e a
 // pessoa troca na tela "Troque a senha temporária". Ela entra no escritório certo e vê só o menu do papel dela (sem
-// Equipe; Assinatura só com a situação). Quem muda o papel é a gestão do produto: a pessoa vira titular e passa a ver a
+// Equipe; Assinatura só com o status). Quem muda o papel é a gestão do produto: a pessoa vira titular e passa a ver a
 // Equipe, depois volta. Por fim o titular desativa o acesso (o login é recusado) e reativa. O escritório, a pessoa
 // convidada e a RT de apoio são apagados no fim (afterAll), mesmo se algum teste parar no meio.
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
+import { abaDaGestao, aceitarTermosSeAparecer, acaoDoMenu, aviso, confirmarNoSistema, entrar, novaPagina, preencherLogin, SENHA_SEED, SUPERADMIN } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 const marca = Date.now().toString(36);
@@ -148,7 +148,7 @@ test("a pessoa convidada recebe uma senha temporária da gestão, troca no prime
   await page.context().close();
 });
 
-test("quem é da equipe vê o menu do químico, mas não a Equipe; a Assinatura só mostra a situação", async ({ browser }) => {
+test("quem é da equipe vê o menu do químico, mas não a Equipe; a Assinatura só mostra o status", async ({ browser }) => {
   const page = await pagina(browser);
   await entrar(page, convidado.email);
   const sidebar = page.locator(".sidebar");
@@ -222,6 +222,7 @@ test("titular desativa o acesso: o login da pessoa é recusado; reativar devolve
   await titular.reload();
   await expect(linhaDa(titular, convidado.nome)).toBeVisible();
   await acaoDoMenu(titular, convidado.nome, "Desativar acesso");
+  await confirmarNoSistema(titular, "Desativar acesso");
   await expect(aviso(titular)).toContainText(`Acesso de ${convidado.nome} desativado.`);
   await expect(linhaDa(titular, convidado.nome)).toContainText("Acesso desativado");
   const db = await bancoComo(esc.email);

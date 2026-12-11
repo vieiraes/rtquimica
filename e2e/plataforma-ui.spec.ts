@@ -54,7 +54,7 @@ test.describe("desktop", () => {
     await semRolagemLateral(page);
   });
 
-  test("cada linha de cliente mostra titular, situação, tamanho e RTs", async () => {
+  test("cada linha de cliente mostra titular, status, tamanho e RTs", async () => {
     const linha = linhaCliente(page, MARIANA_ESCRITORIO);
     await expect(linha).toContainText("Mariana Tavares · mariana@rtquimico.local");
     // O seed dá 30 dias de pago a partir do reset: conforme a data, aparece em dia (verde) ou vencida (vermelho)
@@ -147,7 +147,7 @@ test.describe("desktop", () => {
       await expect(ficha.getByRole("heading", { name: secao })).toBeVisible();
     }
     await expect(ficha.getByLabel("Nome do escritório")).toHaveValue(MARIANA_ESCRITORIO);
-    await expect(ficha.getByLabel("Situação da assinatura")).toHaveValue("active");
+    await expect(ficha.getByLabel("Status da assinatura")).toHaveValue("active");
     await expect(ficha.getByLabel("Pago até")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
     await expect(ficha.locator(".ficha-lista").first()).toContainText("mariana@rtquimico.local");
     await expect(ficha.getByRole("button", { name: "Pausar assinatura" })).toBeVisible();

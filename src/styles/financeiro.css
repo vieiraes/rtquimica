@@ -1,0 +1,139 @@
+/* Financeiro (docs/UIUX.md §3.3, §4.4 e §4.5): abas, período, filtros, extrato agrupado por dia e tabelas do IR.
+   Só cores de :root (src/styles.css). Fonte mínima 13 px; números tabulares. */
+
+.financeiro .so-celular, .fin-novo .so-celular { display: none; }
+
+/* Abas + chip "Em atraso" + ação primária na mesma linha */
+.fin-linha-abas { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fin-abas { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--border); }
+.fin-abas::-webkit-scrollbar { display: none; }
+.fin-abas button { flex: none; height: 44px; padding: 0 16px; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font-size: 16px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.fin-abas button:hover { color: var(--heading); }
+.fin-abas button.ativa { color: var(--primary); border-bottom-color: var(--primary); }
+.fin-chip-atraso { flex: none; height: 32px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; color: var(--red); background: var(--red-soft); border: 1px solid transparent; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.fin-chip-atraso:hover { border-color: var(--red); }
+.fin-novo { flex: none; }
+
+.fin-periodo { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.fin-ir-botoes { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* Filtros: chips com contagem, select e busca */
+.fin-filtros { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fin-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.fin-chip { height: 36px; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.fin-chip b { color: var(--muted); font-variant-numeric: tabular-nums; }
+.fin-chip:hover { border-color: var(--field-border); }
+.fin-chip.ativo { color: var(--primary); background: var(--blue-soft); border-color: var(--primary-2); }
+.fin-chip.ativo b { color: var(--primary); }
+.fin-select { width: 190px; height: 36px; padding: 0 10px; color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: 8px; font-size: 14px; max-width: 100%; }
+.fin-busca { position: relative; margin-left: auto; width: 220px; }
+.fin-busca input { width: 100%; height: 36px; padding: 0 10px 0 32px; color: var(--text); background: var(--surface); border: 1px solid var(--field-border); border-radius: 8px; font-size: 14px; }
+.fin-busca-lupa { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.fin-busca .fin-busca-icone { display: none; }
+
+/* Barra do lote */
+.fin-lote { padding: 10px 14px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; background: var(--blue-soft); border: 1px solid var(--primary-2); border-radius: 10px; font-size: 15px; }
+.fin-lote > span { margin-right: auto; }
+.fin-lote .button { padding: 7px 14px; }
+
+/* Extrato */
+.ext-painel { overflow: clip; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; }
+.ext-colunas, .ext-linha { display: grid; align-items: center; gap: 12px; padding: 0 12px; }
+.ext-honor { grid-template-columns: 28px minmax(0, 1fr) 110px 190px 130px 40px; }
+.ext-desp { grid-template-columns: minmax(0, 1fr) 150px 40px 130px 40px; }
+.ext-colunas .ext-valor { font-size: 13px; font-weight: 700; }
+.ext-colunas { min-height: 40px; color: var(--muted); font-size: 13px; font-weight: 700; border-bottom: 1px solid var(--border); }
+.ext-dia-cab { position: sticky; top: 68px; z-index: 5; height: 36px; margin: 0; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); background: var(--surface-2); border-bottom: 1px solid var(--border); font-family: "DM Sans", sans-serif; font-size: 13px; font-weight: 700; }
+.ext-dia-cab b { font-variant-numeric: tabular-nums; }
+.ext-linha { min-height: 56px; border-bottom: 1px solid var(--border); cursor: pointer; }
+.ext-linha:hover { background: var(--surface-2); }
+.ext-linha.marcada { background: var(--blue-soft); }
+.ext-sel { display: flex; align-items: center; justify-content: center; }
+.ext-sel input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.ext-principal { min-width: 0; display: flex; flex-direction: column; }
+.ext-principal b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; color: var(--heading); }
+.ext-principal small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 14px; }
+.marca-pf { margin-left: 8px; padding: 1px 6px; color: var(--muted); background: var(--surface-2); border-radius: 4px; font-size: 13px; font-weight: 700; vertical-align: 1px; }
+.ext-origem { color: var(--muted); font-size: 14px; }
+.ext-status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ext-status small { color: var(--muted); font-size: 13px; white-space: nowrap; }
+.ext-valor { text-align: right; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ext-valor.atraso { color: var(--red); }
+.ext-clipe, .ext-menu { display: flex; align-items: center; justify-content: center; }
+.ext-clipe .icon-button { width: 36px; height: 36px; border-color: transparent; background: transparent; color: var(--muted); }
+.ext-clipe .icon-button:hover { color: var(--primary); background: var(--surface-2); }
+.ext-menu .icon-button { width: 36px; height: 36px; border-color: transparent; background: transparent; }
+.ext-rodape { padding: 14px 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; font-weight: 700; }
+.ext-rodape b { font-family: "Manrope", sans-serif; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ext-mais { padding: 0 12px 14px; display: flex; justify-content: center; }
+.ext-vazio { padding: 36px 16px; display: flex; flex-direction: column; align-items: center; gap: 14px; color: var(--muted); }
+.ext-vazio p { margin: 0; }
+
+/* Carnê-leão: demonstrativo em duas colunas */
+.fin-faixa { margin: 0; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: var(--text); background: var(--blue-soft); border-radius: 10px; font-size: 15px; }
+.fin-demo dl { margin: 0; }
+.fin-demo dl > div { padding: 13px 16px; display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--border); font-size: 16px; }
+.fin-demo dl > div:last-child { border-bottom: 0; }
+.fin-demo dt { color: var(--muted); }
+.fin-demo dd { margin: 0; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fin-demo .total { border-top: 2px solid var(--border); background: var(--surface-2); }
+.fin-demo .total dt { color: var(--heading); font-weight: 800; }
+.fin-demo .total dd { font-family: "Manrope", sans-serif; font-size: 20px; font-weight: 800; }
+.fin-detalhes { padding: 0 2px; color: var(--muted); font-size: 14px; }
+.fin-detalhes summary { padding: 6px 0; color: var(--primary); font-weight: 700; cursor: pointer; }
+.fin-detalhes p { margin: 6px 0 0; }
+
+/* Imposto de renda: três tabelas compactas */
+.fin-tabela-bloco { overflow-x: auto; }
+.fin-tabela-bloco h3 { position: sticky; left: 0; margin: 0 0 8px; font-size: 16px; color: var(--heading); }
+.fin-tabela { width: 100%; min-width: 480px; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); }
+.fin-tabela th, .fin-tabela td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 15px; }
+.fin-tabela th { color: var(--muted); background: var(--surface-2); font-size: 13px; font-weight: 700; }
+.fin-tabela .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-tabela tfoot td { border-bottom: 0; border-top: 2px solid var(--border); background: var(--surface-2); font-weight: 800; }
+.fin-tabela-vazio { margin: 0; padding: 14px 16px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); border-radius: 10px; font-size: 15px; }
+.fin-nota { margin: 0; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 720px) {
+  .financeiro .so-pc, .fin-novo .so-pc { display: none; }
+  .financeiro .so-celular, .fin-novo .so-celular { display: inline; }
+  .fin-novo { padding: 9px 14px; }
+
+  .fin-abas button { padding: 0 12px; font-size: 15px; }
+  .fin-periodo { gap: 10px; }
+  .fin-periodo > .seletor-periodo { flex: 1; }
+  .fin-ir-botoes { width: 100%; }
+  .fin-ir-botoes .button { flex: 1; }
+
+  /* Chips numa faixa que rola; busca atrás do ícone */
+  .fin-chips { flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .fin-chips::-webkit-scrollbar { display: none; }
+  .fin-select { flex: 1; width: auto; min-width: 0; height: 40px; }
+  .fin-busca { margin-left: 0; width: auto; }
+  .fin-busca .fin-busca-icone { display: grid; }
+  .fin-busca-lupa, .fin-busca input { display: none; }
+  .fin-busca.aberta { flex: 1 0 100%; width: 100%; }
+  .fin-busca.aberta .fin-busca-icone { display: none; }
+  .fin-busca.aberta .fin-busca-lupa { display: block; }
+  .fin-busca.aberta input { display: block; height: 40px; }
+
+  /* Lista plana: cliente e serviço à esquerda; valor e status à direita; ⋮ na ponta */
+  .ext-painel { border-left: 0; border-right: 0; border-radius: 0; }
+  .ext-colunas, .fin-lote, .ext-sel, .ext-origem { display: none; }
+  .ext-dia-cab { top: 56px; }
+  .ext-linha { min-height: 64px; padding: 6px 4px 6px 12px; gap: 4px 10px; }
+  .ext-honor { grid-template-columns: minmax(0, 1fr) auto 40px; grid-template-areas: "principal valor menu" "principal status menu"; }
+  .ext-honor .ext-principal { grid-area: principal; }
+  .ext-honor .ext-valor { grid-area: valor; }
+  .ext-honor .ext-status { grid-area: status; justify-content: flex-end; flex-wrap: wrap; }
+  .ext-honor .ext-menu { grid-area: menu; }
+  .ext-desp { grid-template-columns: minmax(0, 1fr) auto auto 40px; grid-template-areas: "principal clipe valor menu" "principal clipe status menu"; }
+  .ext-desp .ext-principal { grid-area: principal; }
+  .ext-desp .ext-clipe { grid-area: clipe; }
+  .ext-desp .ext-valor { grid-area: valor; }
+  .ext-desp .ext-status { grid-area: status; justify-content: flex-end; }
+  .ext-desp .ext-menu { grid-area: menu; }
+  .ext-clipe:empty { display: none; }
+  .ext-menu .icon-button, .ext-clipe .icon-button { width: 40px; height: 40px; }
+  .fin-demo dl > div { font-size: 15px; }
+}

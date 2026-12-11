@@ -1,0 +1,61 @@
+/* Dashboard (/painel), docs/UIUX.md 3.4. Tudo sob .dash para ganhar do styles.css, que carrega depois deste arquivo. */
+.dash { display: grid; gap: 16px; }
+
+/* Cabeçalho de painel: título à esquerda; informação e link à direita */
+.dash .dash-cab { min-height: 48px; padding: 10px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+.dash .dash-cab h2 { margin: 0; flex: 1 1 auto; min-width: 0; color: var(--heading); font-size: 17px; font-weight: 800; letter-spacing: -.01em; }
+.dash .dash-cab-conta { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.dash .dash-cab-info { color: var(--muted); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dash .dash-ver-todos { min-height: 32px; padding: 0 4px; color: var(--primary); background: none; border: 0; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.dash .dash-ver-todos:hover { color: var(--primary-2); text-decoration: underline; }
+
+/* O que fazer agora: lista de uma coluna estilo tabela, com marca vertical de 3 px */
+.dash .dash-fazer-lista { margin: 0; padding: 0; list-style: none; }
+.dash .dash-fazer-lista li { border-bottom: 1px solid var(--border); }
+.dash .dash-fazer-lista li:last-child { border-bottom: 0; }
+.dash .dash-link { width: 100%; min-height: 44px; padding: 8px 20px 8px 17px; display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) auto; align-items: center; gap: 4px 16px; text-align: left; color: inherit; background: none; border: 0; border-left: 3px solid var(--amber); font: inherit; cursor: pointer; }
+.dash .dash-link.urgente { border-left-color: var(--red); }
+.dash .dash-link:hover:not(:disabled) { background: var(--surface-2); }
+.dash .dash-link:hover:not(:disabled) .dash-link-titulo { color: var(--primary-2); }
+.dash .dash-link:disabled { cursor: default; }
+.dash .dash-link-titulo, .dash .dash-link-detalhe { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.dash .dash-link-titulo { color: var(--heading); font-size: 15px; font-weight: 700; }
+.dash .dash-link-detalhe { color: var(--muted); font-size: 14px; }
+.dash .dash-link-quando { color: var(--muted); font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dash .dash-link.urgente .dash-link-quando { color: var(--red); }
+.dash .dash-vazio { margin: 0; padding: 18px 20px; color: var(--muted); font-size: 15px; }
+
+/* Painéis de baixo: Honorários, Serviços por tipo, Diário técnico */
+.dash .dash-paineis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.dash .dash-paineis > .panel { min-width: 0; }
+.dash .dash-numeros { margin: 0; padding: 4px 20px 8px; }
+.dash .dash-numeros > div { padding: 10px 0; display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); font-size: 15px; }
+.dash .dash-numeros > div:last-child { border: 0; }
+.dash .dash-numeros dt { color: var(--muted); flex: 0 0 auto; }
+.dash .dash-numeros dd { margin: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.dash .dash-numeros > div.alerta dd, .dash .dash-numeros > div.alerta dt { color: var(--red); }
+.dash .dash-tipos { margin: 0; padding: 12px 20px 16px; list-style: none; display: grid; gap: 12px; }
+.dash .dash-tipos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; font-size: 15px; }
+.dash .dash-tipos li span { color: var(--heading); font-weight: 600; }
+.dash .dash-tipos li b { font-weight: 800; font-variant-numeric: tabular-nums; }
+.dash .dash-tipos li i { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--primary); opacity: .75; }
+.dash .dash-tipos li.dash-vazio { display: block; padding: 6px 0; }
+.dash .dash-sem-registro { width: calc(100% - 40px); min-height: 44px; margin: 0 20px 12px; padding: 0; display: block; color: var(--primary); background: none; border: 0; font: inherit; font-size: 14px; font-weight: 600; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.dash .dash-sem-registro:hover { color: var(--primary-2); text-decoration: underline; }
+
+@media (max-width: 1080px) {
+  .dash .dash-paineis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Celular: o "quando" desce para a segunda linha, à direita; painéis em uma coluna (Honorários, Serviços por tipo, Diário técnico) */
+@media (max-width: 720px) {
+  .dash { gap: 12px; }
+  .dash .dash-cab { padding: 8px 16px; }
+  .dash .dash-link { min-height: 56px; padding: 8px 16px 8px 13px; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "titulo titulo" "detalhe quando"; row-gap: 2px; }
+  .dash .dash-link-titulo { grid-area: titulo; }
+  .dash .dash-link-detalhe { grid-area: detalhe; }
+  .dash .dash-link-quando { grid-area: quando; }
+  .dash .dash-paineis { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .dash .dash-numeros, .dash .dash-tipos { padding-left: 16px; padding-right: 16px; }
+  .dash .dash-sem-registro { width: calc(100% - 32px); margin: 0 16px 8px; }
+}

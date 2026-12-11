@@ -44,11 +44,11 @@ export function SiteFooter() {
   );
 }
 
-/** Uma linha só, para a tela de login e o fim do painel. */
-export function RodapeLegal() {
+/** Uma linha só, para a tela de login e o fim do painel. No painel sai o CNPJ, que fica no login e nas páginas legais. */
+export function RodapeLegal({ painel = false }: { painel?: boolean }) {
   return (
     <footer className="rodape-legal">
-      <span>© {ANO} {EMPRESA.produto} · CNPJ {EMPRESA.cnpj}</span>
+      <span>© {ANO} {EMPRESA.produto}{painel ? "" : ` · CNPJ ${EMPRESA.cnpj}`}</span>
       <nav aria-label="Privacidade">
         <LinkInterno to={ROTA_PRIVACIDADE}>Privacidade</LinkInterno>
         <LinkInterno to={ROTA_TERMOS}>Termos</LinkInterno>

@@ -27,6 +27,8 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       "histórico",
       "ação técnica",
       "fiscalização",
+      "redigir com ia",
+      "botão desabilitado",
     ],
     blocos: [
       {
@@ -40,7 +42,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         titulo: "Como registrar uma ação",
         passos: [
           "No menu lateral, clique em **Diário técnico**.",
-          "No alto da tela, clique em **Registrar ação**. Abre a janela **Registrar ação técnica**.",
+          "À direita do título da página, clique em **Registrar ação** (no celular, há também um botão largo logo abaixo da busca). Abre a janela **Registrar ação técnica**.",
           "Em **Cliente**, escolha o cliente atendido. A lista mostra os seus clientes ativos (cadastre em **Clientes** ou, para uma RT, em **Serviços › Novo serviço › Responsabilidade técnica (RT)**).",
           "Em **Sobre**, diga a que o registro se refere: a RT do cliente (“RT: <documento>”), um serviço dele (“Serviço: <nome>”) ou **Só o cliente (sem serviço)**.",
           "Em **Categoria**, escolha o tipo da ação (veja a tabela abaixo).",
@@ -91,8 +93,9 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "passos",
         titulo: "Como usar o botão Redigir com IA",
         passos: [
-          "Na janela **Registrar ação técnica**, escolha a empresa e a categoria.",
-          "Em **Descrição da ação**, escreva a sua anotação solta, do jeito que vier: frases curtas, tópicos, abreviações. Precisa ter pelo menos uma frase (10 caracteres).",
+          "Na janela **Registrar ação técnica**, escolha o **Cliente** e a **Categoria**.",
+          "Em **Descrição da ação**, escreva a sua anotação solta, do jeito que vier: frases curtas, tópicos, abreviações. Precisa ter pelo menos 10 letras.",
+          "Enquanto falta algo, o botão **Redigir com IA** fica desabilitado (cinza) e uma dica logo ao lado diz o quê: “Escolha o cliente para a IA redigir.” ou “Escreva a anotação (pelo menos 10 letras) e a IA transforma no registro.”. Quando a dica some, o botão está liberado.",
           "Clique em **Redigir com IA**. O botão muda para “Redigindo...” por alguns segundos.",
           "O texto da caixa é trocado por uma versão formal, e a categoria pode mudar para a que a IA achou mais adequada. Leia o aviso “Rascunho da IA: revise antes de salvar” e as observações que vierem abaixo dele.",
           "Corrija o que for preciso na própria caixa. Se não gostou, clique em **Voltar ao meu texto** para recuperar o que você escreveu, ou em **Redigir de novo**.",
@@ -155,6 +158,11 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         pergunta: "A janela diz “Cadastre uma RT primeiro”. O que faço?",
         resposta:
           "O diário sempre se liga a um cliente. Cadastre o cliente em **Clientes** › **Novo cliente** ou, se for uma RT, em **Serviços** › **Novo serviço** › **Responsabilidade técnica (RT)** (deixe **Empresa nova** e o cliente é criado pelo CNPJ). Depois volte ao diário.",
+      },
+      {
+        pergunta: "O botão Redigir com IA está cinza e não clica. Por quê?",
+        resposta:
+          "Falta escolher o cliente ou escrever a anotação: o botão só libera com o **Cliente** escolhido e pelo menos 10 letras em **Descrição da ação**. A dica ao lado do botão diz o que falta.",
       },
       {
         pergunta: "Apareceu “Você usou todos os pedidos à IA deste mês” ou “Muitos pedidos seguidos”. E agora?",
@@ -309,7 +317,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "passos",
         titulo: "Como achar e ler um modelo",
         passos: [
-          "No menu lateral, clique em **Biblioteca de POPs**.",
+          "No menu lateral, no grupo **Consulta** (no fim do menu), clique no cartão **Biblioteca de POPs**. Se o grupo estiver fechado, clique antes em **Consulta** para abri-lo.",
           "À esquerda, escolha a seção (por exemplo **Laboratório**, **Resíduos** ou **Segurança**). **Todas** mostra tudo. O número ao lado de cada seção é a quantidade de POPs.",
           "Se preferir, digite no campo **Buscar POP por nome, assunto ou norma...**.",
           "Clique no POP. Ele se abre ali mesmo, com o procedimento inteiro, o tempo de leitura e, no fim, as **Fontes de referência** (as normas oficiais em que o modelo se baseia).",
@@ -418,6 +426,8 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       "ia",
       "regulatório",
       "novidades para ler",
+      "consulta",
+      "leitura do dia",
     ],
     blocos: [
       {
@@ -429,13 +439,13 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O contador no menu.** No alto do menu lateral há um cartão **Radar regulatório** com a legenda “Leitura do dia”. Embaixo dele aparece “N novidades para ler” (ou “1 novidade para ler”, ou “99+” se forem muitas) e um ponto de destaque. Quando você leu tudo, aparece “Tudo lido por hoje”. Esse contador é seu: o que você marca como lido não muda o da sua equipe.",
+          "**O contador no menu.** O Radar fica no grupo **Consulta**, no fim do menu lateral. O grupo começa fechado e, assim, mostra ao lado do nome **Consulta** o número de novidades que você ainda não leu (“99+” se forem muitas). Clique em **Consulta** para abrir: aparece o cartão **Radar regulatório**, com a legenda “Leitura do dia” e, embaixo, “N novidades para ler” (ou “1 novidade para ler”) e um ponto de destaque. Quando você leu tudo, aparece “Tudo lido por hoje”. Quando você está no Radar ou nos POPs, o grupo já aparece aberto. Esse contador é seu: o que você marca como lido não muda o da sua equipe.",
       },
       {
         tipo: "passos",
         titulo: "Como usar o radar no dia a dia",
         passos: [
-          "No menu lateral, clique no cartão **Radar regulatório**. Ao abrir, a plataforma busca em segundo plano o que for novo.",
+          "No menu lateral, clique em **Consulta** (se o grupo estiver fechado) e depois no cartão **Radar regulatório**. Ao abrir, a plataforma busca em segundo plano o que for novo.",
           "Veja a lista. Cada item mostra a fonte, a data, a etiqueta **Nova** (se você ainda não leu) e o título.",
           "Clique no título para abrir o texto oficial em outra aba. Ao clicar, o item já fica marcado como lido.",
           "Se quiser marcar sem abrir, clique em **Marcar como lida** no item.",
@@ -712,14 +722,14 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           ["Dashboard, Clientes, Serviços (a RT inclusa, com a comunicação ao CRQ e a Conformidade), Alertas, Diário técnico, Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
           ["Financeiro (honorários, carnê-leão)", "Só o dele", "Só o dele: o financeiro de cada um é pessoal"],
           ["Perfil e configurações, Google Agenda", "Os próprios", "Os próprios"],
-          ["Assinatura", "Vê a situação e paga", "Só vê a situação; para pagar, fala com o titular"],
+          ["Assinatura", "Vê o status e paga", "Só vê o status; para pagar, fala com o titular"],
           ["Equipe (convidar, desativar)", "Sim", "Não aparece"],
         ],
       },
       {
         tipo: "texto",
         texto:
-          "A regra do CRQ (o número de empresas com RT em vigor que o conselho permite) vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece na janela **Nova RT** e na ficha do serviço da RT (por exemplo, “3 de 6 empresas”). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
+          "A regra do CRQ (o número de empresas com RT em vigor que o conselho permite) vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece na janela **Nova RT** e na ficha do serviço da RT (“Você é RT de X de Y empresas que o CRQ permite”, com os números dele). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
       },
       {
         tipo: "passos",
@@ -736,7 +746,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         passos: [
           "Em **Equipe**, ache a pessoa na lista.",
           "Na linha dela, clique no menu de três pontinhos em pé (**Mais detalhes**).",
-          "Clique em **Desativar acesso** e confirme na pergunta “Desativar o acesso de (nome)? Os registros dela ficam guardados.”",
+          "Clique em **Desativar acesso**. Na confirmação **Desativar o acesso de (nome)?** (“Os registros ficam guardados.”), clique em **Desativar acesso**, em vermelho, ou em **Voltar** para desistir.",
           "A linha passa a mostrar a etiqueta **Acesso desativado** e a pessoa não consegue mais entrar. Para voltar atrás, use o mesmo menu e clique em **Reativar acesso**.",
         ],
       },
@@ -792,7 +802,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
     grupo: "conta",
     titulo: "Assinatura: teste grátis, pagamento e bloqueio",
     resumo:
-      "Entenda a situação da conta (teste grátis, ativa, pagamento atrasado, pausada ou cancelada), o que fica bloqueado quando não há pagamento e como pagar.",
+      "Entenda o status da conta (teste grátis, ativa, pagamento atrasado, pausada ou cancelada), o que fica bloqueado quando não há pagamento e como pagar.",
     pagina: "assinatura",
     palavras: [
       "assinatura",
@@ -820,11 +830,11 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         texto:
           "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, clientes com ficha própria, serviços recorrentes e não recorrentes com etapas opcionais (consultoria, licença, AFE, parecer, FDS), IA no diário, nos POPs, no radar e em cada cliente, e Google Agenda, com limites de químicos na equipe e de pedidos à IA. O máximo de empresas com RT por químico é o que o CRQ permite, em qualquer plano. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
       },
-      { tipo: "tela", imagem: "assinatura", legenda: "Assinatura: o cartão Situação do escritório (situação, teste grátis até ou pago até) e o cartão do plano com o preço e o que está incluído." },
+      { tipo: "tela", imagem: "assinatura", legenda: "Assinatura: o cartão Status do escritório (status, teste grátis até ou pago até) e o cartão do plano com o preço e o que está incluído." },
       {
         tipo: "tabela",
-        titulo: "As situações da conta",
-        colunas: ["Situação", "O que significa", "Exemplo"],
+        titulo: "O status da conta",
+        colunas: ["Status", "O que significa", "Exemplo"],
         linhas: [
           ["Teste grátis", "Você está nos 7 dias de teste. Tudo liberado. A tela mostra “Teste grátis até” a data do fim. No alto das telas aparece uma faixa com os dias que faltam.", "“Teste grátis: faltam 3 dias.”"],
           ["Assinatura ativa", "O pagamento está em dia. A tela mostra “Pago até” a data. Tudo liberado.", "Pago até 05/01/2027"],
@@ -853,7 +863,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           "Clique no botão **Assinar por R$ 79,90/mês**. O checkout da Kiwify abre em outra aba, com o seu e-mail já preenchido.",
           "Pague por cartão, Pix ou boleto. O pagamento é feito no site da Kiwify, e o RTQuímico não guarda os dados do seu cartão.",
           "Volte à aba do RTQuímico. A confirmação chega sozinha em alguns minutos.",
-          "Clique em **Já paguei, atualizar**. Aparece o aviso “Situação atualizada.” e a situação passa para **Assinatura ativa**, com a data de “Pago até”.",
+          "Clique em **Já paguei, atualizar**. Aparece o aviso “Status atualizado.” e o status passa para **Assinatura ativa**, com a data de “Pago até”.",
         ],
       },
       {
@@ -865,7 +875,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Quem não é o titular.** Um químico da equipe vê a situação do escritório, mas não vê o botão de pagar: aparece o aviso “Quem assina é o titular do escritório. Se o acesso estiver bloqueado, fale com ele.” A faixa do alto traz “Fale com o titular”. Para cancelar ou mudar a forma de pagamento, use a Kiwify (a área de compras que ela mostra no e-mail da compra).",
+          "**Quem não é o titular.** Um químico da equipe vê o status do escritório, mas não vê o botão de pagar: aparece o aviso “Quem assina é o titular do escritório. Se o acesso estiver bloqueado, fale com ele.” A faixa do alto traz “Fale com o titular”. Para cancelar ou mudar a forma de pagamento, use a Kiwify (a área de compras que ela mostra no e-mail da compra).",
       },
       {
         tipo: "dica",
@@ -892,7 +902,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         pergunta: "Como cancelo?",
         resposta:
-          "O cancelamento é feito pela Kiwify, onde a compra foi feita. Depois que a Kiwify avisa o RTQuímico, a situação passa para Cancelada e o acesso é bloqueado. Baixe uma cópia dos seus dados antes, em **Perfil e configurações**.",
+          "O cancelamento é feito pela Kiwify, onde a compra foi feita. Depois que a Kiwify avisa o RTQuímico, o status passa para Cancelada e o acesso é bloqueado. Baixe uma cópia dos seus dados antes, em **Perfil e configurações**.",
       },
       {
         pergunta: "A faixa de aviso no alto das telas atrapalha. Posso tirar?",

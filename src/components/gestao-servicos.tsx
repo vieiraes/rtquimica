@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
 import { moverNaOrdem, ordemDoNovo, validarServico } from "../lib/servicos";
+import { confirmar } from "./confirmar";
 
 interface ServicoGestao {
   id: string;
@@ -86,7 +87,7 @@ export function ConfiguracaoServicos({ showToast }: { showToast: (m: string) => 
   };
 
   const excluir = async (s: ServicoGestao) => {
-    if (!supabase || !window.confirm(`Excluir ${s.nome} do catálogo? As etapas padrão dele também são apagadas.`)) return;
+    if (!supabase || !(await confirmar({ titulo: `Excluir ${s.nome} do catálogo?`, texto: "As etapas padrão dele também são apagadas.", acao: "Excluir", perigo: true }))) return;
     const { error } = await supabase.from("service_types").delete().eq("id", s.id);
     if (error) { showToast(erroDoBanco(error, "Não consegui excluir.")); return; }
     showToast(`${s.nome} excluído do catálogo.`);

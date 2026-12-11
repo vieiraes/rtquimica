@@ -6,6 +6,7 @@ import { perguntarIa } from "../lib/ia";
 import { lerConversa, limparConversa } from "../lib/portal-dados";
 import { isSupabaseConfigured } from "../lib/supabase";
 import type { MensagemIa } from "../types";
+import { confirmar } from "./confirmar";
 
 const SUGESTOES_CLIENTE = ["Em que pé está cada serviço deste cliente?", "O que falta para concluir e o que está travado?", "Resuma o que foi feito neste cliente no último mês."];
 const SUGESTOES_CARTEIRA = ["Quais serviços estão travados e por quê?", "O que vence nesta semana?", "Em que pé estão as licenças sanitárias?"];
@@ -50,7 +51,7 @@ export function ConversaIa({ clienteId, nome, showToast }: { clienteId: string |
   const submit = (event: FormEvent) => { event.preventDefault(); void enviar(pergunta); };
 
   const apagar = async () => {
-    if (!window.confirm("Apagar esta conversa? A IA continua conhecendo os dados do cliente; some só o histórico das perguntas.")) return;
+    if (!(await confirmar({ titulo: "Apagar esta conversa?", texto: "A IA continua conhecendo os dados do cliente; some só o histórico das perguntas.", acao: "Apagar conversa", perigo: true }))) return;
     try {
       await limparConversa(clienteId);
       setMensagens([]);

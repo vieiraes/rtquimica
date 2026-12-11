@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
 import { chamarAgenda } from "../lib/agenda";
+import { confirmar } from "./confirmar";
 
 interface Ligacao {
   google_email: string | null;
@@ -65,7 +66,7 @@ export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) 
   };
 
   const desconectar = async () => {
-    if (!window.confirm("Desconectar a Google Agenda? A agenda RTQuímico sai do seu Google.")) return;
+    if (!(await confirmar({ titulo: "Desconectar a Google Agenda?", texto: "A agenda RTQuímico sai do seu Google.", acao: "Desconectar" }))) return;
     setOcupado("desconectar");
     try {
       await chamarAgenda("desconectar");

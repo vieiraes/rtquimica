@@ -6,7 +6,10 @@ import type { Papel } from "../papeis";
 /** Capturas de tela em public/ajuda/<id>.webp (geradas por `npm run ajuda:telas`, com os dados do seed local). */
 export const TELAS = [
   "painel",
+  "clientes-lista",
+  "funil",
   "servicos-lista",
+  "servicos-quadro",
   "novo-servico",
   "servico-rt-ficha",
   "prospeccao",
@@ -23,6 +26,7 @@ export const TELAS = [
   "radar",
   "financeiro",
   "financeiro-novo",
+  "financeiro-carne",
   "financeiro-ir",
   "perfil",
   "equipe",
@@ -78,7 +82,7 @@ export interface Topico {
   titulo: string;
   /** Uma ou duas frases: para que serve e quando usar */
   resumo: string;
-  /** Tela do painel que o assunto explica: vira o botão "Abrir a tela" e o link "Como usar esta tela" */
+  /** Tela do painel que o assunto explica: vira o botão "Abrir a tela" e é o assunto que o menu do nome abre nessa tela */
   pagina?: Page;
   /** Quem vê o assunto; sem o campo, todo químico (titular e equipe) */
   papeis?: Papel[];

@@ -248,7 +248,7 @@ export function PlanoDoCliente({ escritorio, planos, quimicosAtivos, maiorRtsPor
         )}
         <p className="limites-uso" data-testid="limites-uso">Hoje: {quimicosAtivos} {quimicosAtivos === 1 ? "químico" : "químicos"} com acesso · o químico com mais RTs tem {maiorRtsPorQuimico} em vigor.</p>
         {acima.length > 0 && <p className="fin-aviso" role="status">Acima do limite: {acima.join(" e ")}. Nada é apagado; só não dá para cadastrar ou convidar além do limite.</p>}
-        <label className="check-row"><input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} /> Cobrança manual: a Kiwify não altera a situação nem a data de pagamento deste cliente</label>
+        <label className="check-row"><input type="checkbox" checked={manual} onChange={(e) => setManual(e.target.checked)} /> Cobrança manual: a Kiwify não altera o status nem a data de pagamento deste cliente</label>
         <div className="ficha-salvar sem-margem"><button type="button" className="button primary" disabled={salvando || Boolean(validacao && !validacao.ok)} onClick={() => void salvar()}>{salvando ? "Salvando..." : "Salvar plano e limites"}</button></div>
         <h4 className="limites-historico-titulo">Histórico</h4>
         <Historico itens={historico} />

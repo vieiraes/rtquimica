@@ -162,7 +162,7 @@ test.describe("Perfil, assinatura e saída da conta", () => {
     expect(href).toContain("Sou titular do escritório");
   });
 
-  test("Assinatura: titular em teste grátis vê a situação, a data do fim do teste e o botão de assinar", async () => {
+  test("Assinatura: titular em teste grátis vê o status, a data do fim do teste e o botão de assinar", async () => {
     const db = await bancoComo(esc.email);
     const { data: tenant } = await db.from("tenants").select("subscription_status, trial_ends_at").eq("id", esc.tenantId).single();
     expect(tenant?.subscription_status).toBe("trial");
@@ -185,7 +185,7 @@ test.describe("Perfil, assinatura e saída da conta", () => {
     expect(await assinar.getAttribute("href")).toMatch(/^https:\/\//);
 
     await page.getByRole("button", { name: "Já paguei, atualizar" }).click();
-    await expect(aviso(page)).toContainText("Situação atualizada.");
+    await expect(aviso(page)).toContainText("Status atualizado.");
     await expect(status.locator("dd").first()).toHaveText("Teste grátis");
   });
 

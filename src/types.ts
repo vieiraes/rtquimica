@@ -147,10 +147,12 @@ export interface Cliente {
   /** O problema ou a necessidade da empresa (licença pendente, exigência de um cliente, fiscalização...) */
   necessidade: string | null;
   ativo: boolean;
+  /** Endereço público do logo ou da foto (bucket "fotos"); enviado à parte, em src/lib/logo-cliente.ts */
+  logo: string | null;
   criadoEm: string;
 }
 
-export type ClientePayload = Omit<Cliente, "id" | "criadoEm" | "ativo">;
+export type ClientePayload = Omit<Cliente, "id" | "criadoEm" | "ativo" | "logo">;
 
 /** Serviço do catálogo (licença sanitária, AFE Anvisa...). Da plataforma ou próprio do escritório. */
 export interface TipoServico {
@@ -220,6 +222,8 @@ export interface Projeto {
   propostaEm: string | null;
   aceitaEm: string | null;
   recusadaEm: string | null;
+  /** Por que o cliente recusou a proposta (opcional; só existe enquanto ela está recusada) */
+  motivoRecusa: string | null;
   criadoEm: string;
   etapas: Etapa[];
 }

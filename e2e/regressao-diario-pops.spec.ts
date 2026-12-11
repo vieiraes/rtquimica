@@ -7,7 +7,7 @@
 // um modelo (vira POP do escritório), editar no lugar sem duplicar e persistir. Não há exclusão de POP na tela.
 // Em todo teste: nenhum erro de JavaScript na página; modais fecham com Esc, Cancelar, Fechar e clique fora sem gravar.
 import { expect, test, type Page } from "@playwright/test";
-import { aviso, entrar, novaPagina } from "./ajuda";
+import { aviso, entrar, irParaConsulta, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -40,7 +40,7 @@ async function abrirDiario() {
 }
 
 async function abrirPops() {
-  await menu(page).getByRole("button", { name: "Biblioteca de POPs" }).click();
+  await irParaConsulta(page, "Biblioteca de POPs"); // vive no grupo "Consulta", recolhido por padrão
   await expect(page).toHaveURL(/\/pops$/);
   await expect(page.locator(".pop-folha").first()).toBeVisible();
 }
@@ -92,7 +92,7 @@ test.describe("Diário técnico", () => {
     await expect(page.locator(".record-count b")).toHaveText("0");
 
     await abrirRegistrar();
-    await expect(dialogo(page).getByLabel("Empresa")).toContainText("Cadastre uma RT primeiro (menu RT)");
+    await expect(dialogo(page).getByLabel("Empresa")).toContainText("Cadastre uma RT primeiro (em Serviços)");
     await expect(dialogo(page).getByRole("button", { name: "Salvar no diário" })).toBeDisabled();
     await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
     await expect(dialogo(page)).toHaveCount(0);
@@ -115,7 +115,9 @@ test.describe("Diário técnico", () => {
     ];
     for (const [como, fechar] of fechamentos) {
       await abrirRegistrar();
-      expect(await dialogo(page).getByLabel("Empresa").locator("option").allTextContents()).toEqual(expect.arrayContaining([ALFA, BETA]));
+      // Com clientes cadastrados (a RT cria o cliente), o modal pergunta Cliente e "Sobre" (RT ou serviço). As RTs chegam logo
+      // depois do recarregamento: espera a lista em vez de lê-la na hora.
+      await expect.poll(() => dialogo(page).getByRole("combobox", { name: "Cliente", exact: true }).locator("option").allTextContents()).toEqual(expect.arrayContaining([ALFA, BETA]));
       await dialogo(page).getByLabel("Descrição da ação").fill(`Rascunho que não deve ser gravado (${como})`);
       await fechar();
       await expect(dialogo(page), `fechar com ${como}`).toHaveCount(0);
@@ -161,7 +163,8 @@ test.describe("Diário técnico", () => {
 
   test("registra a ação com empresa, categoria, descrição e foto: aparece no topo e grava no banco com o anexo no storage", async () => {
     await abrirRegistrar();
-    await dialogo(page).getByLabel("Empresa").selectOption({ label: BETA });
+    await dialogo(page).getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: BETA });
+    await expect(dialogo(page).getByRole("combobox", { name: "Sobre", exact: true }).locator("option:checked")).toContainText("RT: TRT"); // já vem a RT do cliente
     await dialogo(page).getByLabel("Categoria").selectOption("Coleta");
     await dialogo(page).getByLabel("Descrição da ação").fill(`Coleta de efluente na saída da ETE ${marca}, frascos preservados e lacrados.`);
     await dialogo(page).locator('input[type="file"]').setInputFiles({ name: "foto-coleta.png", mimeType: "image/png", buffer: PNG_1PX });
@@ -189,7 +192,7 @@ test.describe("Diário técnico", () => {
 
   test("registra uma segunda ação sem anexo e ela entra no topo da linha do tempo", async () => {
     await abrirRegistrar();
-    await dialogo(page).getByLabel("Empresa").selectOption({ label: ALFA });
+    await dialogo(page).getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: ALFA });
     await dialogo(page).getByLabel("Categoria").selectOption("Orientação");
     await dialogo(page).getByLabel("Descrição da ação").fill(`Orientação sobre rotulagem de frascos secundários ${marca}.`);
     await dialogo(page).getByRole("button", { name: "Salvar no diário" }).click();
@@ -319,7 +322,8 @@ test.describe("Biblioteca de POPs", () => {
     for (const fechar of [() => page.keyboard.press("Escape"), () => dialogo(page).getByRole("button", { name: "Cancelar" }).click(), () => dialogo(page).getByRole("button", { name: "Fechar" }).click()]) {
       await folha.getByRole("button", { name: "Usar este modelo" }).click();
       await expect(dialogo(page).getByRole("heading", { name: "Personalizar POP" })).toBeVisible();
-      expect(await dialogo(page).getByLabel("Empresa").locator("option").allTextContents()).toEqual(expect.arrayContaining([ALFA, BETA]));
+      // As RTs chegam logo depois do recarregamento: espera a lista em vez de lê-la na hora
+      await expect.poll(() => dialogo(page).getByLabel("Empresa").locator("option").allTextContents()).toEqual(expect.arrayContaining([ALFA, BETA]));
       await expect(dialogo(page).getByLabel("Título")).toHaveValue(MODELO);
       await dialogo(page).getByLabel("Título").fill("não deve gravar");
       await fechar();

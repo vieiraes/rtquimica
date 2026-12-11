@@ -1,6 +1,6 @@
 // Central de Ajuda (/ajuda): manual de uso para quem abre a plataforma pela primeira vez. Assuntos agrupados à
 // esquerda, busca no topo e o artigo à direita (no celular, um de cada vez). O assunto aberto fica na URL
-// (/ajuda?topico=cadastrar-rt), então o link "Como usar esta tela" de cada página cai direto nele.
+// (/ajuda?topico=cadastrar-rt), então a Central de ajuda, aberta pelo menu do nome, cai direto no assunto da tela atual.
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Lightbulb, Search, TriangleAlert, X, ZoomIn } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Page } from "../types";

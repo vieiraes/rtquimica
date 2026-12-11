@@ -4,7 +4,7 @@
 > **Autor:** Product Owner Sênior — RTQuímico
 > **Público:** Diretoria / Comitê de Produto / Stakeholders / Investidores
 > **Status:** Draft
-> **Data:** 12/07/2026 (última atualização: 10/12/2026, prospecção e proposta comercial)
+> **Data:** 12/07/2026 (última atualização: 11/12/2026, redesenho das telas)
 >
 > _Documento executivo, autossuficiente para a diretoria compreender o produto sem consultar outros artefatos. Todas as regras de negócio são derivadas de evidência real no código (migrations em `supabase/` e lógica em `src/`)._
 
@@ -571,7 +571,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Regulatório:** nenhum.
 - **Evidência:** `supabase/migrations/20261210090200_projetos.sql` (`project_stages`, constraint; renomeada para `service_stages` com `check_service_stage` em `20261210100000_servicos.sql`); `src/components/servicos.tsx` (modal "Travar etapa").
 
-### RN-018 — Situação do serviço: conclusão só com todas as etapas feitas (não recorrente)
+### RN-018 — Status do serviço: conclusão só com todas as etapas feitas (não recorrente)
 - **Objetivo:** impedir serviço não recorrente marcado como concluído com etapa pendente e dar ao recorrente o seu ciclo próprio.
 - **Descrição:** um serviço **não recorrente** só passa a `done` (Concluído) se todas as suas etapas estiverem `done`; ao concluir, grava a data de conclusão; ao reabrir, limpa. Um serviço **recorrente** passa a `done` (Encerrado) sem exigir etapas e pode ser reativado.
 - **Gatilho:** mudança de status do serviço para `done`.
@@ -648,12 +648,12 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-023 — A RT é só um tipo de serviço, sem destaque exclusivo na plataforma
 - **Objetivo:** manter uma experiência única para tudo o que o químico consultor vende, deixando só na ficha da RT o que é específico do CRQ.
-- **Descrição:** a RT é um serviço como os demais (RN-022) e nenhuma área, cartão ou menu da plataforma é exclusivo dela. Serviços é uma lista única (sem aba RT nem visões Lista/Quadro/Conformidade), com filtros de situação (Ativos, Travados, Concluídos e encerrados, Cancelados, Todos), de tipo e de recorrência; a RT é uma linha (tipo Responsabilidade técnica, recorrente, com documento e o chip "CRQ: comunicar início/encerramento/comunicado"). O que é específico da RT fica na ficha do serviço dela (`/servicos?id=`): painel "Responsabilidade técnica" (documento, regional, vigência, honorário e a linha "Regra do CRQ: Você é RT de X de Y empresas que o CRQ permite"), painel "Comunicação ao CRQ" (Início e Encerramento, com os botões "Comunicar início" e "Comunicar encerramento") e o bloco de Conformidade, que some quando a RT está encerrada. O Dashboard é por serviços (Clientes ativos, Serviços ativos, Recorrente por mês, Em andamento, "O que fazer agora", Serviços por tipo, Honorários e Diário técnico), sem cartões, gráficos ou painéis de RT. O limite do CRQ (RN-001) aparece só no cadastro da RT e na ficha da RT, nunca no menu nem no Dashboard. A RT se cadastra por Novo serviço → "Responsabilidade técnica (RT)" → "Continuar no formulário da RT" (o campo Cliente oferece "Empresa nova (cadastrar pelo CNPJ)"). Na busca geral a RT aparece no grupo "Serviços" e abre a ficha do serviço dela. Os endereços antigos `/responsabilidades` e `/conformidade` abrem Serviços já filtrado pelo tipo Responsabilidade técnica, e `/projetos` abre Serviços.
+- **Descrição:** a RT é um serviço como os demais (RN-022) e nenhuma área, cartão ou menu da plataforma é exclusivo dela. Serviços tem duas visões, **Lista** e **Quadro** (RN-029), sem aba RT nem visão de Conformidade; a lista tem a coluna **Status** (RN-028) e os filtros Ativos, Propostas, Travados, Concluídos, Cancelados e Todos, além de tipo e recorrência; a RT é uma linha (tipo Responsabilidade técnica, recorrente, com documento e o chip "CRQ: comunicar início/encerramento/comunicado"). O que é específico da RT fica na ficha do serviço dela (`/servicos?id=`): painel "Responsabilidade técnica" (documento, regional, vigência, honorário e a linha "Regra do CRQ: Você é RT de X de Y empresas que o CRQ permite"), painel "Comunicação ao CRQ" (Início e Encerramento, com os botões "Comunicar início" e "Comunicar encerramento") e o bloco de Conformidade, que some quando a RT está encerrada. O Dashboard é por serviços (Clientes ativos, Serviços ativos, Recorrente por mês, Em andamento, "O que fazer agora", Serviços por tipo, Honorários e Diário técnico), sem cartões, gráficos ou painéis de RT. O limite do CRQ (RN-001) aparece só no cadastro da RT e na ficha da RT, nunca no menu nem no Dashboard. A RT se cadastra por Novo serviço → "Responsabilidade técnica (RT)" → "Continuar no formulário da RT" (o campo Cliente oferece "Empresa nova (cadastrar pelo CNPJ)"). Na busca geral a RT aparece no grupo "Serviços" e abre a ficha do serviço dela. Os endereços antigos `/responsabilidades` e `/conformidade` abrem Serviços já filtrado pelo tipo Responsabilidade técnica, e `/projetos` abre Serviços.
 - **Gatilho:** abertura de Serviços, do Dashboard, da ficha da RT ou do cadastro da RT.
 - **Entradas:** serviços do escritório (RT inclusa), situação da comunicação ao CRQ, vigências e a regra do CRQ de quem está logado.
 - **Condições:** o serviço é do tipo Responsabilidade técnica (`is_rt`) para mostrar os painéis do CRQ.
 - **Processamento:** a lista e o Dashboard tratam a RT como qualquer serviço; o chip de comunicação e a pendência "comunicação ao CRQ" entram na lista e em "O que fazer agora"; a comunicação ao CRQ segue RN-002 e as transições de `src/lib/comunicacao-crq.ts` (comunicar início, comunicar encerramento, desfazer), pelos botões da ficha ou pelo menu ⋮ (Comunicação ao CRQ, desfazer, Editar RT, Encerrar RT, Desfazer encerramento).
-- **Saídas:** avisos "Comunicação registrada na ficha da RT e no diário técnico." e "Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ."; o quadro de arrastar cartões do CRQ deixou de existir.
+- **Saídas:** avisos "Comunicação registrada na ficha da RT e no diário técnico." e "Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ."; o quadro de arrastar cartões só do CRQ deixou de existir; o Quadro de Serviços (RN-029) mostra todos os serviços contratados, a RT inclusa.
 - **Exceções:** nenhuma regra de banco mudou; é regra de apresentação e de fluxo da tela.
 - **Criticidade:** Média.
 - **Impacto Financeiro:** nenhum direto; a RT segue compondo o valor "Recorrente por mês" (RN-021).
@@ -678,7 +678,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ### RN-025 — Empresa em prospecção
 - **Objetivo:** separar quem já contratou de quem ainda está sendo conquistado, sem criar outro cadastro.
-- **Descrição:** a empresa em prospecção é um cliente com `prospect = true`, com a **necessidade** (o problema da empresa, até 1000 caracteres). Ela aparece em Clientes no filtro **Prospecção**; o filtro que se chamava "Ativos" passou a se chamar **"Clientes"** e **exclui** a prospecção. No Dashboard, "Clientes ativos" não conta a prospecção e mostra "N em prospecção". A empresa **vira cliente** sozinha quando um serviço dela fica ativo (proposta aceita ou serviço criado como contratado) ou manualmente, pelo menu ⋮ "Virar cliente (já contratou)". A ficha da empresa em prospecção mostra a necessidade, os botões de proposta sugeridos pelo segmento (RN-024) e o painel "Propostas em aberto". Não há limite de empresas em prospecção.
+- **Descrição:** a empresa em prospecção é um cliente com `prospect = true`, com a **necessidade** (o problema da empresa, até 1000 caracteres). Ela aparece em Clientes no filtro **Prospecção**; o filtro que se chamava "Ativos" passou a se chamar **"Clientes"** e **exclui** a prospecção. No Dashboard, "Clientes ativos" não conta a prospecção e mostra "N em prospecção". A empresa **vira cliente** sozinha quando um serviço dela fica ativo (proposta aceita ou serviço criado como contratado) ou manualmente, pelo menu ⋮ "Virar cliente (já contratou)". A ficha da empresa em prospecção mostra a necessidade, os botões de proposta sugeridos pelo segmento (RN-024) e o painel "Propostas em aberto". Não há limite de empresas em prospecção. Em Clientes, a visão **Funil** (RN-030) mostra prospecções e propostas em quatro colunas.
 - **Gatilho:** cadastro da empresa como prospecção; serviço do cliente passando a `active`; ação "Virar cliente (já contratou)".
 - **Entradas:** `prospect`, `need`, status dos serviços do cliente.
 - **Condições:** necessidade com até 1000 caracteres.
@@ -699,7 +699,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Condições:** escopo preenchido para criar a proposta pela tela; limites de 4000 caracteres para o escopo e 2000 para as condições; cliente do mesmo escritório.
 - **Processamento:** a trigger `check_service` carimba `proposed_at`, `declined_at` e `accepted_at`, barra a volta de contratado para proposta e ajusta o início no aceite; `src/lib/proposta.ts` e `src/lib/proposta-pdf.ts` montam o texto e o PDF; `pendencias` em `src/lib/portal.ts` inclui a validade.
 - **Saídas:** PDF da proposta, serviço ativo no aceite, empresa convertida em cliente (RN-025) e avisos no Dashboard.
-- **Exceções:** "Este serviço já foi contratado: não volta a ser proposta."; proposta recusada pode ser reaberta.
+- **Exceções:** "Este serviço já foi contratado: não volta a ser proposta."; proposta recusada pode ser reaberta. Ao marcar "Cliente recusou", o químico pode anotar o **motivo da recusa** (opcional, até 300 caracteres, `services.decline_reason`); o motivo só vale enquanto a proposta está recusada e a trigger `limpa_motivo_da_recusa` o apaga ao reabrir ou aceitar.
 - **Criticidade:** Alta.
 - **Impacto Financeiro:** o valor só entra nos totais de renda (RN-021) depois do aceite.
 - **Impacto Operacional:** do contato ao serviço no mesmo registro, com o lembrete das propostas que vencem.
@@ -720,6 +720,66 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Operacional:** a mesma proposta vira RT sem redigitar.
 - **Impacto Regulatório:** a regra do CRQ e a comunicação em 24 h passam a valer só no aceite, quando a RT existe de fato.
 - **Evidência:** `supabase/migrations/20261211090000_propostas_prospeccao.sql` (`check_service`, `sync_rt_service`); `src/components/modals.tsx` ("RT da proposta aceita"); `src/components/servicos.tsx`; `e2e/propostas-prospeccao.spec.ts`.
+
+### RN-028 — Status de serviços e clientes (vocabulário único)
+- **Objetivo:** mostrar em todas as telas, com a mesma palavra e a mesma cor, em que pé está cada serviço e cada cliente.
+- **Descrição:** a palavra da interface é **Status** (nunca "Situação"). O status do serviço é calculado, sem coluna nova no banco: **Proposta**, **Proposta recusada**, **Ativo**, **Travado** (alguma etapa travada), **Atrasado** (não recorrente com prazo vencido), **Concluído** (não recorrente feito), **Encerrado** (recorrente encerrado) e **Cancelado**. O serviço recorrente nunca fica Atrasado. A RT usa Ativo, Encerrado (vencida) e Cancelado. O status do cliente sai dos serviços dele: **Ativo** (tem serviço ativo), **Proposta enviada**, **Prospect**, **Sem serviço ativo** e **Desativado**. Clientes e Serviços têm a coluna Status na lista; as cores seguem o padrão de etiquetas do produto (`docs/UIUX.md`).
+- **Gatilho:** abertura de Clientes, Serviços, Dashboard, busca geral ou ficha.
+- **Entradas:** status, etapas, prazo e recorrência do serviço; serviços e cadastro do cliente.
+- **Condições:** nenhuma.
+- **Processamento:** `statusServico` e `statusDaRt` em `src/lib/portal.ts`; `src/lib/status-cliente.ts` para o cliente.
+- **Saídas:** etiqueta de status nas listas, fichas e busca.
+- **Exceções:** nenhuma; é regra de apresentação.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** nenhum direto.
+- **Impacto Operacional:** o químico vê de relance o que está travado, atrasado ou parado.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `src/lib/portal.ts`, `src/lib/status-cliente.ts`, `src/components/clientes.tsx`, `src/components/servicos.tsx`, `src/components/busca-geral.tsx`.
+
+### RN-029 — Quadro de serviços
+- **Objetivo:** dar uma visão de execução de tudo o que está contratado, com mudança de etapa por arrastar.
+- **Descrição:** Serviços → Quadro mostra os serviços contratados em quatro colunas: **A iniciar** (início no futuro), **Em andamento**, **Travado** (alguma etapa travada, vale mais que "A iniciar") e **Concluído** (concluídos ou encerrados nos últimos 30 dias). Proposta, recusada e cancelado não entram. Arrastar um cartão pede confirmação na própria tela e só então grava, pelas mesmas ações da ficha: começar hoje, travar (etapa + motivo), destravar, concluir, encerrar (recorrente), encerrar a RT (fluxo da RT) ou reativar (recorrente). Movimentos proibidos não aceitam o cartão e explicam o motivo: nada volta para A iniciar depois de começar; não se trava nem conclui o que não começou; concluído não reabre (recorrente reativa); a RT encerrada só volta por "Desfazer encerramento" e o início da RT muda só em Editar RT; não recorrente com etapas abertas abre a ficha ("Faltam N etapas para concluir."). No celular o quadro vira colunas com rolagem lateral e índice de colunas, sem arrastar.
+- **Gatilho:** abertura de Serviços na visão Quadro; cartão solto em outra coluna.
+- **Entradas:** status, início, etapas, data de conclusão, recorrência e tipo (RT) do serviço.
+- **Condições:** as mesmas das ações da ficha (RN-017, RN-018, RN-022).
+- **Processamento:** funções puras `colunaDoServico` e `transicaoExecucao` em `src/lib/quadro-servicos.ts`; componente genérico `src/components/quadro.tsx`.
+- **Saídas:** serviço atualizado e aviso; ou a mensagem do bloqueio.
+- **Exceções:** as mensagens listadas acima.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** nenhum direto.
+- **Impacto Operacional:** acompanhamento visual de toda a carteira em execução.
+- **Impacto Regulatório:** a RT segue as regras do CRQ (RN-001, RN-002) mesmo no quadro.
+- **Evidência:** `src/lib/quadro-servicos.ts` e teste, `src/components/quadro.tsx`, `src/components/servicos.tsx`.
+
+### RN-030 — Funil de prospecção
+- **Objetivo:** acompanhar a venda do primeiro contato ao contrato, com o valor em jogo em cada fase.
+- **Descrição:** Clientes → Funil mostra cartões em quatro colunas: **Prospect** (empresa em prospecção sem proposta), **Proposta enviada**, **Ganho** e **Perdido** (estas duas guardam os últimos 30 dias), com o total de cada coluna. Arrastar dispara a ação da ficha: Prospect → Proposta enviada abre "Nova proposta"; Prospect → Ganho abre "Novo serviço" contratado; Proposta → Ganho é "Cliente aceitou" (na proposta de RT abre o formulário "RT da proposta aceita", RN-027); Proposta → Perdido é "Cliente recusou", com o motivo (RN-026); Perdido → Proposta é "Reabrir proposta". Ficam bloqueados, com o motivo na tela: Ganho não volta (contratado não volta a ser proposta), Prospect não vai para Perdido, Proposta não volta a Prospect e Perdido não vai direto para Ganho.
+- **Gatilho:** abertura de Clientes na visão Funil; cartão solto em outra coluna.
+- **Entradas:** clientes em prospecção, propostas e suas datas de aceite, recusa e validade.
+- **Condições:** as mesmas da proposta (RN-025 a RN-027).
+- **Processamento:** `montarFunil`, `transicaoFunil` e `totalFunil` em `src/lib/funil.ts`; tela em `src/components/funil.tsx`.
+- **Saídas:** proposta criada, aceita, recusada ou reaberta; total por coluna.
+- **Exceções:** as mensagens de bloqueio acima.
+- **Criticidade:** Média.
+- **Impacto Financeiro:** mostra quanto está em proposta e quanto foi ganho ou perdido.
+- **Impacto Operacional:** o químico vê o que precisa de follow-up e por que perde propostas.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `src/lib/funil.ts` e teste, `src/components/funil.tsx`, `src/components/recusar-proposta.tsx`, `supabase/migrations/20261211110000_motivo_da_recusa.sql`.
+
+### RN-031 — Logo do cliente
+- **Objetivo:** reconhecer o cliente de relance na lista e na ficha.
+- **Descrição:** o químico pode enviar o logo ou uma foto da empresa no cadastro do cliente ou clicando no quadro de logo da ficha, e removê-lo pelo menu ⋮. Aceita JPG, PNG ou WebP de até 15 MB; a imagem é reduzida para caber em 256 px e gravada em WebP. Sem logo, a ficha mostra as iniciais; a lista só reserva o espaço do logo quando algum cliente tem um.
+- **Gatilho:** envio ou remoção do logo.
+- **Entradas:** arquivo de imagem.
+- **Condições:** tipo e tamanho acima; o arquivo fica em `fotos/clientes/<escritório>/<cliente>.webp` e as políticas do Storage só deixam o próprio escritório gravar, trocar, apagar e ler essa pasta.
+- **Processamento:** `src/lib/logo-cliente.ts` (redimensiona, envia e grava `clients.logo_url`).
+- **Saídas:** logo na lista e na ficha.
+- **Exceções:** "Use uma imagem em JPG, PNG ou WebP."; "A imagem passa de 15 MB. Escolha uma menor."
+- **Criticidade:** Baixa.
+- **Impacto Financeiro:** nenhum.
+- **Impacto Operacional:** identificação visual mais rápida.
+- **Impacto Regulatório:** nenhum.
+- **Evidência:** `supabase/migrations/20261211120000_logo_do_cliente.sql`, `src/lib/logo-cliente.ts`, `src/components/logo-cliente.tsx`, `src/components/clientes.tsx`.
 
 ### Tabela-resumo das Regras de Negócio
 
@@ -742,7 +802,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | RN-015 | Cliente como centro do cadastro | Domínio / Cadastro | Alta |
 | RN-016 | Serviço recorrente ou não recorrente e % concluído | Domínio / Serviços | Alta |
 | RN-017 | Etapas montadas pelo químico e trava com motivo | Domínio / Serviços | Alta |
-| RN-018 | Situação do serviço: conclusão só com todas as etapas feitas (não recorrente) | Domínio / Serviços | Média |
+| RN-018 | Status do serviço: conclusão só com todas as etapas feitas (não recorrente) | Domínio / Serviços | Média |
 | RN-019 | Modelo de etapas do serviço | Produtividade | Baixa |
 | RN-020 | IA do cliente e da carteira | Inteligência / Custo | Média |
 | RN-021 | Valor recorrente por mês × não recorrente em andamento | Financeiro / Métricas | Média |
@@ -752,6 +812,10 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | RN-025 | Empresa em prospecção | Domínio / Cadastro | Média |
 | RN-026 | Proposta comercial | Domínio / Serviços | Alta |
 | RN-027 | Proposta de RT | Regulatória / Serviços | Alta |
+| RN-028 | Status de serviços e clientes (vocabulário único) | Produto / Experiência | Média |
+| RN-029 | Quadro de serviços | Domínio / Serviços | Média |
+| RN-030 | Funil de prospecção | Domínio / Vendas | Média |
+| RN-031 | Logo do cliente | Domínio / Cadastro | Baixa |
 
 ---
 
@@ -798,6 +862,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Todo serviço é declarado recorrente (valor por mês) ou não recorrente (valor do serviço inteiro) (10/12/2026) | Separar o que entra todo mês do que é entrega com começo e fim, sem classificar lançamento à mão | RN-016, RN-018, RN-021; Dashboard "Recorrente por mês" e "Em andamento" |
 | A RT é um dos serviços, com as regras extras do CRQ; seus dados só mudam pelo formulário da RT (10/12/2026) | Uma visão única por cliente sem duplicar cadastro nem perder a regra do CRQ | RN-022; RT, Projetos e Conformidade saem do menu e viram parte de Serviços |
 | A RT é apenas um tipo de serviço; nada na plataforma dá destaque exclusivo a ela (10/12/2026) | Um produto de consultor que vende vários serviços não pode ter uma área própria só para um deles; o que é específico da RT (CRQ) fica na ficha dela | RN-023; saem a aba RT, o Quadro do CRQ (kanban), o botão "Nova RT", os cartões de RT do Dashboard e o contador do limite no menu |
+| Redesenho das telas no padrão de ERP e home banking (11/12/2026) | Menos texto e mais leitura de relance; tudo resolvido dentro do sistema | Coluna Status em Clientes e Serviços (RN-028); Quadro de serviços (RN-029) e Funil (RN-030) voltam o kanban, agora de todos os serviços; Financeiro com abas, período, faixa de resumo e extrato por dia; título sem descrição nem "Como usar esta tela"; Central de ajuda no menu do nome; Radar regulatório e Biblioteca de POPs como cartões informativos no grupo Consulta, recolhido por padrão; confirmações sempre na tela, nunca na janela do navegador; ícone de copiar ao lado de telefone e e-mail; logo do cliente (RN-031) |
 | Isolamento por RLS em todas as tabelas | Confiança e conformidade (LGPD/sigilo) | Base do modelo multi-tenant |
 | Adotar Supabase remoto como ambiente de referência | Simplificar operação e validação (12/07/2026) | Fluxo local via CLI abandonado; projeto remoto ainda não criado/linkado (pendente — RTQ-4) |
 | Provisionar workspace automaticamente no cadastro | Reduzir atrito de onboarding | Melhora ativação |
@@ -890,7 +955,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | Cliente | Empresa ou pessoa atendida pelo químico; a ficha reúne serviços (a RT inclusa), histórico, documentos e IA (RN-015). |
 | Serviço | Item que o químico vende a um cliente (RT, consultoria mensal, licença sanitária, AFE, parecer, FDS etc.), declarado recorrente ou não recorrente, com etapas opcionais (RN-016). |
 | Etapa | Passo de um serviço, montado pelo químico; pode ficar travada, com motivo (RN-017). |
-| Recorrente × não recorrente | Recorrente: valor por mês, situação Ativo até Encerrado (a RT é um serviço recorrente). Não recorrente: valor do serviço inteiro, Em andamento até Concluído ou Cancelado (RN-016, RN-021). |
+| Recorrente × não recorrente | Recorrente: valor por mês, status Ativo até Encerrado (a RT é um serviço recorrente). Não recorrente: valor do serviço inteiro, Em andamento até Concluído ou Cancelado (RN-016, RN-021). |
 | Prospecção | Empresa que o químico está conquistando e ainda não contratou; fica em Clientes, filtro Prospecção, e vira cliente quando um serviço dela fica ativo (RN-025). |
 | Proposta | Serviço antes do aceite do cliente, com escopo, valor, condições e validade; aceita, vira serviço ativo (RN-026). |
 | Regra do CRQ | Máximo de empresas com RT em vigor por químico (número configurável pelo superadmin), igual em todos os planos (RN-001). |
@@ -916,6 +981,7 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Data | Mudança |
 |---|---|
+| 11/12/2026 | **Redesenho das telas** (a partir de `docs/UIUX.md`, `src/lib/portal.ts`, `src/lib/quadro-servicos.ts`, `src/lib/funil.ts`, `src/lib/logo-cliente.ts` e das migrations `20261211110000_motivo_da_recusa.sql` e `20261211120000_logo_do_cliente.sql`; ainda não publicado em produção). Novas RN-028 (Status), RN-029 (Quadro de serviços), RN-030 (Funil de prospecção) e RN-031 (Logo do cliente). RN-018 passa a se chamar "Status do serviço"; RN-023 ganha as visões Lista e Quadro em Serviços; RN-025 cita o Funil; RN-026 ganha o motivo da recusa. Nova decisão em §18. |
 | 10/12/2026 | **Prospecção e proposta comercial** (curadoria de documentação, a partir de `supabase/migrations/20261211090000_propostas_prospeccao.sql`, `src/lib/segmentos.ts`, `src/lib/proposta.ts`, `src/components/servicos.tsx` e `src/components/clientes.tsx`; ainda não publicado em produção). **RN-024 a RN-027 novas** (catálogo de consultoria química e segmento, empresa em prospecção, proposta comercial, proposta de RT); RN-001 (proposta de RT não conta no limite), RN-015, RN-016, RN-020 e RN-021 ajustadas; §9, §13.11, §14 e glossário atualizados. |
 | 10/12/2026 | **A RT é só um tipo de serviço** (curadoria de documentação, a partir de `src/components/servicos.tsx`, `src/components/pages.tsx`, `src/components/layout.tsx`, `src/App.tsx` e `src/lib/rotas.ts`; decisão de produto de 10/12/2026: nada na plataforma dá destaque exclusivo à RT). **Nova RN-023.** Serviços vira uma lista única com filtros; saem a aba RT, o Quadro do CRQ (kanban), a coluna e o cartão de conformidade, o botão "Nova RT" e os cartões de RT do Dashboard; comunicação ao CRQ e Conformidade passam para a ficha do serviço da RT; o Dashboard fica por serviços ("O que fazer agora"). **RN-001:** o limite do CRQ aparece só no cadastro e na ficha da RT (saiu do menu lateral e do Dashboard) e o título deixa de trazer o número, que é configurável. **RN-009 e RN-022** ajustadas à nova tela. |
 | 10/12/2026 | **Modelo de clientes e serviços** (curadoria de documentação, a partir de `supabase/migrations/20261210100000_servicos.sql` e `src/components/servicos.tsx`; regra de produto definida em 10/12/2026). A palavra "projeto" sai do produto e do banco (`projects` → `services`, `project_stages` → `service_stages`, `project_id` → `service_id`). **RN-016 reescrita:** todo serviço é declarado recorrente (valor por mês; Ativo até Encerrado, pode reativar; fim do contrato opcional e sem alerta) ou não recorrente (valor do serviço inteiro; Em andamento até Concluído ou Cancelado); etapas opcionais; catálogo com `recurring` e `is_rt` (tipos "Responsabilidade técnica" e "Consultoria mensal"). **RN-018 ajustada:** conclusão só com todas as etapas feitas vale para o não recorrente. **RN-021 reescrita:** "Recorrente por mês" e "Em andamento" no Dashboard; Financeiro em recorrentes (RT inclusa), não recorrentes e avulsos. **RN-022 nova:** a RT é um serviço 1:1 mantido por gatilho. Menu do químico passa a Dashboard, Clientes, Serviços, Diário técnico, POPs, Financeiro (RT, Projetos e Conformidade viram parte de Serviços); ficha do cliente com abas Resumo, Serviços, Histórico, Documentos e IA do cliente. Código alterado e ainda não publicado. |
@@ -926,4 +992,4 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ---
 
-_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 10/12/2026, prospecção e proposta comercial). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._
+_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 11/12/2026, redesenho das telas). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._

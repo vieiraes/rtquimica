@@ -159,7 +159,7 @@ test("titular vê os limites na tela: regra do CRQ no cadastro da RT, Equipe lot
   await entrar(pagina, cliente.email);
   // A RT é um serviço como os outros: sem contador no menu nem cartão no Dashboard; a regra do CRQ aparece no cadastro
   await expect(pagina.locator(".nav-uso")).toHaveCount(0);
-  await expect(pagina.locator(".stat-card", { hasText: /RT|CRQ/ })).toHaveCount(0);
+  await expect(pagina.locator(".resumo-celula", { hasText: /RT|CRQ/ })).toHaveCount(0);
   await pagina.goto("/servicos");
   await pagina.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
   const modal = pagina.getByRole("dialog");

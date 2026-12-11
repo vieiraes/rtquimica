@@ -1,32 +1,25 @@
-import { lerReais, lerRetido } from "../lib/valor";
-import { AlertTriangle, CalendarClock, Download, ScanText, FileText, Info, Paperclip, Plus, Receipt, Wallet } from "lucide-react";
+// Financeiro (docs/UIUX.md §3.3): título → abas → período → faixa de resumo → filtros → extrato agrupado por dia.
+import { Download, FileText, Paperclip, Plus, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
+import "../styles/financeiro.css";
+import { Field, MenuAcoes, Modal } from "./primitives";
+import { AcoesDaPagina, ResumoFaixa, SeletorPeriodo, nomeDoMes, type ItemResumo } from "./erp";
+import { confirmar } from "./confirmar";
+import { FormularioLancamento, type DadosLancamento } from "./financeiro-form";
 import { supabase } from "../lib/supabase";
 import { calcularCarneLeao, DESCONTO_SIMPLIFICADO, vencimentoDarf } from "../lib/impostos";
 import { lancamentosDemo } from "../data/mock";
-import { formatarDocumento, nomeCliente } from "../lib/portal";
+import { nomeCliente } from "../lib/portal";
+import { abrirFicha, navegar, ROTAS } from "../lib/rotas";
+import { CELULAR_GUARDADO } from "../../supabase/functions/_shared/celular";
+import {
+  agruparPorDia, bateBusca, CATEGORIAS, CLASSE_COBRANCA, contarHonorarios, dataBr, dataReferencia, despesasDoFiltro, doMes, hojeIso, honorariosDoFiltro, limitarGrupos,
+  linkCobranca, reais, ROTULO_COBRANCA, ROTULO_ORIGEM, rotuloDoDia, semComprovante, somaValores, statusCobranca, textoAtraso,
+  type FiltroDespesa, type FiltroHonorario, type Lancamento, type OrigemHonorario,
+} from "../lib/financeiro";
 import type { Cliente, Projeto, RT } from "../types";
 
-export interface Lancamento {
-  id: string;
-  kind: "receita" | "despesa";
-  rtId: string | null;
-  /** Cliente e serviço do honorário (a RT também é um serviço; aqui ela vem por rtId) */
-  clienteId?: string | null;
-  projetoId?: string | null;
-  payerType: "pf" | "pj" | null;
-  payerName: string | null;
-  payerDocument: string | null;
-  category: string | null;
-  deductible: boolean;
-  description: string;
-  valor: number;
-  retido: number;
-  vencimento: string; // AAAA-MM-DD
-  pagoEm: string | null;
-  comprovante: string | null;
-}
+export type { Lancamento } from "../lib/financeiro";
 
 interface Linha {
   id: string;
@@ -53,196 +46,90 @@ const daLinha = (l: Linha): Lancamento => ({
   vencimento: l.due_date, pagoEm: l.paid_on, comprovante: l.receipt_path,
 });
 
-// Livro-caixa: só despesa necessária à atividade e paga no ano. Locomoção não entra (salvo representante comercial).
-const CATEGORIAS: Record<string, { rotulo: string; dedutivel: boolean }> = {
-  anuidade_crq: { rotulo: "Anuidade do CRQ", dedutivel: true },
-  curso: { rotulo: "Cursos e congressos", dedutivel: true },
-  material: { rotulo: "Material de consumo", dedutivel: true },
-  escritorio: { rotulo: "Aluguel e contas do escritório", dedutivel: true },
-  contador: { rotulo: "Contador", dedutivel: true },
-  deslocamento: { rotulo: "Deslocamento e combustível", dedutivel: false },
-  outros: { rotulo: "Outros", dedutivel: false },
-};
-
-const reais = (valor: number) => valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-const dataBr = (iso: string) => iso.split("-").reverse().join("/");
-const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const mesAtual = () => hojeIso().slice(0, 7);
-const nomeDoMes = (mes: string) => { const [a, m] = mes.split("-").map(Number); const t = new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); return t.charAt(0).toUpperCase() + t.slice(1); };
+const LINHAS_POR_PAGINA = 50;
 
-type Situacao = "recebido" | "aberto" | "atrasado";
-const situacao = (l: Lancamento): Situacao => (l.pagoEm ? "recebido" : l.vencimento < hojeIso() ? "atrasado" : "aberto");
-const ROTULO_SITUACAO: Record<Situacao, string> = { recebido: "Recebido", aberto: "Em aberto", atrasado: "Em atraso" };
+type Aba = "honorarios" | "despesas" | "carne" | "ir";
+const ABAS: Array<[Aba, string]> = [["honorarios", "Honorários"], ["despesas", "Despesas"], ["carne", "Carnê-leão"], ["ir", "Imposto de renda"]];
 
-/** A que o honorário se refere, para o cliente escolhido: a RT, outro serviço dele ou um serviço avulso. */
-const referenciaPadrao = (clienteId: string, rts: RT[], projetos: Projeto[]) => {
-  const rt = rts.find((r) => r.clienteId === clienteId && (r.status === "Ativa" || r.status === "Pendente")) ?? rts.find((r) => r.clienteId === clienteId);
-  if (rt) return `rt:${rt.id}`;
-  const p = projetos.find((x) => x.clienteId === clienteId && x.status === "active") ?? projetos.find((x) => x.clienteId === clienteId);
-  return p ? `projeto:${p.id}` : "avulso";
-};
+type EstadoModal = { tipo: "novo"; kind: Lancamento["kind"] } | { tipo: "editar"; lancamento: Lancamento } | null;
 
-function NovoLancamento({ kind, rts, clientes, projetos, onClose, onSave }: { kind: Lancamento["kind"]; rts: RT[]; clientes: Cliente[]; projetos: Projeto[]; onClose: () => void; onSave: (l: Omit<Lancamento, "id" | "comprovante">, arquivo: File | null) => Promise<void> }) {
-  const receita = kind === "receita";
-  const ativos = useMemo(() => [...clientes].filter((c) => c.ativo).sort((a, b) => nomeCliente(a).localeCompare(nomeCliente(b), "pt-BR")), [clientes]);
-  const [clienteId, setClienteId] = useState<string>(ativos[0]?.id ?? "outro");
-  const [referente, setReferente] = useState<string>(() => (ativos[0] ? referenciaPadrao(ativos[0].id, rts, projetos) : "avulso"));
-  const [payerType, setPayerType] = useState<"pf" | "pj">(ativos[0]?.tipoDocumento === "cpf" ? "pf" : ativos[0] ? "pj" : "pf");
-  const [categoria, setCategoria] = useState("anuidade_crq");
-  const [dedutivel, setDedutivel] = useState(true);
+/** Chips de filtro com a contagem de cada um */
+function Chips<V extends string>({ rotulo, opcoes, valor, onChange }: { rotulo: string; opcoes: Array<{ id: V; rotulo: string; total: number }>; valor: V; onChange: (v: V) => void }) {
+  return (
+    <div className="fin-chips" role="group" aria-label={rotulo}>
+      {opcoes.map((o) => (
+        <button key={o.id} type="button" className={`fin-chip${valor === o.id ? " ativo" : ""}`} aria-pressed={valor === o.id} onClick={() => onChange(o.id)}>
+          {o.rotulo} <b>{o.total}</b>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Busca: campo aberto no computador; no celular fica atrás do ícone */
+function BuscaLista({ valor, onChange, rotulo }: { valor: string; onChange: (v: string) => void; rotulo: string }) {
+  const [aberta, setAberta] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+  return (
+    <div className={`fin-busca${aberta || valor ? " aberta" : ""}`}>
+      <button type="button" className="icon-button fin-busca-icone" aria-label="Abrir a busca" onClick={() => { setAberta(true); window.setTimeout(() => campo.current?.focus(), 0); }}><Search size={18} /></button>
+      <Search size={16} className="fin-busca-lupa" aria-hidden="true" />
+      <input ref={campo} type="search" value={valor} onChange={(e) => onChange(e.target.value)} onBlur={() => !valor && setAberta(false)} placeholder="Buscar" aria-label={rotulo} />
+    </div>
+  );
+}
+
+/** Pede a data do recebimento (hoje por padrão) para um honorário ou para vários de uma vez */
+function RecebimentoModal({ quantidade, total, referencia, onClose, onConfirmar }: { quantidade: number; total: number; referencia: string; onClose: () => void; onConfirmar: (data: string) => Promise<void> }) {
   const [salvando, setSalvando] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [foto, setFoto] = useState<File | null>(null);
-  const [ocr, setOcr] = useState<{ lendo: boolean; mensagem: string }>({ lendo: false, mensagem: "" });
-  const [erros, setErros] = useState<{ valor?: string; retido?: string }>({});
-
-  // Foto do comprovante → OCR no navegador → preenche os campos (o químico confere antes de salvar)
-  const lerFoto = async () => {
-    if (!foto || !formRef.current) return;
-    setOcr({ lendo: true, mensagem: "" });
-    try {
-      const { lerComprovante, ocrDaImagem } = await import("../lib/ocr-comprovante");
-      const dados = lerComprovante(await ocrDaImagem(foto));
-      const campo = (nome: string) => formRef.current!.elements.namedItem(nome) as HTMLInputElement | null;
-      const achados: string[] = [];
-      if (dados.valor !== null && campo("valor")) { campo("valor")!.value = dados.valor.toLocaleString("pt-BR", { minimumFractionDigits: 2 }); achados.push("valor"); }
-      if (dados.data && campo("data")) { campo("data")!.value = dados.data; achados.push("data"); }
-      if (dados.descricao && campo("descricao") && !campo("descricao")!.value) { campo("descricao")!.value = dados.descricao; achados.push("descrição"); }
-      if (dados.categoria && CATEGORIAS[dados.categoria]) { setCategoria(dados.categoria); setDedutivel(CATEGORIAS[dados.categoria].dedutivel); achados.push("categoria"); }
-      setOcr({ lendo: false, mensagem: achados.length ? `Preenchido pela foto: ${achados.join(", ")}. Confira antes de salvar.` : "Não consegui ler valores nesta foto. Preencha à mão." });
-    } catch (erro) {
-      console.error(erro);
-      setOcr({ lendo: false, mensagem: "Não consegui ler a foto agora (a leitura precisa de internet na primeira vez). Preencha à mão." });
-    }
-  };
-  const cliente = ativos.find((c) => c.id === clienteId);
-  const rtsDoCliente = cliente ? rts.filter((r) => r.clienteId === cliente.id) : [];
-  const projetosDoCliente = cliente ? [...projetos.filter((p) => p.clienteId === cliente.id)].sort((a, b) => Number(a.status !== "active") - Number(b.status !== "active")) : [];
-  const rt = referente.startsWith("rt:") ? rtsDoCliente.find((r) => `rt:${r.id}` === referente) : undefined;
-  const projeto = referente.startsWith("projeto:") ? projetosDoCliente.find((p) => `projeto:${p.id}` === referente) : undefined;
-  const trocarCliente = (id: string) => {
-    setClienteId(id);
-    const c = ativos.find((x) => x.id === id);
-    if (c) { setPayerType(c.tipoDocumento === "cpf" ? "pf" : "pj"); setReferente(referenciaPadrao(id, rts, projetos)); }
-  };
-  const descricaoPadrao = rt ? "Honorários de RT" : projeto ? `${projeto.recorrente ? "Mensalidade" : "Serviço"}: ${projeto.titulo}` : "Serviço avulso";
-
   const enviar = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const f = new FormData(event.currentTarget);
-    const texto = (c: string) => String(f.get(c) ?? "").trim();
-    const lido = lerReais(texto("valor"));
-    const retido = receita && payerType === "pj" ? lerRetido(texto("retido"), lido.ok ? lido.valor : Infinity) : { ok: true as const, valor: 0 };
-    setErros({ valor: lido.ok ? undefined : lido.erro, retido: retido.ok ? undefined : retido.erro });
-    if (!lido.ok || !retido.ok) {
-      (event.currentTarget.elements.namedItem(lido.ok ? "retido" : "valor") as HTMLInputElement | null)?.focus();
-      return;
-    }
-    const valor = lido.valor;
-    const data = texto("data");
-    const arquivo = f.get("comprovante");
+    const data = String(new FormData(event.currentTarget).get("data") ?? "");
+    if (!data) return;
     setSalvando(true);
-    try {
-      await onSave({
-        kind,
-        rtId: receita && rt ? String(rt.id) : null,
-        clienteId: receita && cliente ? cliente.id : null,
-        projetoId: receita && projeto ? projeto.id : null,
-        payerType: receita ? payerType : null,
-        payerName: receita ? (cliente ? cliente.nome : texto("pagador") || null) : null,
-        payerDocument: receita ? (cliente ? (cliente.documento ? formatarDocumento(cliente.documento) : null) : texto("documento") || null) : null,
-        category: receita ? null : categoria,
-        deductible: receita ? false : dedutivel,
-        description: texto("descricao") || (receita ? descricaoPadrao : CATEGORIAS[categoria].rotulo),
-        valor,
-        retido: retido.valor,
-        vencimento: data,
-        pagoEm: receita ? (f.get("recebido") ? data : null) : data,
-      }, arquivo instanceof File && arquivo.size > 0 ? arquivo : null);
-    } finally {
-      setSalvando(false);
-    }
+    try { await onConfirmar(data); } finally { setSalvando(false); }
   };
-
+  const varios = quantidade > 1;
   return (
-    <Modal title={receita ? "Novo honorário" : "Nova despesa"} subtitle={receita ? "O que um cliente paga (ou vai pagar): a RT, um serviço recorrente ou um não recorrente" : "Gasto da atividade, com o comprovante para o livro-caixa"} onClose={onClose}>
-      <form ref={formRef} onSubmit={enviar}>
+    <Modal title={varios ? `Marcar ${quantidade} honorários como recebidos?` : "Marcar como recebido?"} subtitle={varios ? `Soma de ${reais(total)}. A data vale para todos.` : `${referencia} · ${reais(total)}`} onClose={onClose}>
+      <form onSubmit={enviar}>
         <div className="form-grid">
-          {receita ? (
-            <>
-              <Field label="Cliente">
-                <select value={clienteId} onChange={(e) => trocarCliente(e.target.value)}>
-                  {ativos.map((c) => <option key={c.id} value={c.id}>{nomeCliente(c)}</option>)}
-                  <option value="outro">Outro pagador (sem cadastro)</option>
-                </select>
-              </Field>
-              {cliente && (
-                <Field label="Referente a">
-                  <select value={referente} onChange={(e) => setReferente(e.target.value)}>
-                    {rtsDoCliente.map((r) => <option key={r.id} value={`rt:${r.id}`}>RT {r.numero.toUpperCase().startsWith(r.documento) ? r.numero : `${r.documento} ${r.numero}`} (recorrente)</option>)}
-                    {projetosDoCliente.map((p) => <option key={p.id} value={`projeto:${p.id}`}>{p.titulo}{p.recorrente ? " (recorrente)" : ""}{p.status === "active" ? "" : p.status === "done" ? (p.recorrente ? " (encerrado)" : " (concluído)") : " (cancelado)"}</option>)}
-                    <option value="avulso">Outro serviço deste cliente</option>
-                  </select>
-                </Field>
-              )}
-              <Field label="Quem paga">
-                <select value={payerType} onChange={(e) => setPayerType(e.target.value as "pf" | "pj")}>
-                  <option value="pj">Empresa (CNPJ)</option>
-                  <option value="pf">Pessoa física (CPF)</option>
-                </select>
-              </Field>
-              {!cliente && <Field label="Nome do pagador"><input name="pagador" required placeholder="Ex.: Sítio Boa Água" /></Field>}
-              {!cliente && <Field label={payerType === "pj" ? "CNPJ" : "CPF"}><input name="documento" inputMode="numeric" /></Field>}
-              <Field label="Descrição"><input name="descricao" placeholder={descricaoPadrao} /></Field>
-              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder={rt?.honorarioMensal ? (rt.honorarioMensal / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : projeto?.valor ? (projeto.valor / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "1.500,00"} aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
-              <Field label="Vencimento"><input name="data" type="date" required defaultValue={hojeIso()} /></Field>
-              {payerType === "pj" && <Field label="IR retido pela empresa (R$)"><input name="retido" inputMode="decimal" placeholder="0,00" aria-invalid={Boolean(erros.retido)} aria-describedby={erros.retido ? "erro-retido" : undefined} onInput={() => erros.retido && setErros((e) => ({ ...e, retido: undefined }))} />{erros.retido && <small className="campo-erro" role="alert" id="erro-retido">{erros.retido}</small>}</Field>}
-              <label className="check-row"><input type="checkbox" name="recebido" /> Já recebi este valor</label>
-            </>
-          ) : (
-            <>
-              <Field label="Categoria">
-                <select value={categoria} onChange={(e) => { setCategoria(e.target.value); setDedutivel(CATEGORIAS[e.target.value].dedutivel); }}>
-                  {Object.entries(CATEGORIAS).map(([id, c]) => <option key={id} value={id}>{c.rotulo}</option>)}
-                </select>
-              </Field>
-              <Field label="Descrição"><input name="descricao" placeholder={CATEGORIAS[categoria].rotulo} /></Field>
-              <Field label="Valor (R$)"><input name="valor" required inputMode="decimal" placeholder="450,00" aria-invalid={Boolean(erros.valor)} aria-describedby={erros.valor ? "erro-valor" : undefined} onInput={() => erros.valor && setErros((e) => ({ ...e, valor: undefined }))} />{erros.valor && <small className="campo-erro" role="alert" id="erro-valor">{erros.valor}</small>}</Field>
-              <Field label="Data do pagamento"><input name="data" type="date" required defaultValue={hojeIso()} /></Field>
-              <Field label="Comprovante"><input name="comprovante" type="file" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0] ?? null; setFoto(f && f.type.startsWith("image/") ? f : null); setOcr({ lendo: false, mensagem: "" }); }} /></Field>
-              {foto && (
-                <div className="ocr-linha">
-                  <button type="button" className="button secondary" onClick={() => void lerFoto()} disabled={ocr.lendo}><ScanText size={16} /> {ocr.lendo ? "Lendo a foto..." : "Ler valores da foto"}</button>
-                  <small>Lê valor, data e o tipo do gasto na foto do comprovante.</small>
-                </div>
-              )}
-              {ocr.mensagem && <p className="form-hint ocr-mensagem" role="status">{ocr.mensagem}</p>}
-              <label className="check-row"><input type="checkbox" checked={dedutivel} onChange={(e) => setDedutivel(e.target.checked)} /> Dedutível no livro-caixa</label>
-              <p className="form-hint">Entra no livro-caixa o gasto necessário à atividade, pago e com comprovante. Deslocamento não entra. Na dúvida, confirme com o contador.</p>
-            </>
-          )}
+          <Field label="Data do recebimento"><input name="data" type="date" required max={hojeIso()} defaultValue={hojeIso()} autoFocus /></Field>
+          <p className="form-hint">O valor entra no carnê-leão e no imposto de renda pela data do recebimento.</p>
         </div>
         <footer>
-          <button type="button" className="button ghost" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar"}</button>
+          <button type="button" className="button ghost" onClick={onClose}>Voltar</button>
+          <button type="submit" className="button primary" disabled={salvando}>{salvando ? "Salvando..." : varios ? "Marcar como recebidos" : "Marcar como recebido"}</button>
         </footer>
       </form>
     </Modal>
   );
 }
 
-type Aba = "honorarios" | "despesas" | "carne" | "ir";
-const ABAS: Array<[Aba, string]> = [["honorarios", "Honorários"], ["despesas", "Despesas"], ["carne", "Carnê-leão"], ["ir", "Imposto de renda"]];
+const pararClique = { onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() };
 
 /** Finanças pessoais do químico: só quem lançou vê (RLS por user_id). */
 export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico, showToast, onMudou }: { rts: RT[]; clientes?: Cliente[]; projetos?: Projeto[]; perfil: { id: string; tenantId: string; regime: "pf" | "pj" | null } | null; quimico: { nome: string; crq: string | null }; showToast: (m: string) => void; onMudou?: () => void }) {
   const [lancamentos, setLancamentos] = useState<Lancamento[]>(supabase ? [] : lancamentosDemo);
   const [carregando, setCarregando] = useState(Boolean(supabase && perfil));
   const [aba, setAba] = useState<Aba>("honorarios");
-  const [modal, setModal] = useState<Lancamento["kind"] | null>(null);
+  const [modal, setModal] = useState<EstadoModal>(null);
   const [mes, setMes] = useState(mesAtual);
   const [ano, setAno] = useState(() => Number(hojeIso().slice(0, 4)));
+  const [filtroH, setFiltroH] = useState<FiltroHonorario>("todos");
+  const [origemH, setOrigemH] = useState<"" | OrigemHonorario>("");
+  const [buscaH, setBuscaH] = useState("");
+  const [filtroD, setFiltroD] = useState<FiltroDespesa>("todas");
+  const [categoriaD, setCategoriaD] = useState("");
+  const [buscaD, setBuscaD] = useState("");
+  const [limite, setLimite] = useState(LINHAS_POR_PAGINA);
+  const [selecionados, setSelecionados] = useState<Set<string>>(new Set());
+  const [receber, setReceber] = useState<string[] | null>(null);
+  const anexoRef = useRef<HTMLInputElement>(null);
+  const alvoAnexo = useRef<Lancamento | null>(null);
   const regime = supabase ? perfil?.regime ?? null : "pf";
+  const hoje = hojeIso();
 
   const carregar = useCallback(async () => {
     if (!supabase || !perfil) return;
@@ -256,25 +143,39 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
 
   useEffect(() => { void carregar(); }, [carregar]);
 
+  // Trocar de período, aba ou filtro recomeça a lista e esquece a seleção
+  useEffect(() => { setLimite(LINHAS_POR_PAGINA); setSelecionados(new Set()); }, [aba, mes, filtroH, origemH, buscaH, filtroD, categoriaD, buscaD]);
+
   const empresaDe = (l: Lancamento) => {
     const c = l.clienteId ? clientes.find((x) => x.id === l.clienteId) : undefined;
     return c ? nomeCliente(c) : l.payerName ?? rts.find((r) => String(r.id) === l.rtId)?.empresa ?? "—";
   };
   /** De serviço recorrente (a RT inclusa), de não recorrente ou avulso. O lançamento da RT também guarda o serviço dela. */
   const servicoDe = (l: Lancamento) => (l.projetoId && !l.rtId ? projetos.find((p) => p.id === l.projetoId) ?? null : null);
-  const origem = (l: Lancamento): "recorrente" | "pontual" | "avulsa" => (l.rtId ? "recorrente" : servicoDe(l) ? (servicoDe(l)!.recorrente ? "recorrente" : "pontual") : l.projetoId ? "pontual" : "avulsa");
+  const origem = (l: Lancamento): OrigemHonorario => (l.rtId ? "recorrente" : servicoDe(l) ? (servicoDe(l)!.recorrente ? "recorrente" : "pontual") : l.projetoId ? "pontual" : "avulsa");
   const tituloProjeto = (l: Lancamento) => (l.rtId ? null : l.projetoId ? servicoDe(l)?.titulo ?? "Serviço" : null);
+  /** Serviço aberto pela ficha: o da RT (rt.servicoId) ou o do próprio lançamento */
+  const servicoParaAbrir = (l: Lancamento) => (l.rtId ? rts.find((r) => String(r.id) === l.rtId)?.servicoId : null) ?? l.projetoId ?? null;
+  const celularDe = (l: Lancamento) => {
+    const c = l.clienteId ? clientes.find((x) => x.id === l.clienteId) : undefined;
+    return c?.contatoCelular && CELULAR_GUARDADO.test(c.contatoCelular) ? { celular: c.contatoCelular, nome: c.contatoNome ?? c.nome } : null;
+  };
 
-  const salvar = async (novo: Omit<Lancamento, "id" | "comprovante">, arquivo: File | null) => {
+  // ---- Gravação ----
+  const novoCaminho = (arquivo: File) => `${perfil!.id}/${crypto.randomUUID()}-${arquivo.name.normalize("NFD").replace(/[^\w.-]+/g, "_")}`;
+  const enviarComprovante = async (arquivo: File): Promise<string | null> => {
+    const caminho = novoCaminho(arquivo);
+    const envio = await supabase!.storage.from("financeiro").upload(caminho, arquivo);
+    if (envio.error) { console.error(envio.error); showToast("Não consegui enviar o comprovante."); return null; }
+    return caminho;
+  };
+
+  const salvar = async (novo: DadosLancamento, arquivo: File | null) => {
     if (!supabase || !perfil) {
       setLancamentos((atual) => [{ ...novo, id: String(Date.now()), comprovante: arquivo ? arquivo.name : null }, ...atual]);
     } else {
       let caminho: string | null = null;
-      if (arquivo) {
-        caminho = `${perfil.id}/${crypto.randomUUID()}-${arquivo.name.normalize("NFD").replace(/[^\w.-]+/g, "_")}`;
-        const envio = await supabase.storage.from("financeiro").upload(caminho, arquivo);
-        if (envio.error) { console.error(envio.error); showToast("Não consegui enviar o comprovante."); return; }
-      }
+      if (arquivo) { caminho = await enviarComprovante(arquivo); if (!caminho) return; }
       const { error } = await supabase.from("financial_entries").insert({
         tenant_id: perfil.tenantId, kind: novo.kind, rt_id: novo.rtId, client_id: novo.clienteId ?? null, service_id: novo.projetoId ?? null, payer_type: novo.payerType, payer_name: novo.payerName, payer_document: novo.payerDocument,
         category: novo.category, deductible: novo.deductible, description: novo.description, amount_cents: Math.round(novo.valor * 100),
@@ -288,19 +189,58 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
     showToast(novo.kind === "receita" ? "Honorário registrado." : "Despesa registrada.");
   };
 
-  const marcarRecebido = async (l: Lancamento) => {
-    const hoje = hojeIso();
+  /** Editar lançamento: mesmo formulário do novo; grava por cima do que já existe (a RLS "Own financial entries" já cobre o update). */
+  const atualizar = async (antes: Lancamento, novo: DadosLancamento, arquivo: File | null) => {
+    let caminho = antes.comprovante;
+    if (!supabase || !perfil) {
+      setLancamentos((atual) => atual.map((x) => (x.id === antes.id ? { ...x, ...novo, comprovante: arquivo ? arquivo.name : x.comprovante } : x)));
+    } else {
+      if (arquivo) { caminho = await enviarComprovante(arquivo); if (!caminho) return; }
+      const { error } = await supabase.from("financial_entries").update({
+        rt_id: novo.rtId, client_id: novo.clienteId ?? null, service_id: novo.projetoId ?? null, payer_type: novo.payerType, payer_name: novo.payerName, payer_document: novo.payerDocument,
+        category: novo.category, deductible: novo.deductible, description: novo.description, amount_cents: Math.round(novo.valor * 100),
+        withheld_tax_cents: Math.round(novo.retido * 100), due_date: novo.vencimento, paid_on: novo.pagoEm, receipt_path: caminho,
+      }).eq("id", antes.id);
+      if (error) { console.error(error); showToast("Não consegui salvar as alterações."); return; }
+      if (arquivo && antes.comprovante) await supabase.storage.from("financeiro").remove([antes.comprovante]);
+      await carregar();
+      onMudou?.();
+    }
+    setModal(null);
+    showToast("Lançamento atualizado.");
+  };
+
+  const anexar = async (l: Lancamento, arquivo: File) => {
+    if (!supabase || !perfil) {
+      setLancamentos((atual) => atual.map((x) => (x.id === l.id ? { ...x, comprovante: arquivo.name } : x)));
+      showToast("Comprovante anexado.");
+      return;
+    }
+    const caminho = await enviarComprovante(arquivo);
+    if (!caminho) return;
+    const { error } = await supabase.from("financial_entries").update({ receipt_path: caminho }).eq("id", l.id);
+    if (error) { console.error(error); await supabase.storage.from("financeiro").remove([caminho]); showToast("Não consegui anexar o comprovante."); return; }
+    if (l.comprovante) await supabase.storage.from("financeiro").remove([l.comprovante]);
+    await carregar();
+    onMudou?.();
+    showToast("Comprovante anexado.");
+  };
+
+  const marcarRecebidos = async (ids: string[], data: string) => {
     if (supabase) {
-      const { error } = await supabase.from("financial_entries").update({ paid_on: hoje }).eq("id", l.id);
+      const { error } = await supabase.from("financial_entries").update({ paid_on: data }).in("id", ids);
       if (error) { console.error(error); showToast("Não consegui atualizar."); return; }
       onMudou?.();
     }
-    setLancamentos((atual) => atual.map((x) => (x.id === l.id ? { ...x, pagoEm: hoje } : x)));
-    showToast("Marcado como recebido.");
+    setLancamentos((atual) => atual.map((x) => (ids.includes(x.id) ? { ...x, pagoEm: data } : x)));
+    setSelecionados(new Set());
+    setReceber(null);
+    showToast(ids.length === 1 ? "Marcado como recebido." : `${ids.length} honorários marcados como recebidos.`);
   };
 
   const excluir = async (l: Lancamento) => {
-    if (!window.confirm(`Excluir "${l.description}" de ${reais(l.valor)}?`)) return;
+    const quem = l.kind === "receita" ? `${empresaDe(l)}, ${l.description}` : l.description;
+    if (!(await confirmar({ titulo: "Excluir lançamento?", texto: `${quem}, ${reais(l.valor)}. O valor sai do extrato, do carnê-leão e do imposto de renda, e não dá para desfazer.`, acao: "Excluir", perigo: true }))) return;
     if (supabase) {
       const { error } = await supabase.from("financial_entries").delete().eq("id", l.id);
       if (error) { console.error(error); showToast("Não consegui excluir."); return; }
@@ -320,19 +260,52 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
     if (aba) { aba.opener = null; aba.location.href = data.signedUrl; } else window.location.assign(data.signedUrl);
   };
 
-  const receitas = lancamentos.filter((l) => l.kind === "receita");
-  const despesas = lancamentos.filter((l) => l.kind === "despesa");
-  const noMes = (iso: string | null, m: string) => Boolean(iso?.startsWith(m));
+  const cobrar = (l: Lancamento) => {
+    const c = celularDe(l);
+    if (!c) return;
+    window.open(linkCobranca({ celular: c.celular, nome: c.nome, descricao: tituloProjeto(l) ?? l.description, valor: l.valor, vencimento: l.vencimento, hoje }), "_blank", "noopener,noreferrer");
+  };
+
+  // ---- Dados das abas ----
+  const receitas = useMemo(() => lancamentos.filter((l) => l.kind === "receita"), [lancamentos]);
+  const despesas = useMemo(() => lancamentos.filter((l) => l.kind === "despesa"), [lancamentos]);
   const noAno = (iso: string | null, a: number) => Boolean(iso?.startsWith(String(a)));
-  const soma = (ls: Lancamento[], campo: "valor" | "retido" = "valor") => ls.reduce((t, l) => t + l[campo], 0);
-  const atrasados = receitas.filter((l) => situacao(l) === "atrasado");
+  const atrasados = receitas.filter((l) => statusCobranca(l, hoje) === "atraso");
+
+  // Honorários: o resumo olha tudo; filtros, busca e chips só mexem na lista
+  const baseH = receitas.filter((l) => (!origemH || origem(l) === origemH) && bateBusca(buscaH, empresaDe(l), l.description, tituloProjeto(l)));
+  const contagemH = contarHonorarios(baseH, mes, hoje);
+  const listaH = honorariosDoFiltro(baseH, filtroH, mes, hoje);
+  const gruposH = agruparPorDia(listaH, dataReferencia, (l) => l.valor);
+  const selecionaveis = listaH.filter((l) => !l.pagoEm);
+  const marcados = selecionaveis.filter((l) => selecionados.has(l.id));
+
+  const resumoH: ItemResumo[] = [
+    { id: "recebido", rotulo: "Recebido", valor: reais(somaValores(receitas.filter((l) => l.pagoEm && doMes(l.pagoEm, mes)))), ativo: filtroH === "recebidos", onClick: () => setFiltroH("recebidos") },
+    { id: "receber", rotulo: "A receber", valor: reais(somaValores(honorariosDoFiltro(receitas, "receber", mes, hoje))), ativo: filtroH === "receber", onClick: () => setFiltroH("receber") },
+    { id: "atraso", rotulo: "Em atraso", valor: reais(somaValores(atrasados)), tom: atrasados.length > 0 ? "atraso" : undefined, sub: `${atrasados.length} ${atrasados.length === 1 ? "cobrança" : "cobranças"}`, ativo: filtroH === "atraso", onClick: () => setFiltroH("atraso") },
+    { id: "total", rotulo: "Total do período", valor: reais(somaValores(honorariosDoFiltro(receitas, "todos", mes, hoje))), ativo: filtroH === "todos", onClick: () => setFiltroH("todos") },
+  ];
+
+  // Despesas: no período pela data do pagamento
+  const despesasDoMes = despesas.filter((l) => doMes(dataReferencia({ vencimento: l.vencimento, pagoEm: l.pagoEm }), mes));
+  const baseD = despesasDoMes.filter((l) => bateBusca(buscaD, l.description, CATEGORIAS[l.category ?? "outros"]?.rotulo));
+  const contagemD = (f: FiltroDespesa) => despesasDoFiltro(baseD, f, categoriaD).length;
+  const listaD = despesasDoFiltro(baseD, filtroD, categoriaD);
+  const gruposD = agruparPorDia(listaD, (l) => l.pagoEm ?? l.vencimento, (l) => l.valor);
+  const faltaComprovante = despesasDoMes.filter(semComprovante).length;
+  const resumoD: ItemResumo[] = [
+    { id: "pagas", rotulo: "Pagas no período", valor: reais(somaValores(despesasDoMes)), ativo: filtroD === "todas", onClick: () => setFiltroD("todas") },
+    { id: "dedutiveis", rotulo: "Dedutíveis", valor: reais(somaValores(despesasDoMes.filter((l) => l.deductible))), ativo: filtroD === "dedutiveis", onClick: () => setFiltroD("dedutiveis") },
+    { id: "sem", rotulo: "Sem comprovante", valor: faltaComprovante, tom: faltaComprovante > 0 ? "alerta" : undefined, ativo: filtroD === "sem", onClick: () => setFiltroD("sem") },
+  ];
 
   // Carnê-leão: dinheiro de pessoa física recebido no mês; livro-caixa: despesas dedutíveis pagas no mês
   const carne = useMemo(() => {
-    const rec = receitas.filter((l) => l.payerType === "pf" && noMes(l.pagoEm, mes));
-    const ded = despesas.filter((l) => l.deductible && noMes(l.pagoEm, mes));
+    const rec = receitas.filter((l) => l.payerType === "pf" && l.pagoEm && doMes(l.pagoEm, mes));
+    const ded = despesas.filter((l) => l.deductible && l.pagoEm && doMes(l.pagoEm, mes));
     const [a, m] = mes.split("-").map(Number);
-    return { rec, ded, calculo: calcularCarneLeao(soma(rec), soma(ded)), darf: vencimentoDarf(a, m - 1) };
+    return { rec, ded, calculo: calcularCarneLeao(somaValores(rec), somaValores(ded)), darf: vencimentoDarf(a, m - 1) };
   }, [receitas, despesas, mes]);
 
   // Resumo anual
@@ -350,12 +323,12 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
     const meses = Array.from(new Set(pf.map((l) => l.pagoEm!.slice(0, 7)))).sort();
     const carneAno = meses.map((m) => {
       const recM = pf.filter((l) => l.pagoEm!.startsWith(m));
-      const dedM = despesas.filter((l) => l.deductible && noMes(l.pagoEm, m));
-      return { mes: m, ...calcularCarneLeao(soma(recM), soma(dedM)) };
+      const dedM = despesas.filter((l) => l.deductible && l.pagoEm && doMes(l.pagoEm, m));
+      return { mes: m, ...calcularCarneLeao(somaValores(recM), somaValores(dedM)) };
     });
     const porCategoria = new Map<string, number>();
     for (const l of despesas.filter((x) => x.deductible && noAno(x.pagoEm, ano))) porCategoria.set(l.category ?? "outros", (porCategoria.get(l.category ?? "outros") ?? 0) + l.valor);
-    return { fontes: [...porFonte.values()].sort((a, b) => b.total - a.total), carneAno, porCategoria: [...porCategoria.entries()], totalPf: soma(pf) };
+    return { fontes: [...porFonte.values()].sort((a, b) => b.total - a.total), carneAno, porCategoria: [...porCategoria.entries()], totalPf: somaValores(pf) };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [receitas, despesas, ano, rts]);
 
@@ -390,157 +363,266 @@ export function Financeiro({ rts, clientes = [], projetos = [], perfil, quimico,
     }
   };
 
-  const anos = Array.from(new Set([Number(hojeIso().slice(0, 4)), ...lancamentos.map((l) => Number(l.vencimento.slice(0, 4)))])).sort((a, b) => b - a);
+  const alternar = (id: string) => setSelecionados((atual) => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
+  const todosMarcados = selecionaveis.length > 0 && marcados.length === selecionaveis.length;
+  const abrirRecebimento = (ids: string[]) => setReceber(ids);
+  const paraReceber = receber ? lancamentos.filter((l) => receber.includes(l.id)) : [];
+  const verAtrasados = () => { setAba("honorarios"); setFiltroH("atraso"); };
+
+  const periodoMes = <SeletorPeriodo tipo="mes" valor={mes} atual={mesAtual()} onChange={setMes} />;
+  const cabecalhoDia = (dia: string, subtotal: number) => (
+    <h3 className="ext-dia-cab"><span>{rotuloDoDia(dia, hoje)}</span><b>{reais(subtotal)}</b></h3>
+  );
 
   return (
     <div className="financeiro">
       {carregando && <div className="loading-strip">Carregando o financeiro...</div>}
-      {atrasados.length > 0 && aba !== "honorarios" && (
-        <button className="fin-alerta" onClick={() => setAba("honorarios")} title="Abrir a aba Honorários">
-          <AlertTriangle size={19} /> {atrasados.length === 1 ? "1 honorário em atraso" : `${atrasados.length} honorários em atraso`}, somando {reais(soma(atrasados))}.
-        </button>
-      )}
 
-      <div className="fin-topo">
-        <div className="filter-tabs" role="tablist" aria-label="Seções do financeiro">
-          {ABAS.map(([id, rotulo]) => <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? "active" : ""} onClick={() => setAba(id)}>{rotulo}</button>)}
+      <div className="fin-linha-abas">
+        <div className="fin-abas" role="tablist" aria-label="Seções do financeiro">
+          {ABAS.map(([id, rotulo]) => <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? "ativa" : ""} onClick={(e) => { setAba(id); e.currentTarget.scrollIntoView?.({ inline: "nearest", block: "nearest" }); }}>{rotulo}</button>)}
         </div>
-        {aba === "honorarios" && <button className="button primary" onClick={() => setModal("receita")}><Plus size={18} /> Novo honorário</button>}
-        {aba === "despesas" && <button className="button primary" onClick={() => setModal("despesa")}><Plus size={18} /> Nova despesa</button>}
+        {atrasados.length > 0 && aba !== "honorarios" && (
+          <button type="button" className="fin-chip-atraso" onClick={verAtrasados} title="Ver os honorários em atraso">Em atraso <b>{atrasados.length}</b></button>
+        )}
+        {(aba === "honorarios" || aba === "despesas") && (
+          <AcoesDaPagina>
+          <button className="button primary fin-novo" onClick={() => setModal({ tipo: "novo", kind: aba === "honorarios" ? "receita" : "despesa" })}>
+            <Plus size={18} aria-hidden="true" />
+            <span className="so-pc">{aba === "honorarios" ? "Novo honorário" : "Nova despesa"}</span>
+            <span className="so-celular" aria-hidden="true">Novo</span>
+          </button>
+          </AcoesDaPagina>
+        )}
       </div>
 
       {aba === "honorarios" && (
         <>
-          <section className="stat-grid">
-            <article className="stat-card"><div className="stat-icon green"><Wallet size={21} /></div><span>Recebido no mês</span><strong>{reais(soma(receitas.filter((l) => noMes(l.pagoEm, mesAtual()))))}</strong><small>{nomeDoMes(mesAtual())}</small></article>
-            <article className="stat-card"><div className="stat-icon blue"><CalendarClock size={21} /></div><span>A receber</span><strong>{reais(soma(receitas.filter((l) => situacao(l) === "aberto")))}</strong><small>dentro do prazo</small></article>
-            <article className="stat-card"><div className="stat-icon red"><AlertTriangle size={21} /></div><span>Em atraso</span><strong>{reais(soma(atrasados))}</strong><small>{atrasados.length} {atrasados.length === 1 ? "cobrança" : "cobranças"}</small></article>
-            <article className="stat-card"><div className="stat-icon green"><Receipt size={21} /></div><span>Recebido no ano</span><strong>{reais(soma(receitas.filter((l) => noAno(l.pagoEm, Number(mesAtual().slice(0, 4))))))}</strong><small>de janeiro até hoje</small></article>
-          </section>
-          <article className="panel table-panel">
-            <PanelHeader title="Honorários por cliente" subtitle="RT e os demais serviços, recorrentes ou não, com vencimento e situação" />
-            {receitas.length > 0 && (() => {
-              const doAno = receitas.filter((l) => noAno(l.pagoEm, Number(mesAtual().slice(0, 4))));
-              const de = (o: ReturnType<typeof origem>) => soma(doAno.filter((l) => origem(l) === o));
-              return (
-                <p className="fin-origem" data-testid="fin-origem">
-                  Recebido no ano: <b>{reais(de("recorrente"))}</b> de serviços recorrentes (RT inclusa) · <b>{reais(de("pontual"))}</b> de serviços não recorrentes{de("avulsa") > 0 ? <> · <b>{reais(de("avulsa"))}</b> avulsos</> : null}
-                </p>
-              );
-            })()}
-            {receitas.length === 0 ? <p className="table-empty">Nenhum honorário lançado ainda.</p> : (
-              <div className="fin-table">
-                {receitas.map((l) => {
-                  const s = situacao(l);
-                  return (
-                    <div key={l.id}>
-                      <span><b>{empresaDe(l)}</b><small>{tituloProjeto(l) ? `Serviço: ${tituloProjeto(l)}` : l.description}{l.payerType === "pf" ? " · pessoa física" : ""}</small></span>
-                      <span><b>{dataBr(l.vencimento)}</b><small>{l.pagoEm ? `recebido em ${dataBr(l.pagoEm)}` : "vencimento"}</small></span>
-                      <span className="fin-valor">{reais(l.valor)}</span>
-                      <span className={`status ${s}`}>{ROTULO_SITUACAO[s]}</span>
-                      <MenuAcoes rotulo={`${empresaDe(l)} ${dataBr(l.vencimento)}`} acoes={[...(l.pagoEm ? [] : [{ texto: "Marcar como recebido", fazer: () => void marcarRecebido(l) }]), { texto: "Excluir", perigo: true, fazer: () => void excluir(l) }]} />
-                    </div>
-                  );
-                })}
+          <div className="fin-periodo">{periodoMes}</div>
+          <ResumoFaixa rotulo="Resumo dos honorários" itens={resumoH} />
+          <div className="fin-filtros">
+            <Chips<FiltroHonorario> rotulo="Filtrar honorários" valor={filtroH} onChange={setFiltroH} opcoes={[
+              { id: "todos", rotulo: "Todos", total: contagemH.todos }, { id: "receber", rotulo: "A receber", total: contagemH.receber },
+              { id: "atraso", rotulo: "Em atraso", total: contagemH.atraso }, { id: "recebidos", rotulo: "Recebidos", total: contagemH.recebidos },
+            ]} />
+            <select className="fin-select" value={origemH} onChange={(e) => setOrigemH(e.target.value as "" | OrigemHonorario)} aria-label="Origem do honorário" data-testid="fin-origem">
+              <option value="">Todas as origens</option>
+              {(Object.keys(ROTULO_ORIGEM) as OrigemHonorario[]).map((o) => <option key={o} value={o}>{ROTULO_ORIGEM[o]}</option>)}
+            </select>
+            <BuscaLista valor={buscaH} onChange={setBuscaH} rotulo="Buscar por cliente ou descrição" />
+          </div>
+
+          {marcados.length > 0 && (
+            <div className="fin-lote" role="status">
+              <span><b>{marcados.length}</b> {marcados.length === 1 ? "selecionado" : "selecionados"}</span>
+              <button type="button" className="button primary" onClick={() => abrirRecebimento(marcados.map((l) => l.id))}>Marcar como recebidos</button>
+              <button type="button" className="button ghost" onClick={() => setSelecionados(new Set())}>Limpar seleção</button>
+            </div>
+          )}
+
+          {receitas.length === 0 ? (
+            <article className="ext-painel"><div className="ext-vazio"><p>Nenhum honorário lançado ainda.</p><button className="button primary" onClick={() => setModal({ tipo: "novo", kind: "receita" })}><Plus size={18} aria-hidden="true" /> Novo honorário</button></div></article>
+          ) : listaH.length === 0 ? (
+            <article className="ext-painel"><div className="ext-vazio"><p>Nenhum honorário neste filtro.</p></div></article>
+          ) : (
+            <article className="ext-painel">
+              <div className="ext-colunas ext-honor">
+                <span className="ext-sel">
+                  {selecionaveis.length > 0 && <input type="checkbox" aria-label="Selecionar todos os honorários em aberto" title="Selecionar todos os honorários em aberto" checked={todosMarcados} onChange={() => setSelecionados(todosMarcados ? new Set() : new Set(selecionaveis.map((l) => l.id)))} />}
+                </span>
+                <span>Cliente</span><span className="ext-origem">Origem</span><span>Status</span><span className="ext-valor">Valor</span><span />
               </div>
-            )}
-          </article>
+              {limitarGrupos(gruposH, limite).map((g) => (
+                <section key={g.dia} className="ext-dia" aria-label={rotuloDoDia(g.dia, hoje)}>
+                  {cabecalhoDia(g.dia, g.subtotal)}
+                  {g.itens.map((l) => {
+                    const st = statusCobranca(l, hoje);
+                    const atraso = st === "atraso" ? textoAtraso(l.vencimento, hoje) : null;
+                    const pessoaFisica = l.payerType === "pf";
+                    const servico = servicoParaAbrir(l);
+                    return (
+                      <div key={l.id} className={`ext-linha ext-honor${selecionados.has(l.id) ? " marcada" : ""}`} onClick={() => setModal({ tipo: "editar", lancamento: l })}>
+                        <span className="ext-sel" {...pararClique}>
+                          {!l.pagoEm && <input type="checkbox" aria-label={`Selecionar ${empresaDe(l)}, ${reais(l.valor)}`} checked={selecionados.has(l.id)} onChange={() => alternar(l.id)} />}
+                        </span>
+                        <span className="ext-principal"><b>{empresaDe(l)}{pessoaFisica && <span className="marca-pf" title="Pessoa física">PF</span>}</b><small>{tituloProjeto(l) ?? l.description}</small></span>
+                        <span className="ext-origem">{ROTULO_ORIGEM[origem(l)]}</span>
+                        <span className="ext-status"><span className={`status ${CLASSE_COBRANCA[st]}`}>{ROTULO_COBRANCA[st]}</span>{atraso && <small>{atraso}</small>}</span>
+                        <span className={`ext-valor${st === "atraso" ? " atraso" : ""}`}>{reais(l.valor)}</span>
+                        <span className="ext-menu" {...pararClique}>
+                          <MenuAcoes rotulo={`${empresaDe(l)} ${dataBr(l.vencimento)}`} acoes={[
+                            ...(l.pagoEm ? [] : [{ texto: "Marcar como recebido", fazer: () => abrirRecebimento([l.id]) }]),
+                            ...(!l.pagoEm && celularDe(l) ? [{ texto: "Cobrar pelo WhatsApp", fazer: () => cobrar(l) }] : []),
+                            ...(servico ? [{ texto: "Abrir serviço", fazer: () => abrirFicha("servicos", servico) }] : []),
+                            { texto: "Editar", fazer: () => setModal({ tipo: "editar", lancamento: l }) },
+                            { texto: "Excluir", perigo: true, fazer: () => void excluir(l) },
+                          ]} />
+                        </span>
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+              <footer className="ext-rodape">
+                <span>{filtroH === "atraso" ? "Total em atraso" : "Total do período"}</span>
+                <b>{reais(somaValores(listaH))}</b>
+              </footer>
+              {listaH.length > limite && <div className="ext-mais"><button type="button" className="button secondary" onClick={() => setLimite((n) => n + LINHAS_POR_PAGINA)}>Carregar mais</button></div>}
+            </article>
+          )}
         </>
       )}
 
       {aba === "despesas" && (
         <>
-          <section className="stat-grid two">
-            <article className="stat-card"><div className="stat-icon amber"><Receipt size={21} /></div><span>Despesas no mês</span><strong>{reais(soma(despesas.filter((l) => noMes(l.pagoEm, mesAtual()))))}</strong><small>{nomeDoMes(mesAtual())}</small></article>
-            <article className="stat-card"><div className="stat-icon green"><FileText size={21} /></div><span>Dedutíveis no ano</span><strong>{reais(soma(despesas.filter((l) => l.deductible && noAno(l.pagoEm, Number(mesAtual().slice(0, 4))))))}</strong><small>entram no livro-caixa</small></article>
-          </section>
-          <article className="panel table-panel">
-            <PanelHeader title="Despesas da atividade" subtitle="Guarde o comprovante: sem ele a despesa não vale na declaração" />
-            {despesas.length === 0 ? <p className="table-empty">Nenhuma despesa lançada ainda.</p> : (
-              <div className="fin-table">
-                {despesas.map((l) => (
-                  <div key={l.id}>
-                    <span><b>{l.description}</b><small>{CATEGORIAS[l.category ?? "outros"]?.rotulo ?? l.category}{l.comprovante ? <> · <button type="button" className="link-inline" onClick={() => void verComprovante(l)}><Paperclip size={12} /> ver comprovante</button></> : " · sem comprovante"}</small></span>
-                    <span><b>{dataBr(l.pagoEm ?? l.vencimento)}</b><small>pagamento</small></span>
-                    <span className="fin-valor">{reais(l.valor)}</span>
-                    <span className={`status ${l.deductible ? "recebido" : "neutro"}`}>{l.deductible ? "Dedutível" : "Não dedutível"}</span>
-                    <MenuAcoes rotulo={l.description} acoes={[...(l.comprovante ? [{ texto: "Ver comprovante", fazer: () => void verComprovante(l) }] : []), { texto: "Excluir", perigo: true, fazer: () => void excluir(l) }]} />
-                  </div>
-                ))}
+          <div className="fin-periodo">{periodoMes}</div>
+          <ResumoFaixa rotulo="Resumo das despesas" itens={resumoD} />
+          <div className="fin-filtros">
+            <Chips<FiltroDespesa> rotulo="Filtrar despesas" valor={filtroD} onChange={setFiltroD} opcoes={[
+              { id: "todas", rotulo: "Todas", total: contagemD("todas") }, { id: "dedutiveis", rotulo: "Dedutíveis", total: contagemD("dedutiveis") },
+              { id: "nao", rotulo: "Não dedutíveis", total: contagemD("nao") }, { id: "sem", rotulo: "Sem comprovante", total: contagemD("sem") },
+            ]} />
+            <select className="fin-select" value={categoriaD} onChange={(e) => setCategoriaD(e.target.value)} aria-label="Categoria da despesa">
+              <option value="">Todas as categorias</option>
+              {Object.entries(CATEGORIAS).map(([id, c]) => <option key={id} value={id}>{c.rotulo}</option>)}
+            </select>
+            <BuscaLista valor={buscaD} onChange={setBuscaD} rotulo="Buscar por descrição ou categoria" />
+          </div>
+          {despesas.length === 0 ? (
+            <article className="ext-painel"><div className="ext-vazio"><p>Nenhuma despesa lançada ainda.</p><button className="button primary" onClick={() => setModal({ tipo: "novo", kind: "despesa" })}><Plus size={18} aria-hidden="true" /> Nova despesa</button></div></article>
+          ) : listaD.length === 0 ? (
+            <article className="ext-painel"><div className="ext-vazio"><p>Nenhuma despesa neste filtro.</p></div></article>
+          ) : (
+            <article className="ext-painel">
+              <div className="ext-colunas ext-desp" aria-hidden="true">
+                <span>Descrição</span><span>Status</span><span /><span className="ext-valor">Valor</span><span />
               </div>
-            )}
-          </article>
+              {limitarGrupos(gruposD, limite).map((g) => (
+                <section key={g.dia} className="ext-dia" aria-label={rotuloDoDia(g.dia, hoje)}>
+                  {cabecalhoDia(g.dia, g.subtotal)}
+                  {g.itens.map((l) => {
+                    const falta = semComprovante(l);
+                    return (
+                      <div key={l.id} className="ext-linha ext-desp" onClick={() => setModal({ tipo: "editar", lancamento: l })}>
+                        <span className="ext-principal"><b>{l.description}</b><small>{CATEGORIAS[l.category ?? "outros"]?.rotulo ?? l.category}</small></span>
+                        <span className="ext-status"><span className={`status ${falta ? "st-alerta" : l.deductible ? "st-ok" : "st-fim"}`}>{falta ? "Sem comprovante" : l.deductible ? "Dedutível" : "Não dedutível"}</span></span>
+                        <span className="ext-clipe" {...pararClique}>
+                          {l.comprovante && <button type="button" className="icon-button" aria-label={`Ver comprovante: ${l.description}`} title="Ver comprovante" onClick={() => void verComprovante(l)}><Paperclip size={16} /></button>}
+                        </span>
+                        <span className="ext-valor">{reais(l.valor)}</span>
+                        <span className="ext-menu" {...pararClique}>
+                          <MenuAcoes rotulo={l.description} acoes={[
+                            ...(l.comprovante ? [{ texto: "Ver comprovante", fazer: () => void verComprovante(l) }] : [{ texto: "Anexar comprovante", fazer: () => { alvoAnexo.current = l; anexoRef.current?.click(); } }]),
+                            { texto: "Editar", fazer: () => setModal({ tipo: "editar", lancamento: l }) },
+                            { texto: "Excluir", perigo: true, fazer: () => void excluir(l) },
+                          ]} />
+                        </span>
+                      </div>
+                    );
+                  })}
+                </section>
+              ))}
+              <footer className="ext-rodape"><span>Total do período</span><b>{reais(somaValores(listaD))}</b></footer>
+              {listaD.length > limite && <div className="ext-mais"><button type="button" className="button secondary" onClick={() => setLimite((n) => n + LINHAS_POR_PAGINA)}>Carregar mais</button></div>}
+            </article>
+          )}
+          <input ref={anexoRef} type="file" hidden accept="image/*,application/pdf" aria-label="Anexar comprovante" onChange={(e) => { const arquivo = e.target.files?.[0]; const alvo = alvoAnexo.current; e.target.value = ""; if (arquivo && alvo) void anexar(alvo, arquivo); }} />
         </>
       )}
 
       {aba === "carne" && (
-        <article className="panel fin-carne">
-          <PanelHeader title="Carnê-leão do mês" subtitle="Imposto mensal sobre o que você recebeu de pessoa física no CPF" />
-          {regime === "pj" ? (
-            <p className="fin-aviso"><Info size={18} /> Você recebe pela sua empresa, então o carnê-leão não se aplica: os impostos saem na empresa (Simples ou outro regime). No imposto de renda da pessoa física entram o pró-labore e os lucros que o contador informar.</p>
-          ) : (
-            <>
-              {regime === null && <p className="fin-aviso"><Info size={18} /> Informe em "Perfil e configurações" (clique no seu nome, no canto superior direito) se você recebe no CPF ou pela sua empresa. A conta abaixo vale para quem recebe no CPF.</p>}
-              <div className="fin-mes"><Field label="Mês"><input type="month" value={mes} onChange={(e) => setMes(e.target.value || mesAtual())} /></Field></div>
-              <dl className="fin-calc">
+        regime === "pj" ? (
+          <p className="fin-faixa">Você recebe pela empresa: o carnê-leão não se aplica.</p>
+        ) : (
+          <>
+            {regime === null && (
+              <div className="fin-faixa">
+                <span>Informe se você recebe no CPF ou pela empresa. A conta abaixo vale para quem recebe no CPF.</span>
+                <button type="button" className="button secondary" onClick={() => navegar(ROTAS.perfil)}>Informar regime</button>
+              </div>
+            )}
+            <div className="fin-periodo">{periodoMes}</div>
+            <ResumoFaixa rotulo="Resumo do carnê-leão" itens={[
+              { id: "rec", rotulo: "Recebido de pessoas físicas", valor: reais(carne.calculo.rendimentos) },
+              { id: "base", rotulo: "Base de cálculo", valor: reais(carne.calculo.base) },
+              { id: "imposto", rotulo: "Imposto estimado", valor: reais(carne.calculo.imposto) },
+              { id: "darf", rotulo: "DARF vence em", valor: carne.calculo.imposto > 0 ? carne.darf.toLocaleDateString("pt-BR") : "sem imposto" },
+            ]} />
+            <article className="ext-painel fin-demo">
+              <dl>
                 <div><dt>Recebido de pessoas físicas</dt><dd>{reais(carne.calculo.rendimentos)}</dd></div>
-                <div><dt>{carne.calculo.usouSimplificado ? `Desconto simplificado (maior que o livro-caixa de ${reais(soma(carne.ded))})` : "Livro-caixa (despesas dedutíveis pagas no mês)"}</dt><dd>− {reais(carne.calculo.deducoes)}</dd></div>
+                <div><dt>{carne.calculo.usouSimplificado ? `Desconto simplificado (maior que o livro-caixa de ${reais(somaValores(carne.ded))})` : "Livro-caixa (despesas dedutíveis pagas no mês)"}</dt><dd>− {reais(carne.calculo.deducoes)}</dd></div>
                 <div><dt>Base de cálculo</dt><dd>{reais(carne.calculo.base)}</dd></div>
                 <div><dt>Imposto pela tabela</dt><dd>{reais(carne.calculo.impostoTabela)}</dd></div>
                 {carne.calculo.reducao > 0 && <div><dt>Redução de 2026 (rendimento até R$ 7.350)</dt><dd>− {reais(carne.calculo.reducao)}</dd></div>}
                 <div className="total"><dt>Imposto estimado</dt><dd>{reais(carne.calculo.imposto)}</dd></div>
               </dl>
-              <p className="fin-darf">
-                {carne.calculo.imposto > 0
-                  ? <>Pague o DARF até <b>{carne.darf.toLocaleDateString("pt-BR")}</b> pelo Carnê-Leão Web, no e-CAC da Receita.</>
-                  : <>Sem imposto a pagar neste mês. Mesmo assim, lance os recebimentos no Carnê-Leão Web até <b>{carne.darf.toLocaleDateString("pt-BR")}</b>.</>}
-              </p>
-              <p className="form-hint">Estimativa para você se planejar; o valor oficial é o do Carnê-Leão Web. Recebimentos de empresa não entram aqui: a empresa é quem retém o imposto. O desconto simplificado (até {reais(DESCONTO_SIMPLIFICADO)}) entra no lugar das deduções quando é maior.</p>
-            </>
-          )}
-        </article>
+            </article>
+            <details className="fin-detalhes">
+              <summary>Como é calculado</summary>
+              <p>Estimativa para você se planejar; o valor oficial é o do Carnê-Leão Web, no e-CAC da Receita, onde o DARF é emitido até a data de vencimento{carne.calculo.imposto > 0 ? "" : " (mesmo sem imposto, lance os recebimentos até essa data)"}.</p>
+              <p>Recebimentos de empresa não entram aqui: a empresa é quem retém o imposto. O desconto simplificado (até {reais(DESCONTO_SIMPLIFICADO)}) entra no lugar das deduções quando é maior que o livro-caixa.</p>
+            </details>
+          </>
+        )
       )}
 
       {aba === "ir" && (
         <>
-          <div className="fin-topo">
-            <Field label="Ano-calendário"><select value={ano} onChange={(e) => setAno(Number(e.target.value))}>{anos.map((a) => <option key={a} value={a}>{a}</option>)}</select></Field>
-            <div className="radar-acoes">
-              <button className="button primary" onClick={() => void baixarGuia()} disabled={gerandoGuia}><FileText size={17} /> {gerandoGuia ? "Gerando..." : "Baixar guia do IR (PDF)"}</button>
-              <button className="button secondary" onClick={baixarResumo}><Download size={17} /> Planilha</button>
+          <div className="fin-periodo fin-periodo-ir">
+            <SeletorPeriodo tipo="ano" valor={String(ano)} atual={hoje.slice(0, 4)} max={hoje.slice(0, 4)} onChange={(v) => setAno(Number(v))} />
+            <div className="fin-ir-botoes">
+              <button className="button primary" onClick={() => void baixarGuia()} disabled={gerandoGuia}><FileText size={17} aria-hidden="true" /> {gerandoGuia ? "Gerando..." : "Baixar guia do IR (PDF)"}</button>
+              <button className="button secondary" onClick={baixarResumo}><Download size={17} aria-hidden="true" /> Planilha</button>
             </div>
           </div>
-          <p className="fin-aviso"><Info size={18} /> {regime === "pj"
-            ? "Estes são os recebimentos da sua empresa no ano. Na declaração da pessoa física entram o pró-labore e os lucros distribuídos que o contador informar; leve este resumo para ele."
-            : `Resumo de ${ano} para a declaração entregue em ${ano + 1}. O guia em PDF mostra, passo a passo, em qual ficha do programa da Receita clicar e o que digitar em cada campo. Os rendimentos de empresas também aparecem no informe que cada uma deve mandar até fevereiro: se algum valor for diferente, vale o do informe.`}</p>
-          <article className="panel table-panel">
-            <PanelHeader title="Rendimentos de empresas" subtitle="Ficha 'Rendimentos tributáveis recebidos de pessoa jurídica', uma linha por fonte pagadora" />
-            {resumo.fontes.length === 0 ? <p className="table-empty">Nada recebido de empresas em {ano}.</p> : (
-              <div className="fin-table resumo">
-                {resumo.fontes.map((f) => <div key={f.nome}><span><b>{f.nome}</b><small>{f.documento ?? "CNPJ não informado"}</small></span><span className="fin-valor">{reais(f.total)}</span><span><b>{reais(f.retido)}</b><small>IR retido</small></span></div>)}
-              </div>
+          <ResumoFaixa rotulo={`Resumo de ${ano}`} itens={[
+            { id: "pj", rotulo: "Recebido de empresas", valor: reais(somaValores(resumo.fontes.map((f) => ({ valor: f.total })))) },
+            { id: "pf", rotulo: "Recebido de pessoas físicas", valor: reais(resumo.totalPf) },
+            { id: "retido", rotulo: "IR retido", valor: reais(somaValores(resumo.fontes.map((f) => ({ valor: f.retido })))) },
+            { id: "ded", rotulo: "Despesas dedutíveis", valor: reais(somaValores(resumo.porCategoria.map(([, v]) => ({ valor: v })))) },
+          ]} />
+          <section className="fin-tabela-bloco">
+            <h3>Rendimentos de empresas</h3>
+            {resumo.fontes.length === 0 ? <p className="fin-tabela-vazio">Nada recebido de empresas em {ano}.</p> : (
+              <table className="fin-tabela">
+                <thead><tr><th>Fonte pagadora</th><th>CNPJ</th><th className="num">Rendimento</th><th className="num">IR retido</th></tr></thead>
+                <tbody>{resumo.fontes.map((f) => <tr key={f.nome}><td>{f.nome}</td><td>{f.documento ?? "Não informado"}</td><td className="num">{reais(f.total)}</td><td className="num">{reais(f.retido)}</td></tr>)}</tbody>
+                <tfoot><tr><td colSpan={2}>Total</td><td className="num">{reais(somaValores(resumo.fontes.map((f) => ({ valor: f.total }))))}</td><td className="num">{reais(somaValores(resumo.fontes.map((f) => ({ valor: f.retido }))))}</td></tr></tfoot>
+              </table>
             )}
-          </article>
-          <article className="panel table-panel">
-            <PanelHeader title="Carnê-leão" subtitle={`Recebido de pessoas físicas: ${reais(resumo.totalPf)} no ano. No programa da declaração, importe os dados do Carnê-Leão Web.`} />
-            {resumo.carneAno.length === 0 ? <p className="table-empty">Nada recebido de pessoas físicas em {ano}.</p> : (
-              <div className="fin-table resumo">
-                {resumo.carneAno.map((c) => <div key={c.mes}><span><b>{nomeDoMes(c.mes)}</b><small>base {reais(c.base)}</small></span><span className="fin-valor">{reais(c.rendimentos)}</span><span><b>{reais(c.imposto)}</b><small>imposto estimado</small></span></div>)}
-              </div>
+          </section>
+          <section className="fin-tabela-bloco">
+            <h3>Carnê-leão</h3>
+            {resumo.carneAno.length === 0 ? <p className="fin-tabela-vazio">Nada recebido de pessoas físicas em {ano}.</p> : (
+              <table className="fin-tabela">
+                <thead><tr><th>Mês</th><th className="num">Rendimentos</th><th className="num">Base</th><th className="num">Imposto estimado</th></tr></thead>
+                <tbody>{resumo.carneAno.map((c) => <tr key={c.mes}><td>{nomeDoMes(c.mes)}</td><td className="num">{reais(c.rendimentos)}</td><td className="num">{reais(c.base)}</td><td className="num">{reais(c.imposto)}</td></tr>)}</tbody>
+                <tfoot><tr><td>Total</td><td className="num">{reais(somaValores(resumo.carneAno.map((c) => ({ valor: c.rendimentos }))))}</td><td className="num">{reais(somaValores(resumo.carneAno.map((c) => ({ valor: c.base }))))}</td><td className="num">{reais(somaValores(resumo.carneAno.map((c) => ({ valor: c.imposto }))))}</td></tr></tfoot>
+              </table>
             )}
-          </article>
-          <article className="panel table-panel">
-            <PanelHeader title="Livro-caixa" subtitle="Despesas dedutíveis pagas no ano, por categoria" />
-            {resumo.porCategoria.length === 0 ? <p className="table-empty">Nenhuma despesa dedutível em {ano}.</p> : (
-              <div className="fin-table resumo">
-                {resumo.porCategoria.map(([cat, v]) => <div key={cat}><span><b>{CATEGORIAS[cat]?.rotulo ?? cat}</b></span><span className="fin-valor">{reais(v)}</span><span /></div>)}
-              </div>
+          </section>
+          <section className="fin-tabela-bloco">
+            <h3>Livro-caixa</h3>
+            {resumo.porCategoria.length === 0 ? <p className="fin-tabela-vazio">Nenhuma despesa dedutível em {ano}.</p> : (
+              <table className="fin-tabela">
+                <thead><tr><th>Categoria</th><th className="num">Valor</th></tr></thead>
+                <tbody>{resumo.porCategoria.map(([cat, v]) => <tr key={cat}><td>{CATEGORIAS[cat]?.rotulo ?? cat}</td><td className="num">{reais(v)}</td></tr>)}</tbody>
+                <tfoot><tr><td>Total</td><td className="num">{reais(somaValores(resumo.porCategoria.map(([, v]) => ({ valor: v }))))}</td></tr></tfoot>
+              </table>
             )}
-          </article>
+          </section>
+          <p className="fin-nota">
+            {regime === "pj"
+              ? "Recebimentos da sua empresa no ano: o pró-labore e os lucros distribuídos que o contador informar entram na sua declaração."
+              : `Declaração de ${ano}, entregue em ${ano + 1}. Se um valor for diferente do informe de rendimentos da empresa, vale o do informe.`}
+          </p>
         </>
       )}
 
-      {modal && <NovoLancamento kind={modal} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={salvar} />}
+      {modal?.tipo === "novo" && <FormularioLancamento kind={modal.kind} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={salvar} />}
+      {modal?.tipo === "editar" && <FormularioLancamento key={modal.lancamento.id} kind={modal.lancamento.kind} inicial={modal.lancamento} rts={rts} clientes={clientes} projetos={projetos} onClose={() => setModal(null)} onSave={(dados, arquivo) => atualizar(modal.lancamento, dados, arquivo)} />}
+      {receber && paraReceber.length > 0 && <RecebimentoModal quantidade={paraReceber.length} total={somaValores(paraReceber)} referencia={empresaDe(paraReceber[0])} onClose={() => setReceber(null)} onConfirmar={(data) => marcarRecebidos(paraReceber.map((l) => l.id), data)} />}
     </div>
   );
 }

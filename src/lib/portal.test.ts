@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Etapa, Projeto, RT, StatusEtapa } from "../types";
 import {
   diasEntre, empresasComRt, etapaAtual, etapasComPrazo, etapasDoTexto, etapaTravada, formatarDocumento, nomeCliente,
-  normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, situacao,
+  normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, statusServico,
 } from "./portal";
 import { servicosSugeridos } from "./segmentos";
 
@@ -14,7 +14,7 @@ const etapa = (posicao: number, status: StatusEtapa, extra: Partial<Etapa> = {})
 const projeto = (etapas: Etapa[], extra: Partial<Projeto> = {}): Projeto => ({
   id: "p1", clienteId: "c1", servicoId: "s1", responsavelId: "u1", titulo: "Licença sanitária", recorrente: false, status: "active",
   valor: null, cobranca: null, inicio: "2026-11-01", prazo: null, concluidoEm: null, canceladoEm: null,
-  observacoes: null, escopo: null, condicoes: null, validade: null, propostaEm: null, aceitaEm: null, recusadaEm: null, criadoEm: "2026-11-01T10:00:00Z", etapas, ...extra,
+  observacoes: null, escopo: null, condicoes: null, validade: null, propostaEm: null, aceitaEm: null, recusadaEm: null, motivoRecusa: null, criadoEm: "2026-11-01T10:00:00Z", etapas, ...extra,
 });
 
 const rt = (extra: Partial<RT>): RT => ({ id: "r1", empresa: "Empresa", status: "Ativa", responsavelId: "u1", clienteId: "c1", ...extra } as RT);
@@ -33,13 +33,15 @@ describe("Projetos: andamento", () => {
     expect(etapaAtual(projeto([etapa(1, "done")]))).toBeNull();
   });
 
-  it("decide a situação: cancelado > concluído > travado > atrasado > em andamento", () => {
+  it("decide o status: cancelado > concluído/encerrado > travado > atrasado > ativo; recorrente não atrasa", () => {
     const hoje = "2026-12-10";
-    expect(situacao(projeto([etapa(1, "blocked")], { status: "canceled" }), hoje)).toBe("cancelado");
-    expect(situacao(projeto([etapa(1, "done")], { status: "done" }), hoje)).toBe("concluido");
-    expect(situacao(projeto([etapa(1, "blocked")], { prazo: "2026-12-01" }), hoje)).toBe("travado");
-    expect(situacao(projeto([etapa(1, "todo")], { prazo: "2026-12-09" }), hoje)).toBe("atrasado");
-    expect(situacao(projeto([etapa(1, "todo")], { prazo: hoje }), hoje)).toBe("andamento");
+    expect(statusServico(projeto([etapa(1, "blocked")], { status: "canceled" }), hoje)).toBe("cancelado");
+    expect(statusServico(projeto([etapa(1, "done")], { status: "done" }), hoje)).toBe("concluido");
+    expect(statusServico(projeto([etapa(1, "blocked")], { prazo: "2026-12-01" }), hoje)).toBe("travado");
+    expect(statusServico(projeto([etapa(1, "todo")], { prazo: "2026-12-09" }), hoje)).toBe("atrasado");
+    expect(statusServico(projeto([etapa(1, "todo")], { prazo: hoje }), hoje)).toBe("ativo");
+    expect(statusServico(projeto([], { status: "done", recorrente: true }), hoje)).toBe("encerrado");
+    expect(statusServico(projeto([], { recorrente: true, prazo: "2026-12-01" }), hoje)).toBe("ativo");
   });
 
   it("só deixa concluir com todas as etapas concluídas", () => {
@@ -166,13 +168,15 @@ describe("Painel: o que fazer agora", () => {
       ["termino", "srt2"],
       ["termino", "pc"],
     ]);
-    expect(itens[0].detalhe).toBe('Travado em "Protocolar": Falta o alvará');
-    expect(itens[1]).toMatchObject({ titulo: "Responsabilidade técnica: Aqua Pura", detalhe: "Comunicar o início ao CRQ: atrasada há 3 dias", urgente: true });
-    expect(itens[2].detalhe).toBe("Comunicar o encerramento ao CRQ");
-    expect(itens[3]).toMatchObject({ detalhe: "Rota Sul · prazo do serviço venceu há 2 dias", urgente: true });
-    expect(itens[4]).toMatchObject({ titulo: "Redigir o parecer", detalhe: "Parecer: Rota Sul · etapa vence em 4 dias", urgente: false });
-    expect(itens[5].detalhe).toBe("TRT TRT-1 · vigência termina em 18 dias");
-    expect(itens[6].detalhe).toBe("Rota Sul · contrato termina em 20 dias");
+    // detalhe (cliente e contexto, cinza) e quando (prazo, à direita) vêm separados
+    expect(itens[0]).toMatchObject({ detalhe: "Rota Sul · Protocolar: Falta o alvará", quando: "travado", urgente: true });
+    expect(itens[1]).toMatchObject({ titulo: "Responsabilidade técnica: Aqua Pura", detalhe: "Comunicar o início ao CRQ", quando: "atrasada há 3 dias", urgente: true });
+    expect(itens[2]).toMatchObject({ detalhe: "Comunicar o encerramento ao CRQ", quando: "pendente" });
+    expect(itens[3]).toMatchObject({ detalhe: "Rota Sul · prazo do serviço", quando: "vencido há 2 dias", urgente: true });
+    expect(itens[4]).toMatchObject({ titulo: "Redigir o parecer", detalhe: "Parecer: Rota Sul · etapa", quando: "em 4 dias", urgente: false });
+    expect(itens[5]).toMatchObject({ detalhe: "TRT TRT-1 · fim da vigência", quando: "em 18 dias" });
+    expect(itens[6]).toMatchObject({ detalhe: "Rota Sul · fim do contrato", quando: "em 20 dias" });
+    expect(itens.every((i) => i.quando && !i.detalhe.includes(i.quando))).toBe(true);
   });
 
   it("não tem nada a fazer sem travado, prazo, término nem CRQ pendente", () => {
@@ -183,10 +187,10 @@ describe("Painel: o que fazer agora", () => {
 });
 
 describe("Proposta comercial e prospecção", () => {
-  it("proposta e recusada têm situação própria e não entram no recorrente nem no em andamento", () => {
+  it("proposta e recusada têm status próprio e não entram no recorrente nem no em andamento", () => {
     const p = projeto([], { status: "proposal", valor: 500000 });
-    expect(situacao(p)).toBe("proposta");
-    expect(situacao({ ...p, status: "declined" })).toBe("recusada");
+    expect(statusServico(p)).toBe("proposta");
+    expect(statusServico({ ...p, status: "declined" })).toBe("recusada");
     const r = resumoServicos([], [p, projeto([], { id: "p2", status: "proposal", recorrente: true, valor: 90000 })]);
     expect(r.recorrenteMensal).toBe(0);
     expect(r.emAndamento).toBe(0);
@@ -213,9 +217,9 @@ describe("Proposta comercial e prospecção", () => {
       ],
       hoje: "2026-12-10",
     });
-    expect(itens.map((i) => [i.chave, i.urgente, i.detalhe])).toEqual([
-      ["proposta-x", true, "Cliente removido · sem resposta, validade venceu há 1 dia"],
-      ["proposta-v", false, "Cliente removido · sem resposta, validade vence em 5 dias"],
+    expect(itens.map((i) => [i.chave, i.urgente, i.detalhe, i.quando])).toEqual([
+      ["proposta-x", true, "Cliente removido · proposta sem resposta", "vencida há 1 dia"],
+      ["proposta-v", false, "Cliente removido · proposta sem resposta", "em 5 dias"],
     ]);
   });
 

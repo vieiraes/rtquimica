@@ -92,15 +92,15 @@ export function Pops({ rts, tenantId, showToast }: { rts: RT[]; tenantId?: strin
 
   return (
     <>
-      <section className="panel pop-como-usar">
-        <h2>Como usar a biblioteca</h2>
+      <details className="panel pop-como-usar">
+        <summary>Como usar a biblioteca</summary>
         <ol>
           <li><b>Escolha a seção</b> à esquerda e clique num POP para ler o procedimento inteiro.</li>
           <li><b>Confira as fontes</b> no fim de cada POP: são as normas oficiais em que o modelo se baseia.</li>
           <li><b>Clique em "Usar este modelo"</b>, escolha a empresa e gere o rascunho com IA ou edite à mão. O POP salvo vai para "{ESCRITORIO}".</li>
         </ol>
         <p>Os modelos são do RTQuímico, escritos a partir das normas citadas. Não são documentos oficiais: adapte à empresa e confira a versão vigente de cada norma antes de assinar.</p>
-      </section>
+      </details>
       <div className="pop-caderno">
         <nav className="pop-secoes" aria-label="Seções da biblioteca">
           {abaSecao("Todas", modelos.length)}

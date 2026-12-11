@@ -3,16 +3,20 @@
 import { MessageCircle } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Field, Modal } from "./primitives";
+import { BotaoCopiar } from "./copiar";
 import { erroCelular, formatarCelular, linkWhatsapp, saudacao } from "../../supabase/functions/_shared/celular";
 
-/** Número formatado que abre o WhatsApp (Web no computador, app no celular) já com "Olá, Fulano!". */
+/** Número formatado que abre o WhatsApp (Web no computador, app no celular) já com "Olá, Fulano!", com o ícone de copiar ao lado. */
 export function LinkWhatsapp({ celular, nome, texto }: { celular: string; nome: string; texto?: string }) {
   const numero = formatarCelular(celular);
   return (
-    <a className="link-whatsapp" href={linkWhatsapp(celular, texto ?? saudacao(nome))} target="_blank" rel="noopener noreferrer"
-      aria-label={`Conversar com ${nome} no WhatsApp: ${numero}`} title="Abrir conversa no WhatsApp">
-      <MessageCircle size={14} aria-hidden="true" /> {numero}
-    </a>
+    <span className="contato-copiavel">
+      <a className="link-whatsapp" href={linkWhatsapp(celular, texto ?? saudacao(nome))} target="_blank" rel="noopener noreferrer"
+        aria-label={`Conversar com ${nome} no WhatsApp: ${numero}`} title="Abrir conversa no WhatsApp">
+        <MessageCircle size={14} aria-hidden="true" /> {numero}
+      </a>
+      <BotaoCopiar texto={numero} rotulo="celular" />
+    </span>
   );
 }
 

@@ -1,5 +1,7 @@
-import { Activity, AlertTriangle, Bell, Briefcase, Building2, CalendarClock, Camera, Check, CheckCircle2, ClipboardCheck, FileText, Hourglass, MessageSquareText, Paperclip, Plus, Repeat, Search, Send, ShieldCheck } from "lucide-react";
-import { abrirFicha } from "../lib/rotas";
+import { Activity, AlertTriangle, Bell, Camera, Check, CheckCircle2, ClipboardCheck, FileText, MessageSquareText, Paperclip, Plus, Search, ShieldCheck } from "lucide-react";
+import { abrirFicha, navegar, ROTAS } from "../lib/rotas";
+import { ResumoFaixa, type ItemResumo } from "./erp";
+import "../styles/dashboard.css";
 import { nomeCliente, pendencias, resumoServicos, rtEmVigor } from "../lib/portal";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Avatar, Empty, Field, PanelHeader } from "./primitives";
@@ -11,6 +13,9 @@ import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction, TipoServico } 
 export type { AcoesRt } from "../lib/acoes-rt";
 import { formatarCelular } from "../../supabase/functions/_shared/celular";
 
+const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+/** Linhas visíveis em "O que fazer agora"; o resto fica em Serviços ("Ver todos") */
+const LINHAS_FAZER = 8;
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 interface ResumoFinanceiro { recebidoMes: number; aReceberMes: number; atrasados: number; atrasadoValor: number; recebidoAno: number }
@@ -74,40 +79,54 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
   const semRegistro = clientes.filter((c) => comServico.has(c.id) && !comRegistro.has(c.id));
   const ultimo = [...actions].sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""))[0];
 
-  const stats = [
-    { label: "Clientes ativos", value: clientesAtivos.length, detail: `${comServico.size} com serviço ativo${emProspeccao ? ` · ${emProspeccao} em prospecção` : ""}`, icon: Building2, tone: "blue" },
-    { label: "Serviços ativos", value: recorrentes + naoRecorrentes, detail: `${recorrentes} ${recorrentes === 1 ? "recorrente" : "recorrentes"} · ${naoRecorrentes} ${naoRecorrentes === 1 ? "não recorrente" : "não recorrentes"}`, icon: Briefcase, tone: "green" },
-    { label: "Recorrente por mês", value: reais(resumo.recorrenteMensal), detail: semValor ? `${semValor} ${semValor === 1 ? "serviço" : "serviços"} sem valor informado` : `${recorrentes} ${recorrentes === 1 ? "serviço recorrente" : "serviços recorrentes"}`, icon: Repeat, tone: "blue" },
-    { label: "Em andamento", value: reais(resumo.emAndamento), detail: [`${resumo.andamentoAtivos} ${resumo.andamentoAtivos === 1 ? "serviço não recorrente" : "serviços não recorrentes"}`, resumo.travados ? `${resumo.travados} ${resumo.travados === 1 ? "travado" : "travados"}` : null, resumo.atrasados ? `${resumo.atrasados} ${resumo.atrasados === 1 ? "atrasado" : "atrasados"}` : null].filter(Boolean).join(" · "), icon: Hourglass, tone: "amber" },
+  const faixa: ItemResumo[] = [
+    { id: "clientes", rotulo: "Clientes ativos", valor: clientesAtivos.length, sub: emProspeccao ? `${emProspeccao} em prospecção` : undefined },
+    { id: "servicos", rotulo: "Serviços ativos", valor: recorrentes + naoRecorrentes, sub: `${naoRecorrentes} ${naoRecorrentes === 1 ? "não recorrente" : "não recorrentes"}` },
+    { id: "recorrente", rotulo: "Recorrente por mês", valor: reais(resumo.recorrenteMensal), sub: semValor ? `${semValor} sem valor` : undefined },
+    { id: "nao-recorrentes", rotulo: "Não recorrentes ativos", valor: reais(resumo.emAndamento), sub: [resumo.travados ? `${resumo.travados} ${resumo.travados === 1 ? "travado" : "travados"}` : null, resumo.atrasados ? `${resumo.atrasados} ${resumo.atrasados === 1 ? "atrasado" : "atrasados"}` : null].filter(Boolean).join(" · ") || undefined },
   ];
-  const ICONE = { travado: AlertTriangle, crq: Send, etapa: CalendarClock, prazo: CalendarClock, termino: CalendarClock, proposta: FileText } as const;
+  const agora = new Date();
+  const mesAno = `${MES_CURTO[agora.getMonth()]}/${agora.getFullYear()}`;
+  const nomesSemRegistro = semRegistro.slice(0, 3).map((c) => nomeCliente(c)).join(", ") + (semRegistro.length > 3 ? ` e mais ${semRegistro.length - 3}` : "");
   return (
-    <>
-      <section className="stat-grid">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
-          return <article className="stat-card" key={stat.label}><div className={`stat-icon ${stat.tone}`}><Icon size={21} /></div><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.detail}</small></article>;
-        })}
-      </section>
-      <section className="dashboard-grid">
-        <article className="panel attention-panel dash-fazer">
-          <PanelHeader title="O que fazer agora" subtitle="Travados, comunicação ao CRQ, prazos da semana, propostas sem resposta e o que termina em 30 dias" />
-          <div className="attention-list">
-            {fazer.length === 0 && <p className="dash-vazio">Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.</p>}
-            {fazer.slice(0, 8).map((item) => {
-              const Icon = ICONE[item.tipo];
-              return (
-                <button type="button" className="dash-link" key={item.chave} disabled={!item.servicoId} onClick={() => item.servicoId && abrirFicha("servicos", item.servicoId)}>
-                  <span className={`alert-symbol ${item.urgente ? "danger" : "warning"}`}><Icon size={17} /></span>
-                  <span><b>{item.titulo}</b><small>{item.detalhe}</small></span>
+    <div className="dash">
+      <ResumoFaixa itens={faixa} rotulo="Resumo dos serviços" />
+      <section className="panel dash-fazer" aria-labelledby="dash-fazer-titulo">
+        <header className="dash-cab">
+          <h2 id="dash-fazer-titulo">O que fazer agora{fazer.length > 0 && <span className="dash-cab-conta"> · {fazer.length}</span>}</h2>
+          {fazer.length > LINHAS_FAZER && <button type="button" className="dash-ver-todos" onClick={() => abrirFicha("servicos", null)}>Ver todos</button>}
+        </header>
+        {fazer.length === 0 && <p className="dash-vazio">Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.</p>}
+        {fazer.length > 0 && (
+          <ul className="dash-fazer-lista">
+            {fazer.slice(0, LINHAS_FAZER).map((item) => (
+              <li key={item.chave}>
+                <button type="button" className={`dash-link ${item.urgente ? "urgente" : "normal"}`} disabled={!item.servicoId} onClick={() => item.servicoId && abrirFicha("servicos", item.servicoId)}>
+                  <b className="dash-link-titulo">{item.titulo}</b>
+                  <span className="dash-link-detalhe">{item.detalhe}</span>
+                  <span className="dash-link-quando">{item.quando}</span>
                 </button>
-              );
-            })}
-            {fazer.length > 8 && <p className="dash-vazio">E mais {fazer.length - 8} {fazer.length - 8 === 1 ? "item" : "itens"}: veja em Serviços.</p>}
-          </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+      <div className="dash-paineis">
+        <article className="panel">
+          <header className="dash-cab">
+            <h2>Honorários</h2>
+            <span className="dash-cab-info">{mesAno}</span>
+            <button type="button" className="dash-ver-todos" onClick={() => navegar(ROTAS.financeiro)}>Abrir</button>
+          </header>
+          <dl className="dash-numeros">
+            <div><dt>Recebido</dt><dd>{financeiro ? reais(financeiro.recebidoMes) : "—"}</dd></div>
+            <div><dt>A receber</dt><dd>{financeiro ? reais(financeiro.aReceberMes) : "—"}</dd></div>
+            <div className={financeiro?.atrasados ? "alerta" : ""}><dt>Em atraso</dt><dd>{financeiro ? (financeiro.atrasados ? `${reais(financeiro.atrasadoValor)} (${financeiro.atrasados})` : "Nenhum") : "—"}</dd></div>
+            <div><dt>No ano</dt><dd>{financeiro ? reais(financeiro.recebidoAno) : "—"}</dd></div>
+          </dl>
         </article>
         <article className="panel">
-          <PanelHeader title="Serviços por tipo" subtitle="Ativos agora" />
+          <header className="dash-cab"><h2>Serviços por tipo</h2></header>
           <ul className="dash-tipos">
             {porTipo.length === 0 && <li className="dash-vazio">Nenhum serviço ativo.</li>}
             {porTipo.map(({ tipo, n }) => (
@@ -116,25 +135,18 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
           </ul>
         </article>
         <article className="panel">
-          <PanelHeader title="Honorários" subtitle={`${new Date().toLocaleDateString("pt-BR", { month: "long" })} de ${new Date().getFullYear()}`} />
-          <dl className="dash-numeros">
-            <div><dt>Recebido no mês</dt><dd>{financeiro ? reais(financeiro.recebidoMes) : "—"}</dd></div>
-            <div><dt>A receber até o fim do mês</dt><dd>{financeiro ? reais(financeiro.aReceberMes) : "—"}</dd></div>
-            <div className={financeiro?.atrasados ? "alerta" : ""}><dt>Em atraso</dt><dd>{financeiro ? (financeiro.atrasados ? `${reais(financeiro.atrasadoValor)} (${financeiro.atrasados})` : "Nenhum") : "—"}</dd></div>
-            <div><dt>Recebido no ano</dt><dd>{financeiro ? reais(financeiro.recebidoAno) : "—"}</dd></div>
-          </dl>
-        </article>
-        <article className="panel">
-          <PanelHeader title="Diário técnico" subtitle="Últimos 30 dias" />
+          <header className="dash-cab">
+            <h2>Diário técnico</h2>
+            <span className="dash-cab-info">30 dias</span>
+          </header>
           <dl className="dash-numeros">
             <div><dt>Registros</dt><dd>{recentes.length}</dd></div>
-            <div><dt>Último registro</dt><dd>{ultimo ? `${ultimo.company} · ${ultimo.dataIso ? new Date(ultimo.dataIso).toLocaleDateString("pt-BR") : ultimo.date}` : "Nenhum ainda"}</dd></div>
-            <div className={semRegistro.length ? "alerta" : ""}><dt>Clientes com serviço ativo sem registro</dt><dd>{semRegistro.length}</dd></div>
+            <div><dt>Último</dt><dd>{ultimo ? `${ultimo.dataIso ? new Date(ultimo.dataIso).toLocaleDateString("pt-BR") : ultimo.date} · ${ultimo.company}` : "Nenhum ainda"}</dd></div>
           </dl>
-          {semRegistro.length > 0 && <p className="dash-dica"><FileText size={15} /> {semRegistro.slice(0, 3).map((c) => nomeCliente(c)).join(", ")}{semRegistro.length > 3 ? ` e mais ${semRegistro.length - 3}` : ""}</p>}
+          {semRegistro.length > 0 && <button type="button" className="dash-sem-registro" onClick={() => navegar(ROTAS.acoes)}>Sem registro: {nomesSemRegistro}</button>}
         </article>
-      </section>
-    </>
+      </div>
+    </div>
   );
 }
 

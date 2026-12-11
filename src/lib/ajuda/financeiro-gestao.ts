@@ -34,25 +34,59 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       "pessoa física",
       "CPF",
       "CNPJ",
+      "extrato",
+      "status",
+      "a receber",
+      "vence hoje",
+      "recebido",
+      "marcar como recebido",
+      "vários",
+      "lote",
+      "editar lançamento",
+      "cobrar",
+      "whatsapp",
+      "mês",
     ],
     blocos: [
       {
         tipo: "texto",
         texto:
-          "O **Financeiro** é só seu: o que você lança aqui não aparece para os outros químicos do escritório. Ele tem quatro abas: **Honorários**, **Despesas**, **Carnê-leão** e **Imposto de renda**. Nesta página você aprende as duas primeiras. As outras duas têm páginas próprias na Central de Ajuda.",
+          "O **Financeiro** é só seu: o que você lança aqui não aparece para os outros químicos do escritório. Ele funciona como o extrato do banco e tem quatro abas: **Honorários**, **Despesas**, **Carnê-leão** e **Imposto de renda**. Nesta página você aprende as duas primeiras. As outras duas têm páginas próprias na Central de Ajuda.",
       },
       {
         tipo: "tela",
         imagem: "financeiro",
         legenda:
-          "Olhe os quatro cartões no alto (recebido no mês, a receber, em atraso e recebido no ano) e a lista “Honorários por cliente” (“RT e os demais serviços, recorrentes ou não, com vencimento e situação”), com a situação de cada cobrança. Logo abaixo do título da lista, a linha “Recebido no ano” separa o que veio de serviços recorrentes (RT inclusa), de serviços não recorrentes e de lançamentos avulsos.",
+          "A aba Honorários. Olhe o seletor do mês (‹ dezembro de 2026 ›), a faixa de resumo com Recebido, A receber, Em atraso e Total do período, os chips de filtro e o extrato agrupado por dia, com o status de cada cobrança.",
+      },
+      {
+        tipo: "tabela",
+        titulo: "As partes da aba Honorários",
+        colunas: ["Parte", "Para que serve"],
+        linhas: [
+          ["**Seletor do mês**", "‹ dezembro de 2026 ›: as setas vão para o mês anterior ou o seguinte, e clicar no nome do mês abre o calendário. Fora do mês atual aparece **Hoje**, que volta para ele. O mês escolhido vale para a faixa de resumo e para o extrato."],
+          ["**Faixa de resumo**", "Quatro números: **Recebido** (o que entrou no mês), **A receber** (o que vence no mês e ainda não entrou), **Em atraso** (tudo o que venceu e não entrou, de qualquer mês, com a quantidade de cobranças) e **Total do período**. Cada número também é um filtro: clique para ver só aqueles honorários no extrato (o escolhido fica destacado)."],
+          ["**Chips de filtro**", "**Todos**, **A receber**, **Em atraso** e **Recebidos**, cada um com a quantidade. Ao lado ficam o seletor **Todas as origens** (Recorrente, Não recorrente ou Avulso) e a lupa, que abre a busca por cliente ou descrição."],
+          ["**Extrato**", "Os honorários agrupados por dia (o dia do recebimento, se já entrou; senão, o do vencimento), com o subtotal de cada dia. Cada linha mostra o cliente (com a marca **PF** quando quem paga é pessoa física), o serviço, a **Origem**, o **Status** e o **Valor**. Clique na linha para editar. No fim ficam o **Total do período** (ou **Total em atraso**) e, se a lista for longa, **Carregar mais**."],
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "O status de cada honorário",
+        colunas: ["Status", "Quando aparece"],
+        linhas: [
+          ["**A receber**", "Ainda não entrou e vence depois de hoje."],
+          ["**Vence hoje**", "Ainda não entrou e vence hoje."],
+          ["**Em atraso**", "Venceu e não entrou (a partir do dia seguinte ao vencimento). Embaixo do status aparece há quantos dias: “há 12 dias”."],
+          ["**Recebido**", "Já entrou. A linha fica no dia do recebimento."],
+        ],
       },
       {
         tipo: "passos",
         titulo: "Lançar um honorário (dinheiro que você recebe)",
         passos: [
           "No menu lateral, clique em **Financeiro**.",
-          "Na aba **Honorários**, clique no botão azul **Novo honorário** (canto superior direito).",
+          "Na aba **Honorários**, clique em **Novo honorário**, à direita do título (no celular, o botão diz só **Novo**).",
           "No campo **Cliente**, escolha quem paga. A lista mostra os seus clientes ativos (veja “Clientes”). Se quem paga não está cadastrado, escolha **Outro pagador (sem cadastro)**.",
           "Em **Referente a**, escolha a que o pagamento se refere: a RT do cliente (aparece como “RT <número> (recorrente)”), um dos serviços dele (“<nome> (recorrente)” quando o serviço é recorrente) ou **Outro serviço deste cliente**. O campo já vem com a RT ou, se não houver RT, com um serviço ativo.",
           "Em **Quem paga**, deixe **Empresa (CNPJ)** ou troque para **Pessoa física (CPF)**.",
@@ -85,14 +119,14 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           ["Valor (R$)", "Valor bruto, com vírgula nos centavos. Pode usar ponto nos milhares.", "1.800,00"],
           ["Vencimento", "Data prevista do pagamento.", "10/12/2026"],
           ["IR retido pela empresa (R$)", "Só aparece quando quem paga é empresa. Imposto de renda que a empresa descontou na fonte, conforme o informe ou recibo dela. Não pode ser maior que o valor. Opcional.", "27,00"],
-          ["Já recebi este valor", "Marque se o dinheiro já entrou. Sem marcar, a cobrança fica “Em aberto” até você marcar como recebida.", "Desmarcado"],
+          ["Já recebi este valor", "Marque se o dinheiro já entrou. Sem marcar, o honorário fica **A receber** (ou **Em atraso**, depois do vencimento) até você marcar como recebido.", "Desmarcado"],
         ],
       },
       {
         tipo: "exemplo",
         titulo: "Honorário mensal da BioLab Análises",
         texto:
-          "A química Mariana Tavares é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Cliente** e deixa a RT em **Referente a**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cair, ela abre o menu ⋮ “Mais detalhes” da linha e clica em **Marcar como recebido**.",
+          "A química Mariana Tavares é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Cliente** e deixa a RT em **Referente a**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cai, ela abre o menu ⋮ “Mais detalhes” da linha, clica em **Marcar como recebido**, confere a data e confirma.",
       },
       {
         tipo: "exemplo",
@@ -102,35 +136,45 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       },
       {
         tipo: "passos",
-        titulo: "Marcar um honorário como recebido",
+        titulo: "Marcar um ou vários honorários como recebidos",
         passos: [
-          "Na aba **Honorários**, ache a linha da empresa.",
-          "Na ponta direita da linha, clique nos três pontinhos em pé (menu ⋮ “Mais detalhes”).",
-          "Clique em **Marcar como recebido**. Aparece o aviso “Marcado como recebido.”",
-          "A data de recebimento gravada é a de hoje. A linha passa a mostrar “recebido em” e a situação **Recebido**.",
+          "Na aba **Honorários**, ache a linha. Os chips **A receber** e **Em atraso** ajudam a achar mais rápido.",
+          "Para um só: na ponta direita da linha, clique nos três pontinhos em pé (menu ⋮ “Mais detalhes”) e em **Marcar como recebido**.",
+          "Para vários de uma vez: marque a caixa à esquerda de cada linha (a caixa do cabeçalho marca todos os honorários em aberto do extrato). Aparece a barra “N selecionados”; clique em **Marcar como recebidos**. **Limpar seleção** desmarca tudo.",
+          "Abre a janela **Marcar como recebido?** (ou **Marcar N honorários como recebidos?**, com a soma). Confira a **Data do recebimento**: ela começa em hoje e você pode trocar pelo dia em que o dinheiro entrou (data futura não vale). Com vários, a data vale para todos.",
+          "Clique em **Marcar como recebido** (ou **Marcar como recebidos**). Aparece “Marcado como recebido.” e a linha passa ao status **Recebido**, no dia do recebimento. Para desistir, clique em **Voltar**.",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Corrigir um lançamento",
+        passos: [
+          "Clique na linha do honorário ou da despesa (ou abra o menu ⋮ da linha e clique em **Editar**).",
+          "Abre **Editar honorário** (ou **Editar despesa**), com os mesmos campos do lançamento já preenchidos.",
+          "Mude o que precisar. No honorário, o campo **Recebido em (deixe vazio se ainda não recebeu)** traz a data do recebimento: apague a data para desfazer um recebimento marcado por engano.",
+          "Clique em **Salvar**. Aparece “Lançamento atualizado.”",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Cobrar pelo WhatsApp",
+        passos: [
+          "Num honorário que ainda não entrou, abra o menu ⋮ da linha e clique em **Cobrar pelo WhatsApp**. O item só aparece quando o cliente tem o **Celular do contato (WhatsApp)** preenchido na ficha.",
+          "O WhatsApp abre (Web no computador, aplicativo no celular) com a mensagem pronta para o contato do cliente: a saudação, o valor, o serviço e a data de vencimento (“vence hoje”, “vence em…” ou “venceu em…”), terminando com “Se já pagou, é só me avisar.”",
+          "Revise a mensagem e envie. Quando o dinheiro entrar, marque como recebido.",
         ],
       },
       {
         tipo: "texto",
         texto:
-          "Cada linha de honorário mostra uma de três situações. **Recebido**: já entrou. **Em aberto**: ainda não entrou e o vencimento é hoje ou fica no futuro. **Em atraso**: não entrou e o vencimento já passou (a partir do dia seguinte).",
-      },
-      {
-        tipo: "texto",
-        texto:
-          "Os quatro cartões da aba **Honorários** ajudam a ter o retrato do mês. **Recebido no mês**: o que entrou no mês atual. **A receber**: o que está em aberto e dentro do prazo. **Em atraso**: o que já venceu e não entrou, com a quantidade de cobranças. **Recebido no ano**: o que entrou de janeiro até hoje.",
-      },
-      {
-        tipo: "texto",
-        texto:
-          "**Atrasados e o número no menu:** quando existe honorário em atraso, aparece um número ao lado de **Financeiro** no menu lateral (ao passar o mouse, ele mostra “Honorários em atraso”). Nas outras abas do Financeiro aparece também uma faixa, por exemplo “2 honorários em atraso, somando R$ 3.600,00”. Clique nela para voltar à aba **Honorários**. O número some quando você marca os atrasados como recebidos ou os exclui.",
+          "**Atrasados e o número no menu:** quando existe honorário em atraso, aparece um número ao lado de **Financeiro** no menu lateral (ao passar o mouse, ele mostra “Honorários em atraso”). Nas outras abas do Financeiro, ao lado das abas, aparece o botão **Em atraso** com a quantidade: clique nele para voltar à aba **Honorários** já filtrada pelos atrasados. O número some quando você marca os atrasados como recebidos ou os exclui.",
       },
       {
         tipo: "passos",
         titulo: "Lançar uma despesa (gasto da atividade)",
         passos: [
           "No menu lateral, clique em **Financeiro** e depois na aba **Despesas**.",
-          "Clique no botão azul **Nova despesa**.",
+          "Clique em **Nova despesa**, à direita do título.",
           "Em **Categoria**, escolha o tipo do gasto.",
           "Em **Descrição**, escreva o que foi (opcional). Em branco, o sistema usa o nome da categoria.",
           "Em **Valor (R$)**, digite o valor pago. Exemplo: 780,00.",
@@ -150,24 +194,34 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           ["Descrição", "O que foi pago. Em branco vira o nome da categoria.", "Anuidade CRQ-IV 2026"],
           ["Valor (R$)", "Valor pago, com vírgula nos centavos.", "780,00"],
           ["Data do pagamento", "O dia em que você pagou. É este dia que define o mês da despesa.", "05/12/2026"],
-          ["Comprovante", "Foto (imagem) ou PDF do recibo. Sem comprovante, a lista mostra “sem comprovante”.", "anuidade-crq.pdf"],
+          ["Comprovante", "Foto (imagem) ou PDF do recibo. Sem comprovante, a despesa fica com o status **Sem comprovante**; dá para anexar depois, pelo menu ⋮ da linha, em **Anexar comprovante**.", "anuidade-crq.pdf"],
           ["Dedutível no livro-caixa", "Marque se o gasto é necessário à atividade, foi pago e tem comprovante. Deslocamento não entra. Na dúvida, confirme com o contador.", "Marcado"],
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "As partes da aba Despesas",
+        colunas: ["Parte", "Para que serve"],
+        linhas: [
+          ["**Seletor do mês**", "O mesmo da aba **Honorários**: escolhe o mês das despesas mostradas."],
+          ["**Faixa de resumo**", "**Pagas no período** (soma do mês), **Dedutíveis** (o que entra no livro-caixa) e **Sem comprovante** (quantas despesas estão sem anexo, em âmbar quando há). Cada número também é um filtro."],
+          ["**Chips e busca**", "**Todas**, **Dedutíveis**, **Não dedutíveis** e **Sem comprovante**, o seletor **Todas as categorias** e a lupa, que busca por descrição ou categoria."],
+          ["**Extrato**", "As despesas agrupadas pelo dia do pagamento, com o subtotal. Cada linha mostra a descrição, o status (**Dedutível**, **Não dedutível** ou **Sem comprovante**), o clipe do comprovante (quando há) e o valor. No fim, o **Total do período**."],
         ],
       },
       {
         tipo: "exemplo",
         titulo: "Duas despesas da Mariana",
         texto:
-          "Mariana pagou a anuidade do CRQ-IV de R$ 780,00 e um curso de R$ 450,00. Para cada uma ela clica em **Nova despesa**. Na primeira escolhe a categoria **Anuidade do CRQ** e digita **780,00**. Na segunda escolhe **Cursos e congressos** e digita **450,00**. Anexa o comprovante nas duas e deixa **Dedutível no livro-caixa** marcado. Em **Dedutíveis no ano**, o cartão passa a somar R$ 1.230,00.",
+          "Mariana pagou a anuidade do CRQ-IV de R$ 780,00 e um curso de R$ 450,00 no mesmo mês. Para cada uma ela clica em **Nova despesa**. Na primeira escolhe a categoria **Anuidade do CRQ** e digita **780,00**. Na segunda escolhe **Cursos e congressos** e digita **450,00**. Anexa o comprovante nas duas e deixa **Dedutível no livro-caixa** marcado. Na aba **Despesas**, com esse mês no seletor, **Dedutíveis** passa a somar R$ 1.230,00.",
       },
       {
         tipo: "passos",
         titulo: "Abrir o comprovante ou excluir um lançamento",
         passos: [
-          "Na lista, ache o honorário ou a despesa.",
-          "Clique no menu ⋮ “Mais detalhes” da linha.",
-          "Nas despesas com anexo, clique em **Ver comprovante**: o arquivo abre em outra aba. Também dá para clicar em “ver comprovante” embaixo do nome da despesa.",
-          "Para apagar, clique em **Excluir** e confirme na pergunta que aparece. O lançamento e o anexo saem de vez, sem volta.",
+          "No extrato, ache o honorário ou a despesa.",
+          "Nas despesas com anexo, clique no clipe ao lado do valor (ou, no menu ⋮ “Mais detalhes”, em **Ver comprovante**): o arquivo abre em outra aba. Sem anexo, o menu ⋮ traz **Anexar comprovante**.",
+          "Para apagar, abra o menu ⋮ da linha e clique em **Excluir**. Abre a confirmação **Excluir lançamento?**, com o cliente (ou a descrição) e o valor. Clique em **Excluir**, em vermelho, ou em **Voltar** para desistir. O lançamento e o anexo saem de vez, sem volta.",
         ],
       },
       {
@@ -194,7 +248,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Filtros e busca:** a lista do Financeiro não tem busca nem filtro por empresa. Ela mostra todos os lançamentos, dos vencimentos mais novos para os mais antigos. Os filtros que existem são o **Mês** (na aba **Carnê-leão**) e o **Ano-calendário** (na aba **Imposto de renda**).",
+          "**Filtros e busca:** em **Honorários** e **Despesas**, o seletor do mês escolhe o período; a faixa de resumo, os chips, o seletor de origem (ou de categoria) e a lupa filtram o extrato. **Em atraso** é a exceção: mostra tudo o que venceu e não foi recebido, de qualquer mês. Na aba **Carnê-leão** o seletor também é de mês; na aba **Imposto de renda**, é de ano.",
       },
       {
         tipo: "dica",
@@ -204,7 +258,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "atencao",
         texto:
-          "Excluir um lançamento não tem volta. Se você só errou o valor ou a data, exclua e lance de novo. Se o dinheiro entrou numa data diferente da de hoje, lance como honorário com **Já recebi este valor** marcado e a data certa em **Vencimento**, em vez de usar **Marcar como recebido**.",
+          "Excluir um lançamento não tem volta. Se você só errou o valor, a data ou o cliente, use **Editar** em vez de excluir. Se o dinheiro entrou num dia diferente de hoje, troque a **Data do recebimento** na janela de marcar como recebido.",
       },
     ],
     perguntas: [
@@ -221,17 +275,22 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "O que significa o número ao lado de Financeiro no menu?",
         resposta:
-          "É a quantidade de honorários em atraso: cobranças que venceram e ainda não foram marcadas como recebidas. Abra **Financeiro**, aba **Honorários**, e marque como recebido o que já entrou. Se ainda não pagaram, é hora de cobrar a empresa.",
+          "É a quantidade de honorários em atraso: cobranças que venceram e ainda não foram marcadas como recebidas. Abra **Financeiro**, aba **Honorários**, e clique em **Em atraso** (na faixa de resumo ou nos chips). Marque como recebido o que já entrou e, para o que não entrou, use **Cobrar pelo WhatsApp** no menu ⋮ da linha.",
+      },
+      {
+        pergunta: "Dá para marcar vários honorários como recebidos de uma vez?",
+        resposta:
+          "Dá. Marque a caixa à esquerda de cada linha e clique em **Marcar como recebidos**, na barra que aparece. Na janela, escolha a **Data do recebimento**: ela vale para todos.",
       },
       {
         pergunta: "Posso lançar uma despesa sem comprovante?",
         resposta:
-          "Pode, e ela aparece com a nota “sem comprovante”. Mas sem comprovante a despesa não vale na declaração do imposto de renda, então guarde o recibo e, se puder, anexe aqui.",
+          "Pode, e ela fica com o status **Sem comprovante**. Mas sem comprovante a despesa não vale na declaração do imposto de renda, então guarde o recibo e anexe depois, pelo menu ⋮ da linha, em **Anexar comprovante**.",
       },
       {
         pergunta: "Marquei “Já recebi” sem querer. Como corrijo?",
         resposta:
-          "Não há botão para desfazer o recebimento. Abra o menu ⋮ “Mais detalhes” da linha, clique em **Excluir** e lance o honorário de novo.",
+          "Clique na linha do honorário (ou menu ⋮, **Editar**), apague a data em **Recebido em (deixe vazio se ainda não recebeu)** e clique em **Salvar**. O honorário volta para **A receber** (ou **Em atraso**, se já venceu).",
       },
     ],
   },
@@ -297,17 +356,22 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           "Antes, lance os honorários recebidos de pessoa física: em **Financeiro**, aba **Honorários**, **Novo honorário**, com **Quem paga** em **Pessoa física (CPF)**. Só entra na conta o que está **Recebido**, no mês em que foi recebido.",
           "Lance também as despesas dedutíveis em **Nova despesa**, na aba **Despesas**. Entram as pagas no mês, com **Dedutível no livro-caixa** marcado.",
           "No **Financeiro**, clique na aba **Carnê-leão**.",
-          "No campo **Mês**, escolha o mês que quer ver.",
-          "Leia a conta, linha por linha, até **Imposto estimado**.",
-          "Leia a frase abaixo da conta: ela diz até quando pagar o DARF, ou que não há imposto neste mês.",
+          "No seletor do mês, no alto da aba (‹ dezembro de 2026 ›), use as setas ou clique no nome do mês para escolher o mês que quer ver.",
+          "Olhe a faixa de resumo: **Recebido de pessoas físicas**, **Base de cálculo**, **Imposto estimado** e **DARF vence em** (a data limite, ou “sem imposto”).",
+          "Logo abaixo, leia a conta, linha por linha, até **Imposto estimado**. Para entender de onde sai cada número, abra **Como é calculado**, embaixo da conta.",
         ],
+      },
+      {
+        tipo: "tela",
+        imagem: "financeiro-carne",
+        legenda: "A aba Carnê-leão. Olhe o seletor do mês, a faixa de resumo com o imposto estimado e a data do DARF e, abaixo, a conta linha por linha.",
       },
       {
         tipo: "tabela",
         titulo: "As linhas da conta na tela",
         colunas: ["Linha", "O que é", "De onde vem"],
         linhas: [
-          ["Recebido de pessoas físicas", "Soma dos honorários de pessoa física recebidos no mês.", "Aba Honorários, com “Pessoa física (CPF)” e situação Recebido."],
+          ["Recebido de pessoas físicas", "Soma dos honorários de pessoa física recebidos no mês.", "Aba Honorários, com “Pessoa física (CPF)” e status Recebido."],
           ["Desconto simplificado ou Livro-caixa", "O que se tira do rendimento. O sistema usa o que for maior: o desconto simplificado de R$ 607,20 ou as suas despesas dedutíveis pagas no mês.", "Aba Despesas, com “Dedutível no livro-caixa” marcado."],
           ["Base de cálculo", "Rendimento menos o desconto usado.", "Calculado."],
           ["Imposto pela tabela", "A base passa pela tabela progressiva (veja abaixo).", "Calculado."],
@@ -353,7 +417,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "exemplo",
         titulo: "Um mês pequeno: só o laudo de R$ 2.400,00",
         texto:
-          "Em outro mês, Mariana recebeu só o laudo de R$ 2.400,00 de pessoa física e pagou R$ 1.230,00 de despesas dedutíveis. A base é R$ 2.400,00 − R$ 1.230,00 = R$ 1.170,00, que cai na faixa isenta. **Imposto estimado: R$ 0,00.** A tela mostra “Sem imposto a pagar neste mês” e lembra que os recebimentos ainda devem ser lançados no Carnê-Leão Web até o prazo.",
+          "Em outro mês, Mariana recebeu só o laudo de R$ 2.400,00 de pessoa física e pagou R$ 1.230,00 de despesas dedutíveis. A base é R$ 2.400,00 − R$ 1.230,00 = R$ 1.170,00, que cai na faixa isenta. **Imposto estimado: R$ 0,00.** Na faixa de resumo, **DARF vence em** mostra “sem imposto”, e **Como é calculado** lembra que os recebimentos ainda devem ser lançados no Carnê-Leão Web até o prazo.",
       },
       {
         tipo: "texto",
@@ -364,7 +428,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "passos",
         titulo: "Pagar o carnê-leão do mês",
         passos: [
-          "No RTQuímico, abra **Financeiro**, aba **Carnê-leão**, escolha o **Mês** e anote o **Imposto estimado** e a data limite.",
+          "No RTQuímico, abra **Financeiro**, aba **Carnê-leão**, escolha o mês no seletor e anote o **Imposto estimado** e a data de **DARF vence em**.",
           "Entre no **e-CAC** da Receita Federal e abra o **Carnê-Leão Web**.",
           "Lance os rendimentos de pessoas físicas do mês e as despesas do livro-caixa.",
           "Gere o DARF com o valor que o próprio Carnê-Leão Web calcular e pague até a data limite.",
@@ -383,7 +447,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Se você ainda não informou como recebe:** a aba **Carnê-leão** mostra o aviso “Informe em Perfil e configurações se você recebe no CPF ou pela sua empresa” e faz a conta como se você recebesse no CPF. A Google Agenda só cria o lembrete mensal depois que você escolhe **No meu CPF**.",
+          "**Se você ainda não informou como recebe:** a aba **Carnê-leão** mostra a faixa “Informe se você recebe no CPF ou pela empresa. A conta abaixo vale para quem recebe no CPF.”, com o botão **Informar regime**, que leva a **Perfil e configurações**, e faz a conta como se você recebesse no CPF. A Google Agenda só cria o lembrete mensal depois que você escolhe **No meu CPF**.",
       },
       {
         tipo: "tela",
@@ -394,7 +458,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "dica",
         texto:
-          "Marque o honorário como recebido no dia certo. O carnê-leão conta o dinheiro no mês em que ele foi recebido, não no mês do vencimento. Um honorário em aberto não entra na conta.",
+          "Marque o honorário como recebido no dia certo. O carnê-leão conta o dinheiro no mês em que ele foi recebido, não no mês do vencimento. Um honorário que ainda não foi marcado como recebido não entra na conta.",
       },
     ],
     perguntas: [
@@ -411,7 +475,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Até quando pago o DARF?",
         resposta:
-          "Até o último dia útil do mês seguinte ao do recebimento. A tela mostra a data exata logo abaixo da conta. O sistema só conta sábados e domingos como dias sem expediente; se houver feriado, confira a data no Carnê-Leão Web.",
+          "Até o último dia útil do mês seguinte ao do recebimento. A faixa de resumo da aba mostra a data exata, em **DARF vence em**. O sistema só conta sábados e domingos como dias sem expediente; se houver feriado, confira a data no Carnê-Leão Web.",
       },
       {
         pergunta: "O valor do RTQuímico é o que devo pagar?",
@@ -454,15 +518,15 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         passos: [
           "No menu lateral, clique em **Financeiro**.",
           "Clique na aba **Imposto de renda**.",
-          "No campo **Ano-calendário**, escolha o ano. Exemplo: 2026 vale para a declaração entregue em 2027.",
-          "Confira os três painéis: **Rendimentos de empresas**, **Carnê-leão** e **Livro-caixa**.",
+          "No seletor do ano, no alto da aba (‹ 2026 ›), use as setas para escolher o ano-calendário. Exemplo: 2026 vale para a declaração entregue em 2027. O seletor não passa do ano atual.",
+          "Olhe a faixa de resumo do ano (**Recebido de empresas**, **Recebido de pessoas físicas**, **IR retido** e **Despesas dedutíveis**) e confira os três painéis: **Rendimentos de empresas**, **Carnê-leão** e **Livro-caixa**.",
         ],
       },
       {
         tipo: "tela",
         imagem: "financeiro-ir",
         legenda:
-          "Olhe os três painéis do ano e os botões “Baixar guia do IR (PDF)” e “Planilha” no alto.",
+          "Olhe o seletor do ano, os botões “Baixar guia do IR (PDF)” e “Planilha” ao lado dele, a faixa de resumo do ano e os painéis logo abaixo.",
       },
       {
         tipo: "tabela",
@@ -478,7 +542,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "passos",
         titulo: "Baixar o guia e a planilha",
         passos: [
-          "Na aba **Imposto de renda**, escolha o **Ano-calendário**.",
+          "Na aba **Imposto de renda**, escolha o ano no seletor.",
           "Clique em **Baixar guia do IR (PDF)**. O arquivo mostra, passo a passo, em qual ficha do programa da Receita clicar e o que digitar em cada campo, com os valores do seu ano.",
           "Clique em **Planilha** para baixar um arquivo que abre no Excel, com os rendimentos de empresas, o carnê-leão e o livro-caixa do ano.",
           "Leve os dois ao contador, junto com os informes de rendimentos das empresas.",
@@ -499,7 +563,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Um honorário recebido não aparece no resumo. Por quê?",
         resposta:
-          "O resumo conta pela data em que o dinheiro foi recebido. Confira se o honorário está como **Recebido** (e não **Em aberto**) e se a data de recebimento cai no **Ano-calendário** escolhido.",
+          "O resumo conta pela data em que o dinheiro foi recebido. Confira se o honorário está como **Recebido** (e não **A receber** ou **Em atraso**) e se a data de recebimento cai no ano escolhido no seletor.",
       },
       {
         pergunta: "O valor do informe da empresa é diferente do meu. Qual vale?",
@@ -509,7 +573,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "A despesa não aparece no Livro-caixa. O que faço?",
         resposta:
-          "O painel só soma despesas com **Dedutível no livro-caixa** marcado e pagas no ano escolhido. Deslocamento e combustível e Outros vêm desmarcados. Se o seu contador confirmar que o gasto entra, exclua a despesa e lance de novo com a caixa marcada.",
+          "O painel só soma despesas com **Dedutível no livro-caixa** marcado e pagas no ano escolhido. Deslocamento e combustível e Outros vêm desmarcados. Se o seu contador confirmar que o gasto entra, clique na linha da despesa (ou menu ⋮, **Editar**), marque **Dedutível no livro-caixa** e clique em **Salvar**.",
       },
     ],
   },
@@ -591,7 +655,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         passos: [
           "Clique no seu nome, no canto superior direito, e depois em **Perfil e configurações**.",
           "No painel **Google Agenda**, clique em **Desconectar**.",
-          "Confirme na pergunta “Desconectar a Google Agenda? A agenda RTQuímico sai do seu Google.”",
+          "Abre a confirmação **Desconectar a Google Agenda?** (“A agenda RTQuímico sai do seu Google.”). Clique em **Desconectar**, ou em **Voltar** para desistir.",
           "Aparece o aviso “Google Agenda desconectada.” A agenda RTQuímico some do seu Google e o RTQuímico perde o acesso.",
         ],
       },
@@ -676,18 +740,18 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "No menu lateral, grupo **PLATAFORMA**, clique em **Clientes e contas**. A tela tem cinco abas: **Clientes** (abre primeiro), **Contas** (veja o assunto “Gestão de químicos e contas”), **Planos** (veja “Planos e limites”), **Serviços** (veja “Serviços: o catálogo de tipos de serviço”) e **IA** (veja “Gestão da IA”). Na aba **Clientes** ficam quatro cartões (**Clientes**, **Químicos**, **Pausados** e **RTs ativas**) e, abaixo, a lista **Clientes**, com busca e filtros. Cada linha mostra o plano do cliente (por exemplo “Profissional · 3 químicos”).",
+          "No menu lateral, clique em **Clientes e contas**. A tela tem cinco abas: **Clientes** (abre primeiro), **Contas** (veja o assunto “Gestão de químicos e contas”), **Planos** (veja “Planos e limites”), **Serviços** (veja “Serviços: o catálogo de tipos de serviço”) e **IA** (veja “Gestão da IA”). Na aba **Clientes** ficam quatro cartões (**Clientes**, **Químicos**, **Pausados** e **RTs ativas**) e, abaixo, a lista **Clientes**, com busca e filtros. Cada linha mostra o plano do cliente (por exemplo “Profissional · 3 químicos”).",
       },
       {
         tipo: "tela",
         imagem: "plataforma",
         legenda:
-          "Olhe a lista de clientes: o selo de situação (verde, âmbar ou vermelho), a quantidade de químicos, as RTs ativas e o menu ⋮ de cada linha.",
+          "Olhe a lista de clientes: o selo de status (verde, âmbar ou vermelho), a quantidade de químicos, as RTs ativas e o menu ⋮ de cada linha.",
       },
       {
         tipo: "texto",
         texto:
-          "Cada linha da lista de clientes mostra o nome do escritório, o titular com o e-mail, o selo da situação da assinatura (por exemplo “Teste grátis até 15/12/2026”), se é **Independente** ou quantos químicos tem e “x de y RTs ativas”. Para achar alguém, digite na caixa **Buscar por escritório, titular ou e-mail**. Os filtros são **Em uso**, **Pausados**, **Arquivados** e **Todos**. O selo é verde quando a assinatura está em dia, âmbar no teste grátis ou com pagamento pendente, e vermelho quando o cliente está sem acesso.",
+          "Cada linha da lista de clientes mostra o nome do escritório, o titular com o e-mail, o selo do status da assinatura (por exemplo “Teste grátis até 15/12/2026”), se é **Independente** ou quantos químicos tem e “x de y RTs ativas”. Para achar alguém, digite na caixa **Buscar por escritório, titular ou e-mail**. Os filtros são **Em uso**, **Pausados**, **Arquivados** e **Todos**. O selo é verde quando a assinatura está em dia, âmbar no teste grátis ou com pagamento pendente, e vermelho quando o cliente está sem acesso.",
       },
       {
         tipo: "passos",
@@ -749,7 +813,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         passos: [
           "Na lista **Clientes**, clique no nome do cliente. Ou clique no menu ⋮ “Mais detalhes” da linha e depois em **Abrir ficha do cliente**.",
           "Na parte **Dados e assinatura**, ajuste **Nome do escritório** e **E-mail de cobrança** se precisar.",
-          "Em **Situação da assinatura**, escolha **Teste grátis**, **Ativa**, **Pagamento pendente**, **Cancelada** ou **Pausada**.",
+          "Em **Status da assinatura**, escolha **Teste grátis**, **Ativa**, **Pagamento pendente**, **Cancelada** ou **Pausada**.",
           "Em **Fim do teste grátis**, escolha a data até a qual o teste vale. Em **Pago até**, escolha a data até a qual o pagamento vale.",
           "Clique em **Salvar dados**. Aparece o aviso “Dados do cliente salvos.”",
           "Mais abaixo, a ficha lista as **Pessoas**, as **RTs** e os **Pagamentos na Kiwify** do cliente.",
@@ -759,14 +823,14 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "exemplo",
         titulo: "Liberar 30 dias para um cliente que ficou sem acesso",
         texto:
-          "O teste grátis da Assessoria Paulo Mendes terminou e o pagamento ainda não entrou, mas você combinou liberar mais 30 dias. Abra a ficha do cliente, escolha **Ativa** em **Situação da assinatura**, escolha em **Pago até** a data daqui a 30 dias e clique em **Salvar dados**. O acesso volta até essa data (mais 5 dias de tolerância depois dela).",
+          "O teste grátis da Assessoria Paulo Mendes terminou e o pagamento ainda não entrou, mas você combinou liberar mais 30 dias. Abra a ficha do cliente, escolha **Ativa** em **Status da assinatura**, escolha em **Pago até** a data daqui a 30 dias e clique em **Salvar dados**. O acesso volta até essa data (mais 5 dias de tolerância depois dela).",
       },
       {
         tipo: "passos",
         titulo: "Pausar e reativar a assinatura",
         passos: [
           "Na lista **Clientes**, clique no menu ⋮ “Mais detalhes” da linha do cliente.",
-          "Clique em **Pausar assinatura** e confirme na pergunta. Aparece “Assinatura de … pausada.”",
+          "Clique em **Pausar assinatura**. Na confirmação **Pausar a assinatura de …?**, clique em **Pausar assinatura** de novo. Aparece “Assinatura de … pausada.”",
           "Para voltar, abra o mesmo menu e clique em **Reativar assinatura**. Aparece “Assinatura de … reativada.”",
         ],
       },
@@ -780,7 +844,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "Arquivar e restaurar um cliente",
         passos: [
           "Na lista **Clientes**, clique no menu ⋮ “Mais detalhes” da linha do cliente.",
-          "Clique em **Arquivar cliente** e confirme na pergunta. Aparece “… arquivado.”",
+          "Clique em **Arquivar cliente**. Na confirmação **Arquivar …?**, clique em **Arquivar cliente** de novo. Aparece “… arquivado.”",
           "Para ver os arquivados, clique no filtro **Arquivados**.",
           "Para trazer de volta, abra o menu ⋮ do cliente arquivado e clique em **Restaurar cliente**. Aparece “… restaurado.”",
         ],
@@ -788,7 +852,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Arquivar** bloqueia o login de todas as pessoas do escritório e tira o cliente da lista **Em uso**, mas guarda todos os dados. **Restaurar** devolve o login de quem não estava desativado nem excluído antes. A situação da assinatura continua como estava.",
+          "**Arquivar** bloqueia o login de todas as pessoas do escritório e tira o cliente da lista **Em uso**, mas guarda todos os dados. **Restaurar** devolve o login de quem não estava desativado nem excluído antes. O status da assinatura continua como estava.",
       },
       {
         tipo: "passos",
@@ -809,8 +873,8 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       },
       {
         tipo: "tabela",
-        titulo: "O que cada situação faz com o acesso do cliente",
-        colunas: ["Situação", "O cliente consegue usar o RTQuímico?", "Como sair dela"],
+        titulo: "O que cada status faz com o acesso do cliente",
+        colunas: ["Status", "O cliente consegue usar o RTQuímico?", "Como sair dele"],
         linhas: [
           ["Teste grátis (dentro do prazo)", "Sim, tudo. A tela de Assinatura mostra os dias que faltam.", "O cliente assina, ou você ajusta a ficha."],
           ["Teste grátis terminado", "Não. Só vê Assinatura e Configurações.", "O cliente assina na Kiwify, ou você muda para Ativa com “Pago até” na ficha."],
@@ -851,7 +915,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         pergunta: "Como libero mais dias para um cliente com o teste vencido?",
         resposta:
-          "Abra a ficha do cliente, escolha **Ativa** em **Situação da assinatura**, escolha a nova data em **Pago até** e clique em **Salvar dados**. O botão **Reativar assinatura** só serve para cliente pausado.",
+          "Abra a ficha do cliente, escolha **Ativa** em **Status da assinatura**, escolha a nova data em **Pago até** e clique em **Salvar dados**. O botão **Reativar assinatura** só serve para cliente pausado.",
       },
     ],
   },
@@ -886,13 +950,13 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Em **Clientes e contas**, clique na aba **Contas**. Ela mostra todo mundo que tem login no RTQuímico, com papel (titular ou químico da equipe), registro no CRQ, escritório e situação. Use a caixa **Buscar por nome ou e-mail** e os filtros **Todos**, **Químicos**, **Gestão** e **Excluídos**. Contas da gestão do produto não têm menu de ações.",
+          "Em **Clientes e contas**, clique na aba **Contas**. Ela mostra todo mundo que tem login no RTQuímico, com papel (titular ou químico da equipe), registro no CRQ, escritório e status. Use a caixa **Buscar por nome ou e-mail** e os filtros **Todos**, **Químicos**, **Gestão** e **Excluídos**. Contas da gestão do produto não têm menu de ações.",
       },
       {
         tipo: "tela",
         imagem: "plataforma-contas",
         legenda:
-          "Aba Contas: cada linha mostra papel, CRQ, escritório e situação; cada químico tem o menu ⋮ “Mais detalhes” com as ações.",
+          "Aba Contas: cada linha mostra papel, CRQ, escritório e status; cada químico tem o menu ⋮ “Mais detalhes” com as ações.",
       },
       {
         tipo: "tabela",
@@ -961,8 +1025,8 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "passos",
         titulo: "Desativar, excluir e restaurar",
         passos: [
-          "Para suspender o acesso mantendo tudo: menu ⋮ da linha, **Desativar acesso**, confirme. A lista passa a mostrar **Acesso desativado**. Para devolver, o mesmo menu mostra **Reativar acesso**.",
-          "Para excluir a conta: menu ⋮ da linha, **Excluir conta**, confirme na pergunta. A pessoa some das listas e perde o login.",
+          "Para suspender o acesso mantendo tudo: menu ⋮ da linha, **Desativar acesso** e, na confirmação, **Desativar acesso** de novo. A lista passa a mostrar **Acesso desativado**. Para devolver, o mesmo menu mostra **Reativar acesso**.",
+          "Para excluir a conta: menu ⋮ da linha, **Excluir conta** e, na confirmação **Excluir a conta de …?**, **Excluir conta** de novo. A pessoa some das listas e perde o login.",
           "Para ver as contas excluídas, clique no filtro **Excluídos**.",
           "Para trazer uma conta de volta, no filtro **Excluídos** abra o menu ⋮ e clique em **Restaurar conta**.",
         ],
@@ -1104,7 +1168,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Cobrança manual:** com a caixa marcada, os avisos da Kiwify (pagamento, atraso, cancelamento) desse cliente ficam registrados em **Pagamentos na Kiwify** como “cobrança manual (não aplicado)” e não mudam nada. Quem controla a situação e o **Pago até** é você, em **Dados e assinatura**, na mesma ficha. Na tela **Assinatura** do cliente, o botão de assinar pela Kiwify some e aparece “A cobrança do seu escritório é combinada direto com o RTQuímico”.",
+          "**Cobrança manual:** com a caixa marcada, os avisos da Kiwify (pagamento, atraso, cancelamento) desse cliente ficam registrados em **Pagamentos na Kiwify** como “cobrança manual (não aplicado)” e não mudam nada. Quem controla o status e o **Pago até** é você, em **Dados e assinatura**, na mesma ficha. Na tela **Assinatura** do cliente, o botão de assinar pela Kiwify some e aparece “A cobrança do seu escritório é combinada direto com o RTQuímico”.",
       },
       {
         tipo: "atencao",

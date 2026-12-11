@@ -7,7 +7,9 @@ import { dataCurta, iniciais, registro, rotuloPapel, ROTULO_PLANO } from "../lib
 import { usuariosDemo } from "../data/mock";
 import { EMPRESA } from "../lib/legal";
 import { CampoCelular, CelularModal, LinkWhatsapp } from "./whatsapp";
+import { EmailCopiavel } from "./copiar";
 import { erroCelular } from "../../supabase/functions/_shared/celular";
+import { confirmar } from "./confirmar";
 
 export interface UsuarioPlataforma {
   id: string;
@@ -37,7 +39,7 @@ export function TabelaUsuarios({ usuarios, mostrarEscritorio, acoesDe }: { usuar
       {usuarios.map((u) => (
         <div key={u.id}>
           <span className="avatar small">{iniciais(u.name)}</span>
-          <span><b>{u.name}</b><small>{u.email}</small>{u.phone && <LinkWhatsapp celular={u.phone} nome={u.name} />}</span>
+          <span><b>{u.name}</b><small><EmailCopiavel email={u.email} /></small>{u.phone && <LinkWhatsapp celular={u.phone} nome={u.name} />}</span>
           <span><b>{rotuloPapel(u.role)}</b><small>{registro(u)}</small></span>
           {mostrarEscritorio ? <span><b>{u.tenants?.name ?? "—"}</b><small>{u.tenants ? `Plano ${ROTULO_PLANO[u.tenants.plan] ?? u.tenants.plan}` : "Sem escritório"}</small></span> : <span />}
           <span className="user-date">{u.deleted_at ? <i className="status vencida">Excluído</i> : u.active === false ? <i className="status vencida">Acesso desativado</i> : u.must_change_password ? <i className="status pendente">Senha temporária</i> : `Desde ${dataCurta(u.created_at)}`}</span>
@@ -85,7 +87,7 @@ export function Equipe({ tenantId, euId, limiteQuimicos = null, showToast }: { t
       { texto: u.phone ? "Editar celular" : "Cadastrar celular", fazer: () => setEditandoCelular(u) },
       u.active === false
         ? { texto: "Reativar acesso", fazer: () => void agir({ acao: "ativar", user_id: u.id }, `Acesso de ${u.name} reativado.`) }
-        : { texto: "Desativar acesso", perigo: true, fazer: () => window.confirm(`Desativar o acesso de ${u.name}? Os registros dela ficam guardados.`) && void agir({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`) },
+        : { texto: "Desativar acesso", perigo: true, fazer: () => void (async () => { if (await confirmar({ titulo: `Desativar o acesso de ${u.name}?`, texto: "Os registros ficam guardados.", acao: "Desativar acesso", perigo: true })) await agir({ acao: "desativar", user_id: u.id }, `Acesso de ${u.name} desativado.`); })() },
     ];
 
   // Limite de químicos do plano: contam titular e equipe com acesso ativo (desativado libera a vaga)

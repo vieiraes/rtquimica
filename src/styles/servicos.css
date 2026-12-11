@@ -1,0 +1,85 @@
+/* Serviços: lista e Quadro (docs/UIUX.md §3.2, §2.2 e §4.6). As cores vêm de :root em styles.css. */
+
+/* Barra de filtros */
+.pq-barra-servicos .pq-filtro-servico { width: auto; height: 40px; min-height: 40px; }
+.chip-incluir { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; background: var(--surface); border: 1px solid var(--field-border); border-radius: 999px; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.chip-incluir.ativo { background: var(--blue-soft); border-color: var(--primary-2); color: var(--primary); }
+.pq-filtros-servico { display: contents; }
+.pq-barra-servicos .alternancia-visao { margin-left: auto; }
+
+/* Lista: colunas Serviço / Andamento / Valor / Prazo / Status / ⋮ */
+@media (min-width: 821px) {
+  .pq-tabela.pq-tabela-servicos .pq-cabeca, .pq-tabela.pq-tabela-servicos .pq-linha { grid-template-columns: minmax(0, 2fr) minmax(0, 1.5fr) 130px 110px 128px 40px; column-gap: 14px; }
+  .pq-tabela-servicos .pq-linha { min-height: 60px; }
+}
+.pq-tabela-servicos .pq-cabeca { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 700; }
+.pq-tabela-servicos .pq-cabeca .pq-c-valor, .pq-tabela-servicos .pq-linha > .pq-c-valor { text-align: right; align-items: flex-end; }
+.pq-tabela-servicos .pq-linha > .pq-c-valor b, .pq-tabela-servicos .pq-linha > .pq-c-prazo b { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 14.5px; color: var(--heading); }
+.pq-tabela-servicos .pq-linha > .pq-c-valor b small { margin-left: 2px; font-size: 12.5px; font-weight: 500; }
+.pq-tabela-servicos .pq-linha > .pq-c-status { align-items: flex-start; }
+.pq-tabela-servicos .pq-nome b { font-size: 15px; }
+.pq-tabela-servicos .pq-onde b { font-size: 14px; font-weight: 600; }
+.pq-tabela-servicos .pq-onde .pq-uma-linha, .pq-tabela-servicos .pq-onde small.pq-ambar { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pq-tabela-servicos .pq-onde small.pq-ambar { color: var(--amber); }
+.pq-tabela-servicos .prazo-rel.pq-vermelho { color: var(--red); font-weight: 600; }
+
+/* Barra de andamento de 4 px com o percentual */
+.mini-barra { display: flex; align-items: center; gap: 8px; }
+.mini-barra .progress { height: 4px; flex: 1 1 auto; min-width: 40px; max-width: 120px; }
+.mini-barra small { min-width: 30px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Lista no celular: linha 1 título e ⋮, linha 2 cliente, linha 3 status · valor · prazo, linha 4 só se urgente. Sem rótulos. */
+@media (max-width: 820px) {
+  .pq-tabela.pq-tabela-servicos .pq-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 0; padding: 12px 16px; }
+  .pq-tabela-servicos .pq-linha > .pq-nome { order: 0; flex: 1 1 calc(100% - 48px); align-items: flex-start; }
+  .pq-tabela-servicos .pq-linha > .menu-acoes { order: 1; flex: 0 0 40px; align-self: flex-start; }
+  .pq-tabela-servicos .pq-nome b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pq-tabela-servicos .pq-linha > span[role=cell] { padding-left: 0; flex-direction: row; align-items: baseline; gap: 4px; }
+  .pq-tabela-servicos .pq-linha > span[role=cell]::before { content: none; }
+  .pq-tabela-servicos .pq-linha > .pq-c-status { order: 2; align-items: center; margin-right: 8px; }
+  .pq-tabela-servicos .pq-linha > .pq-c-valor { order: 3; text-align: left; margin-right: 8px; }
+  .pq-tabela-servicos .pq-linha > .pq-c-prazo { order: 4; }
+  .pq-tabela-servicos .pq-linha > .pq-c-andamento { order: 5; flex: 1 1 100%; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .pq-tabela-servicos .pq-linha > [role=cell].pq-c-valor::before, .pq-tabela-servicos .pq-linha > [role=cell].pq-c-prazo::before { content: "·"; margin-right: 4px; color: var(--muted); font-weight: 700; }
+  .pq-tabela-servicos .pq-linha > .pq-c-valor.vazio, .pq-tabela-servicos .pq-linha > .pq-c-prazo.vazio { display: none; }
+  .pq-tabela-servicos .pq-linha > .pq-c-andamento:not(.urgente) { display: none; }
+  .pq-tabela-servicos .pq-c-prazo .prazo-rel:not(.pq-vermelho) { display: none; }
+  .pq-tabela-servicos .pq-c-prazo .prazo-rel.pq-vermelho { margin-left: 4px; }
+  /* Filtros, selects e a alternância numa faixa só, que rola para o lado */
+  .pq-barra-servicos .pq-filtros-servico { flex: 1 1 100%; min-width: 0; display: flex; align-items: center; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+  .pq-barra-servicos .pq-filtros-servico > *, .toolbar.pq-barra-servicos .pq-filtro-servico { flex: none; width: auto; }
+  .pq-barra-servicos .filter-tabs { overflow: visible; }
+  .pq-barra-servicos .filter-tabs button { flex: none; }
+  .pq-barra-servicos .alternancia-visao { margin-left: 0; }
+  /* No celular, o botão da IA no título fica só com o ícone */
+  .pq-perguntar-ia .pq-perguntar-rotulo { display: none; }
+  .pq-perguntar-ia { width: 44px; padding: 0; justify-content: center; }
+}
+
+/* Quadro de serviços */
+.pq-quadro-servicos { padding: 12px 14px 16px; }
+.qs-totais { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
+.quadro-cartao .qc-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; }
+.quadro-cartao .qc-titulo { min-width: 0; padding: 0; background: none; border: 0; color: var(--heading); font: inherit; font-weight: 600; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quadro-cartao .qc-titulo:hover { color: var(--primary-2); text-decoration: underline; }
+.quadro-cartao .qc-topo .menu-acoes { flex: none; margin: -4px -6px 0 0; }
+.quadro-cartao .qc-cliente { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quadro-cartao .qc-detalhe { display: flex; flex-direction: column; gap: 3px; }
+.quadro-cartao .qc-etapa { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quadro-cartao .qc-etapa.pq-travada { color: var(--amber); font-weight: 600; }
+.quadro-cartao .qc-etapa.pq-travada svg { margin-right: 4px; vertical-align: -2px; }
+.quadro-cartao .qc-motivo { color: var(--amber); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.quadro-cartao .qc-detalhe small { color: var(--muted); font-size: 13px; }
+.quadro-cartao .qc-rodape { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+.quadro-cartao .qc-valor { font-variant-numeric: tabular-nums; font-weight: 600; color: var(--heading); }
+.quadro-cartao .qc-valor small { margin-left: 2px; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.quadro-cartao .qc-prazo { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13.5px; }
+.quadro-cartao .qc-prazo.pq-vermelho { color: var(--red); }
+@media (pointer: coarse), (max-width: 820px) {
+  .quadro-cartao .qc-topo .menu-acoes button { min-width: 36px; min-height: 36px; }
+  .pq-quadro-servicos { padding: 10px 0 14px 12px; }
+}
+
+/* "Início ajustado para hoje" com Desfazer */
+.qs-desfazer { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 10px 14px; display: flex; align-items: center; gap: 14px; background: var(--heading); color: #fff; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-size: 14px; }
+.qs-desfazer button { padding: 4px 6px; background: none; border: 0; color: #fff; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }

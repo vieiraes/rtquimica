@@ -6,7 +6,7 @@ const base: Projeto = {
   id: "p1", clienteId: "c1", servicoId: "s1", responsavelId: "u1", titulo: "AFE Anvisa: Limpa Bem Saneantes", recorrente: false, status: "proposal",
   valor: 520000, cobranca: "50% no aceite, 50% no protocolo", inicio: "2026-12-17", prazo: "2027-03-10", concluidoEm: null, canceladoEm: null,
   observacoes: "Cliente pediu desconto: não dar.", escopo: "Levantamento dos documentos\nPetição de AFE", condicoes: "Taxas da Anvisa por conta do cliente.",
-  validade: "2026-12-15", propostaEm: "2026-12-10T12:00:00Z", aceitaEm: null, recusadaEm: null, criadoEm: "2026-12-10T12:00:00Z",
+  validade: "2026-12-15", propostaEm: "2026-12-10T12:00:00Z", aceitaEm: null, recusadaEm: null, motivoRecusa: null, criadoEm: "2026-12-10T12:00:00Z",
   etapas: [
     { id: "e2", projetoId: "p1", posicao: 2, nome: "Protocolar", status: "todo", prazo: null, motivoTrava: null, travadaEm: null, concluidaEm: null, observacoes: null },
     { id: "e1", projetoId: "p1", posicao: 1, nome: "Levantar documentos", status: "todo", prazo: null, motivoTrava: null, travadaEm: null, concluidaEm: null, observacoes: null },

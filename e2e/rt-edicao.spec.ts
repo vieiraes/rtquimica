@@ -1,5 +1,5 @@
 // Fluxos novos da RT (primeira entrega do docs/PAR_SENIOR_FLUXOS_FALTANTES.md), pela tela:
-// - o status segue a comunicação do início ao CRQ (comunicar → Ativa; desfazer → Pendente) e o cadastro "já comunicada";
+// - o status segue a comunicação do início ao CRQ (comunicar → ativa; desfazer → pendente; na lista o Status é Ativo e o "pendente" é o chip do CRQ) e o cadastro "já comunicada";
 // - editar RT com as regras por campo (livre antes da comunicação; depois, diário automático e confirmação reforçada
 //   para empresa/CNPJ/regional; encerrada só muda observações);
 // - desfazer encerramento (só enquanto a baixa não foi comunicada; respeita o limite de 6);
@@ -8,7 +8,7 @@
 // Escritório descartável (criarEscritorioE2E), apagado no afterAll. A consulta de CNPJ é simulada (sem internet).
 import { expect, test, type Page } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { aviso, entrar, novaPagina } from "./ajuda";
+import { aviso, confirmarNoSistema, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -130,27 +130,31 @@ test.describe("status segue a comunicação ao CRQ", () => {
   const nome = `E2E Status ${marca}`;
   const jaFeita = `E2E Ja Comunicada ${marca}`;
 
-  test("RT nova entra Pendente; comunicar o início deixa Ativa; desfazer volta para Pendente", async () => {
+  // Na lista o Status do serviço é Ativo nos dois casos; o "pendente" é o chip do CRQ (e o status da RT no banco).
+  test("RT nova entra pendente; comunicar o início deixa ativa; desfazer volta para pendente", async () => {
     await cadastrarPelaTela(nome);
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Pendente");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativo");
+    await expect(linhaRt(nome)).toContainText("CRQ: comunicar início");
     expect((await rt(nome)).status).toBe("pending");
 
     await comunicarInicio(nome);
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativa");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativo");
+    await expect(linhaRt(nome)).toContainText("CRQ: comunicado");
     expect((await rt(nome)).status).toBe("active");
 
     await acaoDaRt(nome, "Desfazer comunicação do início");
+    await confirmarNoSistema(page, "Desfazer comunicação");
     await expect(aviso(page)).toContainText("Comunicação desfeita");
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Pendente");
+    await expect(linhaRt(nome)).toContainText("CRQ: comunicar início");
     expect((await rt(nome)).status).toBe("pending");
     await abrirServicos();
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Pendente");
+    await expect(linhaRt(nome)).toContainText("CRQ: comunicar início");
   });
 
-  test("cadastro marcado como já comunicado nasce Ativa, sem alerta de 24 horas", async () => {
+  test("cadastro marcado como já comunicado nasce ativa, sem alerta de 24 horas", async () => {
     await cadastrarPelaTela(jaFeita, { jaComunicada: true });
     await expect(aviso(page)).toContainText("RT cadastrada como Ativa");
-    await expect(linhaRt(jaFeita).locator(".status")).toHaveText("Ativa");
+    await expect(linhaRt(jaFeita).locator(".status")).toHaveText("Ativo");
     await expect(linhaRt(jaFeita)).toContainText("CRQ: comunicado");
     const linha = await rt(jaFeita);
     expect(linha.status).toBe("active");
@@ -219,7 +223,7 @@ test.describe("editar RT", () => {
     await d.getByRole("button", { name: "Salvar alterações" }).click();
     await expect(aviso(page)).toContainText("As mudanças foram registradas no diário técnico");
     // A lista mostra o cliente (ligado pelo CNPJ), que continua com o nome do cadastro; a RT guarda o nome novo
-    await expect(linhaRt(comunicada).locator(".status")).toHaveText("Ativa");
+    await expect(linhaRt(comunicada).locator(".status")).toHaveText("Ativo");
     const diario = await diarioDa(id);
     expect(diario).toHaveLength(diarioAntes + 1);
     expect(diario.at(-1)).toBe(
@@ -255,9 +259,10 @@ test.describe("desfazer encerramento", () => {
     await cadastrarPelaTela(nome, { jaComunicada: true });
     const id = (await rt(nome)).id;
     await acaoDaRt(nome, "Encerrar RT");
+    await confirmarNoSistema(page, "Encerrar RT");
     await expect(dialogo()).toBeVisible(); // abre a comunicação do encerramento
     await page.keyboard.press("Escape");
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Cancelada");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Encerrado");
     expect(await alertasAbertos(id)).toBe(1);
 
     // RT encerrada: só as observações mudam
@@ -269,8 +274,10 @@ test.describe("desfazer encerramento", () => {
     await page.keyboard.press("Escape");
 
     await acaoDaRt(nome, "Desfazer encerramento");
+
+    await confirmarNoSistema(page, "Desfazer encerramento");
     await expect(aviso(page)).toContainText("Encerramento desfeito: a RT voltou como Ativa");
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativa");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativo");
     expect((await rt(nome)).status).toBe("active");
     expect(await alertasAbertos(id)).toBe(0);
     expect((await diarioDa(id)).at(-1)).toContain("Encerramento da responsabilidade técnica desfeito");
@@ -278,6 +285,7 @@ test.describe("desfazer encerramento", () => {
 
   test("com o encerramento já comunicado ao CRQ, a opção de desfazer some", async () => {
     await acaoDaRt(nome, "Encerrar RT");
+    await confirmarNoSistema(page, "Encerrar RT");
     const d = dialogo();
     await expect(d).toBeVisible();
     await expect(d.getByLabel("O que comunicar")).toHaveValue("encerramento");
@@ -298,8 +306,9 @@ test.describe("desfazer encerramento", () => {
     // Empresa só dela: com o CNPJ de outra RT em vigor, voltar não ocuparia vaga nova e o CRQ deixaria passar
     await cadastrarPelaTela(outra, { cnpj: "98.765.433/0001-32" });
     await acaoDaRt(outra, "Encerrar RT");
+    await confirmarNoSistema(page, "Encerrar RT");
     await page.keyboard.press("Escape");
-    await expect(linhaRt(outra).locator(".status")).toHaveText("Cancelada");
+    await expect(linhaRt(outra).locator(".status")).toHaveText("Encerrado");
 
     // Completa as 6 vagas pelo banco. O CRQ conta empresas distintas, fora a da RT que vai voltar
     const { data: emVigor } = await db.from("technical_responsibilities").select("client_id").eq("user_id", esc.userId).in("status", ["active", "pending"]);
@@ -314,8 +323,10 @@ test.describe("desfazer encerramento", () => {
     await abrirServicos();
 
     await acaoDaRt(outra, "Desfazer encerramento");
+
+    await confirmarNoSistema(page, "Desfazer encerramento");
     await expect(aviso(page)).toContainText("O CRQ permite ser responsável técnico de até 6 empresas");
-    await expect(linhaRt(outra).locator(".status")).toHaveText("Cancelada");
+    await expect(linhaRt(outra).locator(".status")).toHaveText("Encerrado");
     expect((await rt(outra)).status).toBe("canceled");
     // Libera as vagas para os próximos testes
     await db.from("technical_responsibilities").delete().like("company_name", `E2E Vaga % ${marca}`);
@@ -342,7 +353,7 @@ test.describe("CNPJ no cadastro", () => {
   test("CNPJ alfanumérico da Receita é aceito e gravado com a máscara", async () => {
     const nome = `E2E CNPJ Letras ${marca}`;
     await cadastrarPelaTela(nome, { cnpj: "12abc34501de35" });
-    await expect(linhaRt(nome).locator(".status")).toHaveText("Pendente");
+    await expect(linhaRt(nome).locator(".status")).toHaveText("Ativo");
     expect((await rt(nome)).company_cnpj).toBe(CNPJ_ALFANUMERICO);
   });
 });

@@ -7,7 +7,7 @@ const dia = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); r
 const cliente = (id: string, nome: string, fantasia: string, documento: string | null, extra: Partial<Cliente> = {}): Cliente => ({
   id, tipoDocumento: documento ? (documento.length === 11 ? "cpf" : "cnpj") : "none", documento, nome, nomeFantasia: fantasia,
   cnae: null, atividade: null, cidade: null, uf: "SP", contatoNome: null, contatoCelular: null, contatoEmail: null,
-  observacoes: null, segmento: null, prospeccao: false, necessidade: null, ativo: true, criadoEm: new Date().toISOString(), ...extra,
+  observacoes: null, segmento: null, prospeccao: false, necessidade: null, ativo: true, logo: null, criadoEm: new Date().toISOString(), ...extra,
 });
 
 export const clientesDemo: Cliente[] = [
@@ -48,7 +48,7 @@ const etapas = (projetoId: string, lista: Array<[string, StatusEtapa, number | n
 
 const projeto = (id: string, clienteId: string, servicoId: string, titulo: string, valor: number, inicio: number, prazo: number, lista: Parameters<typeof etapas>[1], extra: Partial<Projeto> = {}): Projeto => ({
   id, clienteId, servicoId, responsavelId: null, titulo, recorrente: false, status: "active", valor, cobranca: null, inicio: dia(inicio), prazo: dia(prazo),
-  concluidoEm: null, canceladoEm: null, observacoes: null, escopo: null, condicoes: null, validade: null, propostaEm: null, aceitaEm: null, recusadaEm: null,
+  concluidoEm: null, canceladoEm: null, observacoes: null, escopo: null, condicoes: null, validade: null, propostaEm: null, aceitaEm: null, recusadaEm: null, motivoRecusa: null,
   criadoEm: new Date().toISOString(), etapas: etapas(id, lista), ...extra,
 });
 

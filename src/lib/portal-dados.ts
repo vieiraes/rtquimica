@@ -56,7 +56,8 @@ export interface Portal {
   salvarModelo: (servicoId: string, etapas: string[]) => Promise<void>;
   criarProjeto: (dados: ProjetoPayload) => Promise<Projeto>;
   editarProjeto: (id: string, dados: Omit<ProjetoPayload, "etapas" | "salvarModelo">) => Promise<void>;
-  mudarStatusProjeto: (id: string, status: StatusProjeto) => Promise<void>;
+  /** `motivo`: só vale ao recusar uma proposta (opcional) */
+  mudarStatusProjeto: (id: string, status: StatusProjeto, motivo?: string | null) => Promise<void>;
   excluirProjeto: (id: string) => Promise<void>;
   adicionarEtapa: (projetoId: string, nome: string, prazo?: string | null) => Promise<void>;
   editarEtapa: (etapa: Etapa, mudancas: Partial<Pick<Etapa, "nome" | "status" | "prazo" | "motivoTrava" | "observacoes">>) => Promise<void>;
@@ -108,7 +109,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       const doc = dados.tipoDocumento === "none" ? null : normalizarDocumento(dados.documento ?? "");
       if (doc && clientes.some((c) => c.documento === doc && c.id !== id)) throw new Error("Já existe um cliente com esse documento no escritório.");
       const anterior = clientes.find((c) => c.id === id);
-      const novo: Cliente = { ...dados, documento: doc, id: id ?? `c${Date.now()}`, ativo: anterior?.ativo ?? true, criadoEm: anterior?.criadoEm ?? new Date().toISOString() };
+      const novo: Cliente = { ...dados, documento: doc, id: id ?? `c${Date.now()}`, ativo: anterior?.ativo ?? true, logo: anterior?.logo ?? null, criadoEm: anterior?.criadoEm ?? new Date().toISOString() };
       setClientes((atual) => id ? atual.map((c) => (c.id === id ? novo : c)) : [...atual, novo]);
       return novo;
     }
@@ -193,7 +194,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
         id, clienteId: dados.clienteId, servicoId: dados.servicoId, responsavelId: userId ?? null, titulo: dados.titulo.trim(), recorrente: dados.recorrente, status: dados.proposta ? "proposal" : "active",
         valor: dados.valor, cobranca: dados.cobranca, inicio: dados.inicio, prazo: dados.prazo, concluidoEm: null, canceladoEm: null,
         observacoes: dados.observacoes, escopo: dados.escopo ?? null, condicoes: dados.condicoes ?? null, validade: dados.validade ?? null,
-        propostaEm: dados.proposta ? new Date().toISOString() : null, aceitaEm: null, recusadaEm: null, criadoEm: new Date().toISOString(),
+        propostaEm: dados.proposta ? new Date().toISOString() : null, aceitaEm: null, recusadaEm: null, motivoRecusa: null, criadoEm: new Date().toISOString(),
         etapas: nomes.map((nome, i) => ({ id: `${id}-e${i + 1}`, projetoId: id, posicao: i + 1, nome, status: "todo", prazo: null, motivoTrava: null, travadaEm: null, concluidaEm: null, observacoes: null })),
       };
       trocarProjeto(p);
@@ -229,7 +230,8 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     await lerProjeto(id);
   };
 
-  const mudarStatusProjeto: Portal["mudarStatusProjeto"] = async (id, status) => {
+  const mudarStatusProjeto: Portal["mudarStatusProjeto"] = async (id, status, motivo) => {
+    const motivoRecusa = status === "declined" ? motivo?.trim().slice(0, 300) || null : null;
     if (!supabase) {
       const p = projetos.find((x) => x.id === id);
       if (p && p.status !== "proposal" && p.status !== "declined" && (status === "proposal" || status === "declined")) throw new Error("Este serviço já foi contratado: não volta a ser proposta.");
@@ -239,11 +241,11 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       const aceite = status === "active" && (p?.status === "proposal" || p?.status === "declined");
       setProjetos((atual) => atual.map((x) => (x.id === id ? {
         ...x, status, concluidoEm: status === "done" ? agora : null, canceladoEm: status === "canceled" ? agora : null,
-        aceitaEm: aceite ? agora : x.aceitaEm, recusadaEm: status === "declined" ? agora : null,
+        aceitaEm: aceite ? agora : x.aceitaEm, recusadaEm: status === "declined" ? agora : null, motivoRecusa,
       } : x)));
       return;
     }
-    const { error } = await supabase.from("services").update({ status }).eq("id", id);
+    const { error } = await supabase.from("services").update({ status, decline_reason: motivoRecusa }).eq("id", id);
     if (error) falha(error, "Não consegui mudar o serviço.");
     await lerProjeto(id);
     // Proposta aceita: a empresa sai da prospecção (gatilho no banco)

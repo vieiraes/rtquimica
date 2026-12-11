@@ -8,7 +8,7 @@
 // Editar RT, desfazer encerramento e o status que segue a comunicação estão em rt-edicao.spec.ts.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { aviso, entrar, novaPagina } from "./ajuda";
+import { aviso, confirmarNoSistema, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -51,7 +51,7 @@ async function simularConsultaCnpj(route: Route) {
 /** A linha da RT na lista de Serviços: o cliente (a empresa) aparece embaixo do título */
 const linhaRt = (nome: string) => page.locator(".pq-linha", { hasText: nome });
 const dialogo = () => page.getByRole("dialog");
-const cartao = (rotulo: string) => page.locator(".stat-card", { hasText: rotulo });
+const cartao = (rotulo: string) => page.locator(".resumo-celula", { hasText: rotulo });
 const fazerAgora = (texto: string) => page.locator(".dash-fazer .dash-link", { hasText: texto });
 const painelCrq = () => page.getByRole("article", { name: "Comunicação ao CRQ" });
 const conformidade = () => page.getByRole("region", { name: "Conformidade" });
@@ -61,7 +61,7 @@ async function abrirServicos() {
   await expect(page.getByRole("heading", { level: 1, name: "Serviços" })).toBeVisible();
 }
 
-/** Filtro da lista (Ativos, Concluídos e encerrados...): a RT encerrada sai de "Ativos" */
+/** Filtro da lista (Ativos, Concluídos...): a RT encerrada sai de "Ativos" */
 async function filtrar(nome: string) {
   await page.locator(".filter-tabs").getByRole("button", { name: new RegExp(`^${nome}`) }).click();
 }
@@ -133,17 +133,18 @@ test("Dashboard do escritório novo é por serviços: nada exclusivo da RT e nad
   await expect(cartao("Clientes ativos").locator("strong")).toHaveText("0");
   await expect(cartao("Serviços ativos").locator("strong")).toHaveText("0");
   await expect(cartao("Recorrente por mês").locator("strong")).toHaveText(/R\$\s0,00/);
-  await expect(cartao("Em andamento").locator("strong")).toHaveText(/R\$\s0,00/);
+  await expect(cartao("Não recorrentes ativos").locator("strong")).toHaveText(/R\$\s0,00/);
   await expect(page.getByText("Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.")).toBeVisible();
   // A RT não tem destaque: sem cartão de empresas com RT, sem contador no menu
-  await expect(page.locator(".stat-card", { hasText: /RT/ })).toHaveCount(0);
+  await expect(page.locator(".resumo-celula", { hasText: /RT/ })).toHaveCount(0);
   await expect(page.locator(".nav-uso")).toHaveCount(0);
 });
 
 test("Serviços é uma lista só, sem aba da RT; Nova RT sem CNPJ e sem nome não envia e Cancelar fecha sem gravar", async () => {
   await abrirServicos();
   await expect(page.getByRole("heading", { name: "Nenhum serviço aqui" })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  // Só as duas visões da lista (Lista | Quadro): nenhuma aba é da RT
+  await expect(page.getByRole("tab")).toHaveText(["Lista", "Quadro"]);
   await abrirNovaRt();
   const d = dialogo();
   // A regra do CRQ aparece no cadastro da RT
@@ -230,13 +231,12 @@ test("cadastra a RT pelo CNPJ: a empresa vem da Receita e a RT entra pendente na
 
   await expect(aviso(page)).toContainText("RT cadastrada. Alerta de comunicação ao CRQ criado.");
   await expect(d).toBeHidden();
-  // Na lista, a RT é uma linha de serviço como as outras: tipo, recorrente, documento e o chip do CRQ
+  // Na lista, a RT é uma linha de serviço como as outras: título, documento, chip do CRQ e Status Ativo (o "pendente" é o chip)
   const linha = linhaRt(empresaA);
-  await expect(linha).toContainText("Responsabilidade técnica · recorrente");
+  await expect(linha).toContainText("Responsabilidade técnica (TRT-E2E-001)");
   await expect(linha).toContainText("TRT TRT-E2E-001");
   await expect(linha).toContainText("CRQ: comunicar início");
-  await expect(linha).toContainText("Pendente");
-  await expect(linha).toContainText("Não informado");
+  await expect(linha.locator(".status")).toHaveText("Ativo");
 
   const [rt] = await rtsComNome(empresaA);
   expect(rt).toMatchObject({
@@ -254,22 +254,22 @@ test("cadastra a RT pelo CNPJ: a empresa vem da Receita e a RT entra pendente na
 
   // Persiste depois de recarregar
   await page.reload();
-  await expect(linhaRt(empresaA)).toContainText("Pendente");
+  await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar início");
 });
 
 test("o Dashboard conta a RT como serviço e põe a comunicação ao CRQ e a vigência no \"O que fazer agora\"", async () => {
   await page.goto("/painel");
   await expect(cartao("Clientes ativos").locator("strong")).toHaveText("1");
-  await expect(cartao("Clientes ativos")).toContainText("1 com serviço ativo");
   await expect(cartao("Serviços ativos").locator("strong")).toHaveText("1");
-  await expect(cartao("Serviços ativos")).toContainText("1 recorrente · 0 não recorrentes");
+  await expect(cartao("Serviços ativos")).toContainText("0 não recorrentes");
   await expect(page.locator(".dash-tipos")).toContainText("Responsabilidade técnica");
 
   const titulo = `Responsabilidade técnica: ${empresaA}`;
   await expect(fazerAgora("Comunicar o início ao CRQ")).toContainText(titulo);
-  await expect(fazerAgora("Comunicar o início ao CRQ")).toContainText("(até 24 h após o cadastro)");
-  await expect(fazerAgora("vigência termina em")).toContainText(/TRT-E2E-001 · vigência termina em (19|20) dias/);
-  await expect(page.locator(".stat-card", { hasText: /RT/ })).toHaveCount(0);
+  await expect(fazerAgora("Comunicar o início ao CRQ").locator(".dash-link-quando")).toHaveText("até 24 h");
+  await expect(fazerAgora("fim da vigência").locator(".dash-link-detalhe")).toHaveText("TRT TRT-E2E-001 · fim da vigência");
+  await expect(fazerAgora("fim da vigência").locator(".dash-link-quando")).toHaveText(/em (19|20) dias/);
+  await expect(page.locator(".resumo-celula", { hasText: /RT/ })).toHaveCount(0);
 
   // O item abre a ficha do serviço da RT
   await fazerAgora("Comunicar o início ao CRQ").click();
@@ -282,7 +282,7 @@ test("a busca geral acha a RT no grupo Serviços pelo nome e pelo CNPJ e abre a 
   await busca.fill(`alfa ${marca}`);
   // A empresa aparece também como cliente: aqui vale a opção da RT
   const opcao = page.getByRole("option", { name: new RegExp(empresaA) }).filter({ hasText: "TRT TRT-E2E-001" });
-  await expect(opcao).toContainText("Responsabilidade técnica · TRT TRT-E2E-001 · Pendente");
+  await expect(opcao).toContainText("Responsabilidade técnica · TRT TRT-E2E-001 · Ativo");
   await opcao.click();
   await expect(page).toHaveURL(/\/servicos\?id=/);
   await expect(page.locator(".pq-ficha-topo")).toContainText(empresaA);
@@ -333,6 +333,7 @@ test("a ficha da RT mostra o documento e a regra do CRQ; comunicar o início por
 test("desfazer a comunicação do início pelo menu ⋮ da lista devolve a RT para pendente e reabre o alerta", async () => {
   await abrirServicos();
   await acaoDaRt(empresaA, "Desfazer comunicação do início");
+  await confirmarNoSistema(page, "Desfazer comunicação");
   await expect(aviso(page)).toContainText("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar início");
 
@@ -356,6 +357,7 @@ test("desfazer a comunicação do início pelo menu ⋮ da lista devolve a RT pa
 
 test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comunicação de encerramento", async () => {
   await acaoDaRt(empresaA, "Encerrar RT");
+  await confirmarNoSistema(page, "Encerrar RT");
   const d = dialogo();
   await expect(d.getByRole("heading", { name: "Comunicação ao CRQ" })).toBeVisible();
   await expect(d.getByLabel("O que comunicar")).toHaveValue("encerramento");
@@ -364,11 +366,11 @@ test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comun
   await d.locator("footer").getByRole("button", { name: "Fechar" }).click();
   await expect(d).toBeHidden();
 
-  // Encerrada, ela sai dos ativos e fica em "Concluídos e encerrados"
+  // Encerrada, ela sai dos ativos e fica em "Concluídos"
   await expect(linhaRt(empresaA)).toHaveCount(0);
-  await filtrar("Concluídos e encerrados");
+  await filtrar("Concluídos");
   const linha = linhaRt(empresaA);
-  await expect(linha).toContainText("Cancelada");
+  await expect(linha).toContainText("Encerrado");
   await expect(linha).toContainText("CRQ: comunicar encerramento");
   const [rt] = await rtsComNome(empresaA);
   expect(rt.status).toBe("canceled");
@@ -391,7 +393,7 @@ test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comun
 
 test("comunicar o encerramento pela ficha e desfazer pelo menu ⋮ da lista; a RT encerrada não tem conformidade", async () => {
   await abrirServicos();
-  await filtrar("Concluídos e encerrados");
+  await filtrar("Concluídos");
   await linhaRt(empresaA).locator("button.pq-nome").click();
   await expect(painelCrq()).toContainText("Pendente: a RT foi encerrada, comunique a baixa");
   await expect(conformidade()).toHaveCount(0);
@@ -408,16 +410,17 @@ test("comunicar o encerramento pela ficha e desfazer pelo menu ⋮ da lista; a R
   expect(rt.crq_end_protocol).toBe("2026/E2E-FIM");
 
   await abrirServicos();
-  await filtrar("Concluídos e encerrados");
+  await filtrar("Concluídos");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicado");
   await acaoDaRt(empresaA, "Desfazer comunicação do encerramento");
+  await confirmarNoSistema(page, "Desfazer comunicação");
   await expect(aviso(page)).toContainText("Comunicação desfeita");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar encerramento");
   [rt] = await rtsComNome(empresaA);
   expect(rt.crq_end_communicated_at).toBeNull();
   expect(rt.crq_end_protocol).toBeNull();
   await page.reload();
-  await filtrar("Concluídos e encerrados");
+  await filtrar("Concluídos");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar encerramento");
 });
 
@@ -502,7 +505,7 @@ test("com 6 empresas com RT, o cadastro e a ficha da RT mostram o limite do CRQ;
 
   await page.goto("/painel");
   await expect(cartao("Serviços ativos").locator("strong")).toHaveText("6");
-  await expect(page.locator(".stat-card", { hasText: /RT|CRQ/ })).toHaveCount(0);
+  await expect(page.locator(".resumo-celula", { hasText: /RT|CRQ/ })).toHaveCount(0);
   await expect(page.locator(".nav-uso")).toHaveCount(0);
 });
 

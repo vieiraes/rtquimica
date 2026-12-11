@@ -126,11 +126,11 @@ export function NewRtModal({ rt, cliente, proposta, aviso, onClose, onSave }: {
               <>
                 <b>{d.razaoSocial}</b>
                 <span>
-                  <i className={d.ativa ? "ativa" : "inativa"}>{d.ativa ? "Ativa" : `Situação: ${d.situacao.toLowerCase()}`}</i>
+                  <i className={d.ativa ? "ativa" : "inativa"}>{d.ativa ? "Ativa" : `Status na Receita: ${d.situacao.toLowerCase()}`}</i>
                   {d.cnae && <> · CNAE {d.cnae}{d.cnaeDescricao ? ` ${d.cnaeDescricao}` : ""}</>}
                   {d.municipio && <> · {d.municipio}{d.uf ? `/${d.uf}` : ""}</>}
                 </span>
-                {!d.ativa && <small>Empresa sem situação ativa na Receita: confirme antes de assumir a RT.</small>}
+                {!d.ativa && <small>Empresa sem status ativo na Receita: confirme antes de assumir a RT.</small>}
               </>
             )}
           </div>
@@ -254,9 +254,12 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
         </div>
         <Field label="Descrição da ação"><textarea autoFocus rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Descreva o que foi realizado, orientações fornecidas e decisões tomadas. Pode ser em tópicos: a IA organiza." required /></Field>
         <div className="ia-diario">
-          <button type="button" className="button secondary" onClick={redigir} disabled={ia.carregando || description.trim().length < 10}><Sparkles size={16} /> {ia.carregando ? "Redigindo..." : ia.original === null ? "Redigir com IA" : "Redigir de novo"}</button>
+          <button type="button" className="button secondary" onClick={redigir} disabled={ia.carregando || !pronto || description.trim().length < 10}><Sparkles size={16} /> {ia.carregando ? "Redigindo..." : ia.original === null ? "Redigir com IA" : "Redigir de novo"}</button>
           {ia.original !== null && <button type="button" className="button ghost" onClick={desfazer}><Undo2 size={16} /> Voltar ao meu texto</button>}
           {ia.restantes !== null && <small>{ia.restantes} {ia.restantes === 1 ? "rascunho restante" : "rascunhos restantes"} este mês</small>}
+          {!ia.carregando && ia.original === null && (!pronto || description.trim().length < 10) && (
+            <small className="ia-diario-falta">{!pronto ? (porCliente ? "Escolha o cliente para a IA redigir." : "Escolha a empresa para a IA redigir.") : "Escreva a anotação (pelo menos 10 letras) e a IA transforma no registro."}</small>
+          )}
         </div>
         {ia.erro && <p className="ia-diario-erro" role="alert">{ia.erro}</p>}
         {ia.original !== null && (
