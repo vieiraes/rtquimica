@@ -1,5 +1,5 @@
 import { Activity, AlertTriangle, Bell, Camera, Check, CheckCircle2, ClipboardCheck, FileText, MessageSquareText, Paperclip, Plus, Search, ShieldCheck } from "lucide-react";
-import { abrirFicha, navegar, ROTAS } from "../lib/rotas";
+import { abrirFicha, abrirListaFiltrada, navegar, ROTAS } from "../lib/rotas";
 import { ResumoFaixa, type ItemResumo } from "./erp";
 import "../styles/dashboard.css";
 import { nomeCliente, pendencias, resumoServicos, rtEmVigor } from "../lib/portal";
@@ -14,7 +14,7 @@ export type { AcoesRt } from "../lib/acoes-rt";
 import { formatarCelular } from "../../supabase/functions/_shared/celular";
 
 const MES_CURTO = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-/** Linhas visíveis em "O que fazer agora"; o resto fica em Serviços ("Ver todos") */
+/** Linhas visíveis em "O que fazer agora"; o resto fica em Serviços, no filtro "O que fazer agora" ("Ver todos") */
 const LINHAS_FAZER = 8;
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -94,7 +94,7 @@ export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = 
       <section className="panel dash-fazer" aria-labelledby="dash-fazer-titulo">
         <header className="dash-cab">
           <h2 id="dash-fazer-titulo">O que fazer agora{fazer.length > 0 && <span className="dash-cab-conta"> · {fazer.length}</span>}</h2>
-          {fazer.length > LINHAS_FAZER && <button type="button" className="dash-ver-todos" onClick={() => abrirFicha("servicos", null)}>Ver todos</button>}
+          {fazer.length > LINHAS_FAZER && <button type="button" className="dash-ver-todos" onClick={() => abrirListaFiltrada("servicos", "acao")}>Ver todos</button>}
         </header>
         {fazer.length === 0 && <p className="dash-vazio">Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.</p>}
         {fazer.length > 0 && (

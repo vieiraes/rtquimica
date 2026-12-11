@@ -4,7 +4,7 @@
 // cancelar pelo modal do sistema). Usa um escritório descartável; o fluxo de dados de cada tela tem o spec dele.
 import { expect, test, type Page } from "@playwright/test";
 import { acaoDoMenu, aviso, confirmarNoSistema, entrar, irParaConsulta, novaPagina } from "./ajuda";
-import { criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
+import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
 
@@ -199,4 +199,37 @@ test("cancelar serviço (não recorrente) pede confirmação no modal do sistema
   // O cliente segue Ativo: ainda tem o serviço recorrente
   await menu("Clientes").click();
   await expect(linhaDoCliente(pagina).locator(".status")).toHaveText("Ativo");
+});
+
+test("Dashboard: \"Ver todos\" do O que fazer agora abre Serviços filtrado nos mesmos serviços", async () => {
+  // 9 serviços não recorrentes com prazo amanhã: passa das 8 linhas do Dashboard e aparece o "Ver todos"
+  const db = await bancoComo(escritorio.email);
+  const { data: cli } = await db.from("clients").select("id").eq("name", CLIENTE).single();
+  const { data: tipo } = await db.from("service_types").select("id").eq("name", "Licença sanitária").single();
+  const amanha = new Date(Date.now() + 86_400_000).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const prazos = Array.from({ length: 9 }, (_, i) => `Prazo ${i + 1}: ${CLIENTE}`);
+  const { error } = await db.from("services").insert(prazos.map((title) => ({
+    tenant_id: escritorio.tenantId, user_id: escritorio.userId, client_id: cli!.id, service_type_id: tipo!.id,
+    title, status: "active", recurring: false, start_date: "2026-01-01", due_date: amanha,
+  })));
+  expect(error).toBeNull();
+
+  await menu("Dashboard").click();
+  await pagina.reload();
+  await expect(pagina.locator(".dash-fazer .dash-link")).toHaveCount(8);
+  await pagina.getByRole("button", { name: "Ver todos" }).click();
+  await expect(pagina).toHaveURL(/\/servicos\?filtro=acao$/);
+  const chip = chips(pagina).filter({ hasText: /^O que fazer agora/ });
+  await expect(chip).toHaveClass(/active/);
+  await expect(chip.locator("small")).toHaveText("9");
+  await expect(pagina.locator(".pq-linha")).toHaveCount(9);
+  // O recorrente sem prazo não pede ação: fica fora deste filtro
+  await expect(pagina.locator(".pq-linha", { hasText: SERVICO })).toHaveCount(0);
+
+  // O filtro fica na URL: sobrevive ao F5 e some ao voltar para Ativos
+  await pagina.reload();
+  await expect(chips(pagina).filter({ hasText: /^O que fazer agora/ })).toHaveClass(/active/);
+  await chips(pagina).filter({ hasText: /^Ativos/ }).click();
+  await expect(pagina).toHaveURL(/\/servicos$/);
+  await expect(pagina.locator(".pq-linha", { hasText: SERVICO })).toHaveCount(1);
 });

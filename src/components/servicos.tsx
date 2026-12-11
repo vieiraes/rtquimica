@@ -7,7 +7,7 @@ import { ArrowLeft, Briefcase, CheckCircle2, Circle, CircleDot, FileText, Lock, 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import "../styles/servicos.css";
 import { abrirFicha, termoDaUrl, useIdDaUrl } from "../lib/rotas";
-import { diasEntre, ehProposta, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, podeConcluir, progresso, CLASSE_STATUS, ROTULO_ETAPA, ROTULO_STATUS, rtEmVigor, statusDaRt, statusServico } from "../lib/portal";
+import { diasEntre, ehProposta, etapaAtual, etapaTravada, etapasDoTexto, hojeIso, idsDeRt, nomeCliente, ordenar, pendencias, podeConcluir, progresso, CLASSE_STATUS, ROTULO_ETAPA, ROTULO_STATUS, rtEmVigor, statusDaRt, statusServico } from "../lib/portal";
 import { montarProposta, type QuimicoDaProposta } from "../lib/proposta";
 import { diasSemComunicar, etapaCrq } from "../lib/comunicacao-crq";
 import type { Portal } from "../lib/portal-dados";
@@ -148,7 +148,15 @@ type Visao = "lista" | "quadro";
 /** A visão escolhida vem da URL (?visao=quadro): F5 e o voltar do navegador (da ficha para a lista) a mantêm. */
 const visaoDaUrl = (): Visao => (new URLSearchParams(window.location.search).get("visao") === "quadro" ? "quadro" : "lista");
 
-type Filtro = "ativos" | "propostas" | "travados" | "fim" | "cancelados" | "todos";
+type Filtro = "ativos" | "acao" | "propostas" | "travados" | "fim" | "cancelados" | "todos";
+const FILTROS: Filtro[] = ["ativos", "acao", "propostas", "travados", "fim", "cancelados", "todos"];
+/** O filtro vem da URL (?filtro=acao abre "O que fazer agora", pelo "Ver todos" do Dashboard); sem ele, Ativos */
+const filtroDaUrl = (): Filtro => {
+  const f = new URLSearchParams(window.location.search).get("filtro");
+  return FILTROS.includes(f as Filtro) ? (f as Filtro) : "ativos";
+};
+/** Id do serviço da linha (a RT pelo serviço dela) */
+const servicoDaLinha = (l: Linha) => (l.tipo === "rt" ? l.rt.servicoId ?? l.projeto?.id ?? null : l.projeto.id);
 type Recorrencia = "" | "sim" | "nao";
 
 /** Abrir o Novo serviço já como proposta e, se vier de uma sugestão do segmento, com o tipo escolhido */
@@ -197,7 +205,7 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
   onAceitarRt: (p: Projeto) => void; onVerIa: () => void; verIa: boolean; showToast: (m: string) => void;
 }) {
   const [busca, setBusca] = useState(termoDaUrl);
-  const [filtro, setFiltro] = useState<Filtro>("ativos");
+  const [filtro, setFiltroEstado] = useState<Filtro>(filtroDaUrl);
   const [tipoId, setTipoId] = useState(tipoInicial);
   const [recorrencia, setRecorrencia] = useState<Recorrencia>("");
   const [visao, setVisao] = useState<Visao>(visaoDaUrl);
@@ -205,18 +213,27 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
   const hoje = hojeIso();
   const tiposRt = idsDeRt(portal.servicos);
   const todas = linhasDeServico(portal, rts).map((l) => ({ l, g: grupoDa(l, hoje) }));
-  const passa = (g: Grupo, f: Filtro) => f === "todos" || (f === "ativos" ? g === "travado" || g === "atrasado" || g === "ativo" : f === "propostas" ? g === "proposta" || g === "recusada" : f === "travados" ? g === "travado" : f === "fim" ? g === "fim" : g === "cancelado");
+  // "O que fazer agora": os mesmos serviços da lista do Dashboard
+  const comPendencia = new Set(pendencias({ rts, projetos: portal.projetos, clientes: portal.clientes }).map((x) => x.servicoId).filter(Boolean));
+  const setFiltro = (f: Filtro) => {
+    setFiltroEstado(f);
+    const url = new URL(window.location.href);
+    if (f === "ativos") url.searchParams.delete("filtro"); else url.searchParams.set("filtro", f);
+    window.history.replaceState(null, "", url.pathname + url.search);
+  };
+  const passaGrupo = (g: Grupo, f: Filtro) => f === "todos" || (f === "ativos" ? g === "travado" || g === "atrasado" || g === "ativo" : f === "propostas" ? g === "proposta" || g === "recusada" : f === "travados" ? g === "travado" : f === "fim" ? g === "fim" : g === "cancelado");
+  const passa = ({ l, g }: { l: Linha; g: Grupo }, f: Filtro) => (f === "acao" ? comPendencia.has(servicoDaLinha(l)) : passaGrupo(g, f));
   const termo = busca.trim().toLowerCase();
   const tipoDa = (l: Linha) => (l.tipo === "rt" ? [...tiposRt][0] ?? "rt" : l.projeto.servicoId);
   const recorrente = (l: Linha) => l.tipo === "rt" || l.projeto.recorrente;
   const nomeTipo = (l: Linha) => (l.tipo === "rt" ? "Responsabilidade técnica" : portal.servicos.find((s) => s.id === l.projeto.servicoId)?.nome ?? "Serviço");
   const lista = todas
-    .filter(({ g }) => passa(g, filtro))
+    .filter((x) => passa(x, filtro))
     .filter(({ l }) => !tipoId || tipoDa(l) === tipoId || (tipoId === "rt" && l.tipo === "rt"))
     .filter(({ l }) => !recorrencia || recorrente(l) === (recorrencia === "sim"))
     .filter(({ l }) => !termo || [tituloDa(l), nomeDoCliente(portal, l), nomeTipo(l), l.tipo === "rt" ? `${l.rt.empresa} ${l.rt.numero}` : ""].some((t) => t.toLowerCase().includes(termo)))
     .sort((a, b) => PESO[a.g] - PESO[b.g] || nomeDoCliente(portal, a.l).localeCompare(nomeDoCliente(portal, b.l), "pt-BR") || tituloDa(a.l).localeCompare(tituloDa(b.l), "pt-BR"));
-  const conta = (f: Filtro) => todas.filter(({ g }) => passa(g, f)).length;
+  const conta = (f: Filtro) => todas.filter((x) => passa(x, f)).length;
   const tiposUsados = portal.servicos.filter((s) => s.ehRt ? rts.length > 0 || portal.projetos.some((p) => p.servicoId === s.id) : s.ativo || portal.projetos.some((p) => p.servicoId === s.id));
 
   const mudar = async (p: Projeto, status: Projeto["status"], ok: string, motivo?: string | null) => {
@@ -285,7 +302,7 @@ function ListaServicos({ portal, rts, acoesRt, tipoInicial, quimico, onNavigate,
           <button type="button" className={`chip-incluir${incluirRecorrentes ? " ativo" : ""}`} aria-pressed={incluirRecorrentes} onClick={() => setIncluirRecorrentes((v) => !v)}>Incluir recorrentes</button>
         ) : (
           <div className="filter-tabs">
-            {([["ativos", "Ativos"], ["propostas", "Propostas"], ["travados", "Travados"], ["fim", "Concluídos"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
+            {([["ativos", "Ativos"], ...(comPendencia.size > 0 || filtro === "acao" ? [["acao", "O que fazer agora"]] : []), ["propostas", "Propostas"], ["travados", "Travados"], ["fim", "Concluídos"], ["cancelados", "Cancelados"], ["todos", "Todos"]] as Array<[Filtro, string]>).map(([f, r]) => <button key={f} className={filtro === f ? "active" : ""} onClick={() => setFiltro(f)}>{r} <small>{conta(f)}</small></button>)}
           </div>
         )}
         <select className="pq-filtro-servico" value={tipoId} onChange={(e) => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">

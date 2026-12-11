@@ -119,6 +119,13 @@ export function abrirFicha(pagina: "clientes" | "servicos", id: string | null) {
   window.scrollTo(0, 0);
 }
 
+/** Abre a lista de uma página já com um filtro na URL (ex.: Serviços → ?filtro=acao, o "Ver todos" do Dashboard) */
+export function abrirListaFiltrada(pagina: "clientes" | "servicos", filtro: string) {
+  window.history.pushState(null, "", `${ROTAS[pagina]}?filtro=${encodeURIComponent(filtro)}`);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  window.scrollTo(0, 0);
+}
+
 /** O ?id= atual, atualizado no voltar/avançar do navegador e em abrirFicha */
 export function useIdDaUrl() {
   const [id, setId] = useState(idDaUrl);
