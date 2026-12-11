@@ -4,7 +4,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { abaDaGestao, entrar, novaPagina, SUPERADMIN } from "./ajuda";
 
-const MARIANA_ESCRITORIO = "Assessoria Mariana Vieira";
+const MARIANA_ESCRITORIO = "Assessoria Mariana Tavares";
 const JOAO_ESCRITORIO = "João Química Ltda";
 const GESTAO = "RTQuímico (gestão do produto)";
 
@@ -56,7 +56,7 @@ test.describe("desktop", () => {
 
   test("cada linha de cliente mostra titular, situação, tamanho e RTs", async () => {
     const linha = linhaCliente(page, MARIANA_ESCRITORIO);
-    await expect(linha).toContainText("Mariana Vieira · mariana@rtquimico.local");
+    await expect(linha).toContainText("Mariana Tavares · mariana@rtquimico.local");
     // O seed dá 30 dias de pago a partir do reset: conforme a data, aparece em dia (verde) ou vencida (vermelho)
     await expect(linha.locator("i.status")).toHaveText(/^(Ativa até|Vencida em) \d{2}\/\d{2}\/\d{4}$/);
     const selo = linha.locator("i.status");

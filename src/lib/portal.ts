@@ -1,6 +1,7 @@
-// Regras puras do portal do químico (docs/PLANO_PORTAL_DO_QUIMICO.md §4.3): % do projeto, travado, atrasado,
-// próxima etapa, renda fixa × variável e a contagem da regra do CRQ. Sem Supabase: a tela usa e o Vitest testa.
-import type { Cliente, Etapa, Projeto, RT, StatusEtapa } from "../types";
+// Regras puras do portal do químico (docs/PLANO_PORTAL_DO_QUIMICO.md §4.3): % do serviço, travado, atrasado,
+// próxima etapa, recorrente por mês × em andamento e a contagem da regra do CRQ. Sem Supabase: a tela usa e o Vitest testa.
+import type { Cliente, Etapa, Projeto, RT, StatusEtapa, TipoServico } from "../types";
+import { diasSemComunicar, etapaCrq } from "./comunicacao-crq";
 
 export const ROTULO_ETAPA: Record<StatusEtapa, string> = { todo: "A fazer", doing: "Em andamento", blocked: "Travada", done: "Concluída" };
 
@@ -31,6 +32,18 @@ export const etapaTravada = (p: Pick<Projeto, "etapas">) => ordenar(p.etapas).fi
 export const etapaAtual = (p: Pick<Projeto, "etapas">) => ordenar(p.etapas).find((e) => e.status !== "done") ?? null;
 
 export const ordenar = (etapas: Etapa[]) => [...etapas].sort((a, b) => a.posicao - b.posicao);
+
+/** Ids dos tipos "Responsabilidade técnica": o serviço da RT aparece pela própria RT (rts), não pela lista de serviços. */
+export const idsDeRt = (servicos: Pick<TipoServico, "id" | "ehRt">[]) => new Set(servicos.filter((s) => s.ehRt).map((s) => s.id));
+
+/** Serviços que não são RT (a RT tem tela, dados e regras próprias). */
+export const semRt = (projetos: Projeto[], servicos: Pick<TipoServico, "id" | "ehRt">[]) => {
+  const rt = idsDeRt(servicos);
+  return projetos.filter((p) => !rt.has(p.servicoId));
+};
+
+/** Situação do serviço recorrente: ele não "conclui", fica ativo até ser encerrado. */
+export const ROTULO_RECORRENTE: Record<Projeto["status"], string> = { active: "Ativo", done: "Encerrado", canceled: "Cancelado" };
 
 export function situacao(p: Projeto, hoje = hojeIso()): SituacaoProjeto {
   if (p.status === "canceled") return "cancelado";
@@ -68,30 +81,100 @@ export function empresasComRt(rts: RT[], responsavelId?: string | null): number 
   return new Set(minhas.map((rt) => rt.clienteId ?? `empresa:${rt.empresa.trim().toLowerCase()}`)).size;
 }
 
-export interface ResumoRenda {
-  /** Soma dos honorários mensais das RTs ativas */
-  fixaMensal: number;
+export interface ResumoServicos {
+  /** Recorrente por mês: honorários das RTs ativas + serviços recorrentes ativos */
+  recorrenteMensal: number;
+  /** Serviços recorrentes ativos que não são RT (consultoria, assessoria...) */
+  recorrentesAtivos: number;
   /** RTs ativas sem honorário informado */
   rtsSemHonorario: number;
-  /** Valor combinado dos projetos em andamento */
-  variavelEmAndamento: number;
-  /** Projetos em andamento (inclui travados e atrasados) */
-  projetosAtivos: number;
+  /** Valor dos serviços não recorrentes em andamento */
+  emAndamento: number;
+  /** Serviços não recorrentes em andamento (inclui travados e atrasados) */
+  andamentoAtivos: number;
   travados: number;
   atrasados: number;
 }
 
-export function resumoRenda(rts: RT[], projetos: Projeto[], hoje = hojeIso()): ResumoRenda {
+/**
+ * Os dois números do Painel: o que entra todo mês (RT + recorrentes) e o valor dos serviços não recorrentes em
+ * andamento. `projetos` não deve trazer o serviço da RT (use semRt): a RT conta pelo honorário dela.
+ */
+export function resumoServicos(rts: RT[], projetos: Projeto[], hoje = hojeIso()): ResumoServicos {
   const ativas = rts.filter((rt) => rt.status === "Ativa");
-  const ativos = projetos.filter((p) => p.status === "active");
+  const recorrentes = projetos.filter((p) => p.status === "active" && p.recorrente);
+  const ativos = projetos.filter((p) => p.status === "active" && !p.recorrente);
   return {
-    fixaMensal: ativas.reduce((s, rt) => s + (rt.honorarioMensal ?? 0), 0),
+    recorrenteMensal: ativas.reduce((s, rt) => s + (rt.honorarioMensal ?? 0), 0) + recorrentes.reduce((s, p) => s + (p.valor ?? 0), 0),
+    recorrentesAtivos: recorrentes.length,
     rtsSemHonorario: ativas.filter((rt) => rt.honorarioMensal == null).length,
-    variavelEmAndamento: ativos.reduce((s, p) => s + (p.valor ?? 0), 0),
-    projetosAtivos: ativos.length,
+    emAndamento: ativos.reduce((s, p) => s + (p.valor ?? 0), 0),
+    andamentoAtivos: ativos.length,
     travados: ativos.filter((p) => situacao(p, hoje) === "travado").length,
     atrasados: ativos.filter((p) => situacao(p, hoje) === "atrasado").length,
   };
+}
+
+/** Um item de "O que fazer agora" no painel: sempre aponta para a ficha de um serviço (a RT inclusa). */
+export interface Pendencia {
+  chave: string;
+  tipo: "travado" | "crq" | "etapa" | "prazo" | "termino";
+  /** Serviço a abrir; null só para RT antiga sem serviço */
+  servicoId: string | null;
+  titulo: string;
+  detalhe: string;
+  /** Vermelho: travado, atrasado ou vencido */
+  urgente: boolean;
+  /** Para ordenar dentro do grupo: dias até o prazo (negativo = já passou) */
+  dias: number;
+}
+
+const emDias = (dias: number, passou: string, hoje: string, falta: string) =>
+  dias < 0 ? `${passou} há ${dias === -1 ? "1 dia" : `${-dias} dias`}` : dias === 0 ? hoje : `${falta} ${dias === 1 ? "1 dia" : `${dias} dias`}`;
+
+/**
+ * O que pede ação, de todos os serviços, numa lista só: travados, comunicação ao CRQ pendente (RT), etapas e prazos
+ * da semana e contratos ou vigências que terminam em até 30 dias. `projetos` sem o serviço da RT (use semRt): a RT
+ * entra pelos dados dela. Ordem: travado, CRQ, o que já venceu, depois o mais próximo.
+ */
+export function pendencias({ rts, projetos, clientes = [], hoje = hojeIso(), agora = Date.now(), diasPrazo = 7, diasTermino = 30 }: {
+  rts: RT[]; projetos: Projeto[]; clientes?: Pick<Cliente, "id" | "nome" | "nomeFantasia">[]; hoje?: string; agora?: number; diasPrazo?: number; diasTermino?: number;
+}): Pendencia[] {
+  const cliente = (id: string) => nomeCliente(clientes.find((c) => c.id === id));
+  const ativos = projetos.filter((p) => p.status === "active");
+  const itens: Array<Pendencia & { grupo: number }> = [];
+
+  for (const p of ativos) {
+    const travada = etapaTravada(p);
+    if (travada) itens.push({ grupo: 0, chave: `travado-${p.id}`, tipo: "travado", servicoId: p.id, titulo: p.titulo, detalhe: `Travado em "${travada.nome}": ${travada.motivoTrava ?? "sem motivo registrado"}`, urgente: true, dias: 0 });
+  }
+  for (const rt of rts) {
+    const etapa = etapaCrq(rt);
+    if (etapa !== "comunicar-inicio" && etapa !== "comunicar-encerramento") continue;
+    const atraso = etapa === "comunicar-inicio" ? diasSemComunicar(rt, agora) : null;
+    const detalhe = etapa === "comunicar-inicio"
+      ? `Comunicar o início ao CRQ${atraso !== null && atraso >= 1 ? `: atrasada há ${atraso === 1 ? "1 dia" : `${atraso} dias`}` : " (até 24 h após o cadastro)"}`
+      : "Comunicar o encerramento ao CRQ";
+    itens.push({ grupo: 1, chave: `crq-${rt.id}`, tipo: "crq", servicoId: rt.servicoId ?? null, titulo: `Responsabilidade técnica: ${rt.empresa}`, detalhe, urgente: etapa === "comunicar-encerramento" || (atraso ?? 0) >= 1, dias: -(atraso ?? 0) });
+  }
+  for (const { projeto, etapa, dias } of etapasComPrazo(ativos, diasPrazo, hoje)) {
+    itens.push({ grupo: dias < 0 ? 2 : 3, chave: `etapa-${etapa.id}`, tipo: "etapa", servicoId: projeto.id, titulo: etapa.nome, detalhe: `${projeto.titulo} · etapa ${emDias(dias, "venceu", "vence hoje", "vence em")}`, urgente: dias < 0, dias });
+  }
+  for (const p of ativos) {
+    if (!p.prazo) continue;
+    const dias = diasEntre(hoje, p.prazo);
+    if (p.recorrente) {
+      if (dias <= diasTermino) itens.push({ grupo: dias < 0 ? 2 : 3, chave: `termino-${p.id}`, tipo: "termino", servicoId: p.id, titulo: p.titulo, detalhe: `${cliente(p.clienteId)} · contrato ${emDias(dias, "terminou", "termina hoje", "termina em")}`, urgente: dias < 0, dias });
+    } else if (dias <= diasPrazo) {
+      itens.push({ grupo: dias < 0 ? 2 : 3, chave: `prazo-${p.id}`, tipo: "prazo", servicoId: p.id, titulo: p.titulo, detalhe: `${cliente(p.clienteId)} · prazo do serviço ${emDias(dias, "venceu", "vence hoje", "vence em")}`, urgente: dias < 0, dias });
+    }
+  }
+  for (const rt of rts) {
+    if (!rtEmVigor(rt) || !rt.vigenciaIso) continue;
+    const dias = diasEntre(hoje, rt.vigenciaIso);
+    if (dias <= diasTermino) itens.push({ grupo: dias < 0 ? 2 : 3, chave: `vigencia-${rt.id}`, tipo: "termino", servicoId: rt.servicoId ?? null, titulo: `Responsabilidade técnica: ${rt.empresa}`, detalhe: `${rt.documento} ${rt.numero} · vigência ${emDias(dias, "venceu", "termina hoje", "termina em")}`, urgente: dias < 0, dias });
+  }
+  return itens.sort((a, b) => a.grupo - b.grupo || a.dias - b.dias || a.titulo.localeCompare(b.titulo, "pt-BR"));
 }
 
 /** Nome que aparece nas listas: o fantasia quando há, senão o nome/razão social. */

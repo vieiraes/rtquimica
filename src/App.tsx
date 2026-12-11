@@ -27,12 +27,12 @@ import { aplicarCabecalho } from "./lib/seo";
 import { registrarVisita } from "./lib/analytics";
 import { AuthPage, DefinirSenha } from "./components/auth-page";
 import { traduzirErroAuth } from "./lib/auth-erros";
-import { Alerts, Compliance, Dashboard, Profile, Responsibilities, TechnicalDiary, type PerfilEditavel } from "./components/pages";
+import { Alerts, Dashboard, Profile, TechnicalDiary, type AcoesRt, type PerfilEditavel } from "./components/pages";
 import { Financeiro } from "./components/financeiro";
 import { Clientes } from "./components/clientes";
-import { ProjetoModal, Projetos } from "./components/projetos";
+import { ServicoModal, Servicos } from "./components/servicos";
 import { usePortal } from "./lib/portal-dados";
-import { empresasComRt } from "./lib/portal";
+import { empresasComRt, idsDeRt, semRt } from "./lib/portal";
 import { abrirFicha } from "./lib/rotas";
 import { GoogleAgenda } from "./components/google-agenda";
 import { Radar } from "./components/radar";
@@ -90,7 +90,7 @@ function App() {
   const [modal, setModal] = useState<"rt" | "action" | "projeto" | null>(null);
   // Modais abertos a partir da ficha do cliente ou do projeto: já vêm com o cliente (e o projeto) escolhidos
   const [rtDoCliente, setRtDoCliente] = useState<Cliente | null>(null);
-  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null } | undefined>(undefined);
+  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null } | undefined>(undefined);
   const [projetoDoCliente, setProjetoDoCliente] = useState<string | null>(null);
   const [comunicacao, setComunicacao] = useState<{ rt: RT; tipo: TipoComunicacao } | null>(null);
   const [editandoRt, setEditandoRt] = useState<RT | null>(null);
@@ -264,7 +264,7 @@ function App() {
     }
   };
 
-  const displayName = profile?.name ?? session?.user.email?.split("@")[0] ?? "Mariana Vieira";
+  const displayName = profile?.name ?? session?.user.email?.split("@")[0] ?? "Mariana Tavares";
   const crq = isSupabaseConfigured ? profile?.crq_number ?? null : "04289123";
   const initials = displayName
     .split(" ")
@@ -286,6 +286,9 @@ function App() {
   // Regra do CRQ: empresas (clientes distintos) com RT em vigor de quem está logado
   const minhasRtsAtivas = empresasComRt(rts, session?.user.id);
   const portal = usePortal(quimico, profile?.tenant_id, session?.user.id);
+  // Cada RT tem o seu serviço (cliente, honorário, vigência e situação vêm da RT por gatilho): mudou a RT, relê os serviços
+  const recarregarServicos = portal.recarregar;
+  useEffect(() => { void recarregarServicos().catch((e) => console.error(e)); }, [rts, recarregarServicos]);
 
   // Página fora do papel (ex.: superadmin em /painel, empresa em /diario) vai para a inicial do papel;
   // logado numa URL que não é do painel (ex.: "/" da landing), fixa a URL da página atual.
@@ -486,7 +489,7 @@ function App() {
         tenant_id: profile?.tenant_id,
         rt_id: payload.rtId ?? null,
         client_id: payload.clienteId ?? null,
-        project_id: payload.projetoId ?? null,
+        service_id: payload.projetoId ?? null,
         category: categoryToDb[payload.category] ?? "outro",
         description: payload.description,
         attachments: anexos,
@@ -565,7 +568,7 @@ function App() {
     if (!supabase || !session?.user) return;
     const { data, error } = await supabase.from("technical_responsibilities").update({ status: "pending" }).eq("id", rt.id).select().single();
     if (error) {
-      showToast(/limite/i.test(error.message) ? error.message : "Não consegui desfazer o encerramento.");
+      showToast(/limite|CRQ permite/i.test(error.message) ? error.message : "Não consegui desfazer o encerramento.");
       return;
     }
     // O alerta mais recente em aberto desta RT é o do encerramento
@@ -625,10 +628,10 @@ function App() {
     }
     setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, ...naTela } : x)));
     setComunicacao(null);
-    showToast("Comunicação registrada: a RT mudou de coluna no Quadro do CRQ e o registro foi para o diário técnico.");
+    showToast("Comunicação registrada na ficha da RT e no diário técnico.");
   };
 
-  // Desfazer (quadro do CRQ ou menu ⋮): a RT volta a "comunicar" e o alerta pendente reabre
+  // Desfazer (menu ⋮ da lista ou da ficha): a RT volta a "comunicar" e o alerta pendente reabre
   const desfazerComunicacao = async (rt: RT, tipo: TipoComunicacao) => {
     if (!window.confirm(`Desfazer a comunicação do ${tipo === "inicio" ? "início" : "encerramento"} da RT da ${rt.empresa}? Ela volta para "Comunicar ${tipo === "inicio" ? "início" : "encerramento"}".`)) return;
     const campos = tipo === "inicio" ? { crq_start_communicated_at: null, crq_start_protocol: null } : { crq_end_communicated_at: null, crq_end_protocol: null };
@@ -642,11 +645,11 @@ function App() {
       // Desfazer a comunicação do início devolve a RT para Pendente (gatilho no banco)
       const status = statusToUi[linha.status as keyof typeof statusToUi] ?? rt.status;
       setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, status, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
-      showToast("Comunicação desfeita: a RT voltou para a coluna de pendentes.");
+      showToast("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
       return;
     }
     setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
-    showToast("Comunicação desfeita: a RT voltou para a coluna de pendentes.");
+    showToast("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
   };
 
   const markAlertsRead = async (ids?: Array<string | number>) => {
@@ -728,6 +731,24 @@ function App() {
     return <><DefinirSenha onDefinir={definirSenha} temporaria />{aviso}</>;
   }
 
+  // A RT é um dos serviços: o mesmo menu ⋮ na aba RT, na lista de Serviços e na ficha do serviço
+  const acoesRt: AcoesRt = {
+    onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }),
+    onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir),
+    onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo),
+    onEditar: setEditandoRt,
+    onReabrir: (rt) => void reabrirRt(rt),
+    onAviso: showToast,
+  };
+  const registrar = (clienteId: string, projetoId?: string | null, rtId?: string | number | null) => {
+    setRegistroInicial({ clienteId, projetoId: projetoId ?? null, rtId: rtId ?? null });
+    setModal("action");
+  };
+  // O serviço da RT aparece pela própria RT: painel, financeiro, busca e diário usam os demais
+  const servicosSemRt = semRt(portal.projetos, portal.servicos);
+  // /responsabilidades e /conformidade (endereços antigos) abrem Serviços filtrado pelo tipo RT
+  const tipoDaRota = page === "rts" || page === "checklist" ? [...idsDeRt(portal.servicos)][0] ?? "" : "";
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -735,8 +756,6 @@ function App() {
         open={sidebarOpen}
         onNavigate={goTo}
         onClose={() => setSidebarOpen(false)}
-        rtsAtivas={minhasRtsAtivas}
-        limiteRts={limites.crq_empresas}
         atrasados={honorariosAtrasados}
         radarNovas={radarNovas}
         restringir={bloqueado ? PAGINAS_SEM_ASSINATURA : undefined}
@@ -751,7 +770,7 @@ function App() {
           rts={rts}
           actions={actions}
           clientes={portal.clientes}
-          projetos={portal.projetos}
+          projetos={servicosSemRt}
           onBuscaAbrir={abrirDaBusca}
           onLogout={handleLogout}
           email={profile?.email ?? session?.user.email ?? ""}
@@ -774,26 +793,31 @@ function App() {
             <button className="faixa-assinatura faixa-crq" onClick={() => goTo("perfil")}>Falta o seu número do CRQ: ele vai na comunicação ao CRQ, no diário e nos relatórios. Informar agora</button>
           )}
           <InstalarApp />
-          <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => setModal(page === "acoes" ? "action" : "rt")} onAjuda={abrirAjuda} />
+          <PageHeading page={page} name={displayName} papel={papel} onNavigate={goTo} onPrimary={() => { if (page === "acoes") setModal("action"); else { setProjetoDoCliente(null); setModal("projeto"); } }} onAjuda={abrirAjuda} />
           {page === "dashboard" && quimico && mostrarPrimeiraVez && (
             <div className="primeira-vez" role="note">
               <LifeBuoy size={26} aria-hidden />
-              <p><b>Primeira vez aqui?</b> Em poucos minutos o guia mostra o que a plataforma faz e o roteiro do primeiro dia: perfil, primeira RT, comunicação ao CRQ, diário e honorários.</p>
+              <p><b>Primeira vez aqui?</b> Em poucos minutos o guia mostra o que a plataforma faz e o roteiro do primeiro dia: perfil, clientes, serviços (a RT inclusa), diário e honorários.</p>
               <div className="acoes">
                 <button className="button primary" onClick={() => { dispensarPrimeiraVez(); abrirAjuda("primeiros-passos"); }}>Ver os primeiros passos</button>
                 <button className="button secondary" onClick={dispensarPrimeiraVez}>Agora não</button>
               </div>
             </div>
           )}
-          {page === "dashboard" && <Dashboard rts={rts} alerts={alerts} actions={actions} minhasAtivas={minhasRtsAtivas} limiteRts={limites.crq_empresas} projetos={portal.projetos} clientes={portal.clientes} />}
-          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} acoes={{ onNovaRt: (c) => { setRtDoCliente(c); setModal("rt"); }, onNovoProjeto: (cid) => { setProjetoDoCliente(cid); setModal("projeto"); }, onRegistrar: (cid, pid) => { setRegistroInicial({ clienteId: cid, projetoId: pid ?? null }); setModal("action"); } }} />}
-          {page === "projetos" && <Projetos portal={portal} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNovoProjeto={(cid) => { setProjetoDoCliente(cid ?? null); setModal("projeto"); }} onRegistrar={(cid, pid) => { setRegistroInicial({ clienteId: cid, projetoId: pid ?? null }); setModal("action"); }} />}
-          {page === "rts" && <Responsibilities rts={rts} onNew={() => setModal("rt")} acoes={{ onComunicar: (rt, tipo) => setComunicacao({ rt, tipo: tipo ?? (rt.status === "Cancelada" ? "encerramento" : "inicio") }), onEncerrar: (rt, abrir) => void encerrarRt(rt, abrir), onDesfazerCrq: (rt, tipo) => void desfazerComunicacao(rt, tipo), onEditar: setEditandoRt, onReabrir: (rt) => void reabrirRt(rt), onAviso: showToast }} />}
+          {page === "dashboard" && <Dashboard rts={rts} actions={actions} projetos={servicosSemRt} clientes={portal.clientes} tipos={portal.servicos} />}
+          {page === "clientes" && <Clientes portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} showToast={showToast} onNavigate={goTo} acoes={{ onNovoServico: (cid) => { setProjetoDoCliente(cid); setModal("projeto"); }, onRegistrar: registrar }} />}
+          {(page === "servicos" || page === "projetos" || page === "rts" || page === "checklist") && (
+            // Os endereços antigos da RT (/responsabilidades, /conformidade) abrem a lista já filtrada pelo tipo
+            <Servicos key={`${page}-${tipoDaRota}`} portal={portal} rts={rts} actions={actions} tenantId={profile?.tenant_id} userId={session?.user.id} acoesRt={acoesRt}
+              tipoInicial={tipoDaRota}
+              crq={{ minhas: minhasRtsAtivas, limite: limites.crq_empresas }}
+              onConformidadeSalva={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))}
+              onNavigate={goTo} showToast={showToast} onNovoServico={(cid) => { setProjetoDoCliente(cid ?? null); setModal("projeto"); }} onRegistrar={registrar} />
+          )}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
           {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
-          {page === "checklist" && <Compliance rts={rts} tenantId={profile?.tenant_id} showToast={showToast} onSalvo={(rtId, progresso) => setRts((atual) => atual.map((r) => (r.id === rtId ? { ...r, progresso } : r)))} />}
           {page === "pops" && <Pops rts={rts} tenantId={profile?.tenant_id} showToast={showToast} />}
-          {page === "financeiro" && <Financeiro rts={rts} clientes={portal.clientes} projetos={portal.projetos} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
+          {page === "financeiro" && <Financeiro rts={rts} clientes={portal.clientes} projetos={servicosSemRt} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
           {page === "radar" && <Radar userId={session?.user.id} showToast={showToast} onMudou={() => session && void contarRadar(session.user.id)} />}
           {page === "assinatura" && <Assinatura assinatura={assinatura} limites={limites} titular={papel === "tenant_admin"} email={profile?.email ?? null} tenantId={profile?.tenant_id} onAtualizar={() => { if (profile) void carregarAssinatura(profile.tenant_id).then(() => showToast("Situação atualizada.")); }} />}
           {page === "plataforma" && <Plataforma showToast={showToast} />}
@@ -829,21 +853,23 @@ function App() {
         />
       )}
       {modal === "projeto" && (
-        <ProjetoModal
+        <ServicoModal
           portal={portal}
           clienteInicial={projetoDoCliente}
+          onEscolherRt={(cid) => { setProjetoDoCliente(null); setRtDoCliente(cid ? portal.clientes.find((c) => c.id === cid) ?? null : null); setModal("rt"); }}
           onClose={() => { setModal(null); setProjetoDoCliente(null); }}
           onSalvo={(p) => {
             setModal(null);
             setProjetoDoCliente(null);
-            showToast("Projeto criado.");
-            if (p) { goTo("projetos"); abrirFicha("projetos", p.id); }
+            showToast("Serviço criado.");
+            if (p) abrirFicha("servicos", p.id);
           }}
         />
       )}
       {modal === "rt" && (
         <NewRtModal
           cliente={rtDoCliente}
+          aviso={limites.crq_empresas === null ? null : `Regra do CRQ: você é RT de ${minhasRtsAtivas} de ${limites.crq_empresas} empresas ao mesmo tempo.`}
           onClose={() => { setModal(null); setRtDoCliente(null); }}
           onSave={async (rt) => {
             try {
@@ -881,7 +907,7 @@ function App() {
         <NewActionModal
           rts={rts}
           clientes={portal.clientes}
-          projetos={portal.projetos}
+          projetos={servicosSemRt}
           inicial={registroInicial}
           onClose={() => { setModal(null); setRegistroInicial(undefined); }}
           onSave={async (action) => {

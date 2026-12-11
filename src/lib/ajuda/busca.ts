@@ -7,11 +7,13 @@ import { GRUPOS, type Bloco, type Grupo, type Topico } from "./tipos";
 export const TOPICO_DA_PAGINA: Partial<Record<Page, string>> = {
   dashboard: "conhecendo-a-tela",
   clientes: "clientes",
-  projetos: "projetos",
-  rts: "cadastrar-rt",
+  servicos: "servicos",
+  projetos: "servicos",
+  // Os endereços antigos da RT (/responsabilidades e /conformidade) abrem a lista de Serviços já filtrada pelo tipo RT
+  rts: "servicos",
   alertas: "alertas",
   acoes: "diario",
-  checklist: "conformidade",
+  checklist: "servicos",
   pops: "pops",
   financeiro: "financeiro",
   radar: "radar",

@@ -62,7 +62,7 @@ export function DocumentosCliente({ tenantId, userId, clienteId, projetoId = nul
         <span><b>{enviando ? "Enviando..." : "Guardar documento"}</b><small>{isSupabaseConfigured ? "Qualquer arquivo até 20 MB: FDS, laudo, parecer, licença, protocolo..." : "Funciona com a conta conectada (no modo demonstração não há envio)."}</small></span>
         <input type="file" multiple className="sr-only" disabled={enviando || !isSupabaseConfigured} onChange={(e) => { void enviar(e.target.files); e.target.value = ""; }} />
       </label>
-      {lista.length === 0 ? <Empty title="Nenhum documento" text={projetoId ? "Os arquivos deste projeto aparecem aqui." : "Guarde aqui os arquivos deste cliente."} /> : (
+      {lista.length === 0 ? <Empty title="Nenhum documento" text={projetoId ? "Os arquivos deste serviço aparecem aqui." : "Guarde aqui os arquivos deste cliente."} /> : (
         <ul className="pq-doc-lista">
           {lista.map((d) => (
             <li key={d.id}>

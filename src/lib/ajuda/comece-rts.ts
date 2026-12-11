@@ -15,34 +15,34 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "O RTQuímico é o lugar onde você, químico responsável técnico (RT), organiza o que assume em cada empresa. Em um minuto, a plataforma faz isto por você: guarda as suas **responsabilidades técnicas** (TRT, ART ou CRT) com empresa, CNPJ, regional do CRQ e vigência; monta o texto pronto da **comunicação de início e de encerramento ao CRQ** e avisa quando ela está pendente; mantém o seu **diário técnico** (visitas, coletas, análises, laudos e orientações) com anexos; traz um **checklist de conformidade** e uma biblioteca de **POPs**; controla os **honorários**, as despesas e o **carnê-leão**; e reúne no **Radar regulatório** as novidades do CFQ, dos CRQs, do CONAMA, do MMA e do Ibama.",
+          "O RTQuímico é o lugar onde você, químico, organiza os seus clientes e os serviços que vende a cada um. A responsabilidade técnica (RT) é um desses serviços, com as regras do CRQ. Em um minuto, a plataforma faz isto por você: acompanha os **serviços** de cada cliente (recorrentes, como uma consultoria mensal, ou não recorrentes, como uma licença sanitária), com etapas se você quiser; nos serviços de **responsabilidade técnica** (TRT, ART ou CRT), guarda empresa, CNPJ, regional do CRQ e vigência, monta o texto pronto da **comunicação de início e de encerramento ao CRQ** e avisa quando ela está pendente; mantém o seu **diário técnico** (visitas, coletas, análises, laudos e orientações) com anexos; traz um **checklist de conformidade** na ficha da RT e uma biblioteca de **POPs**; controla os **honorários**, as despesas e o **carnê-leão**; e reúne no **Radar regulatório** as novidades do CFQ, dos CRQs, do CONAMA, do MMA e do Ibama.",
       },
       {
         tipo: "texto",
         texto:
-          "Você não precisa configurar tudo de uma vez. Siga o roteiro abaixo: em cerca de dez minutos a sua primeira RT está cadastrada, comunicada ao CRQ e com o primeiro registro no diário.",
+          "Você não precisa configurar tudo de uma vez. Siga o roteiro abaixo: em cerca de dez minutos o seu primeiro serviço de RT está cadastrado, comunicado ao CRQ e com o primeiro registro no diário.",
       },
       {
         tipo: "passos",
         titulo: "Seu primeiro dia, em cinco passos",
         passos: [
           "**1. Complete o seu perfil.** Clique no seu nome, no canto superior direito, e depois em **Perfil e configurações**. Em **Número CRQ**, digite o número do seu registro; em **Estado do registro**, a sigla do estado (por exemplo, SP). Em **Como você recebe pela RT**, escolha pessoa física ou empresa. Clique em **Salvar alterações**. O número do CRQ vai no texto da comunicação ao conselho: sem ele, o texto sai com “[informar]” no lugar.",
-          "**2. Cadastre a sua primeira RT.** No menu lateral, clique em **RT**. No alto da página, clique em **Nova RT**. Digite o **CNPJ** da empresa (o nome aparece sozinho), confira a **Regional** e as datas e clique em **Cadastrar RT**. Veja o passo a passo completo em “Cadastrar uma RT”.",
-          "**3. Comunique o início ao CRQ.** Ainda na página **RT**, clique na aba **Quadro do CRQ**. No cartão da empresa, clique em **Comunicar ao CRQ**. Na janela, copie o texto, envie pelo canal do seu CRQ, digite o **Número do protocolo** e clique em **Marcar como comunicada**. Veja “Comunicar início e encerramento ao CRQ”.",
-          "**4. Registre a primeira ação no diário.** No menu lateral, clique em **Diário técnico** e, no alto da página, em **Registrar ação**. Escolha a **Empresa** e a **Categoria** (por exemplo, Visita técnica), escreva a **Descrição da ação** e clique em **Salvar no diário**. Depois de salvo, o registro não pode ser alterado nem apagado.",
-          "**5. Lance o primeiro honorário.** No menu lateral, clique em **Financeiro**. Na aba **Honorários**, clique em **Novo honorário**. Escolha a **Empresa**, digite o **Valor (R$)** e o **Vencimento** e clique em **Salvar**. Se você já recebeu, marque **Já recebi este valor**.",
+          "**2. Cadastre o seu primeiro serviço de RT.** No menu lateral, clique em **Serviços** e, no alto da página, em **Novo serviço**. Em **Serviço**, escolha **Responsabilidade técnica (RT)**; em **Cliente**, escolha o cliente ou deixe **Empresa nova (cadastrar pelo CNPJ)**. Clique em **Continuar no formulário da RT**. Na janela **Nova RT**, digite o **CNPJ** da empresa (o nome aparece sozinho), confira a **Regional** e as datas e clique em **Cadastrar RT**. Com a empresa nova, o cliente é criado sozinho pelo CNPJ. Veja o passo a passo completo em “Cadastrar uma RT”.",
+          "**3. Comunique o início ao CRQ.** Em **Serviços**, clique na linha da RT para abrir a ficha do serviço. No painel **Comunicação ao CRQ**, na linha **Início**, clique em **Comunicar início**. Na janela, copie o texto, envie pelo canal do seu CRQ, digite o **Número do protocolo** e clique em **Marcar como comunicada**. Veja “Comunicar início e encerramento ao CRQ”.",
+          "**4. Registre a primeira ação no diário.** No menu lateral, clique em **Diário técnico** e, no alto da página, em **Registrar ação**. Escolha o **Cliente**, em **Sobre** a RT dele, e a **Categoria** (por exemplo, Visita técnica), escreva a **Descrição da ação** e clique em **Salvar no diário**. Depois de salvo, o registro não pode ser alterado nem apagado.",
+          "**5. Lance o primeiro honorário.** No menu lateral, clique em **Financeiro**. Na aba **Honorários**, clique em **Novo honorário**. Escolha o **Cliente** e, em **Referente a**, a RT dele, digite o **Valor (R$)** e o **Vencimento** e clique em **Salvar**. Se você já recebeu, marque **Já recebi este valor**.",
         ],
       },
       {
         tipo: "exemplo",
         titulo: "O primeiro dia da química Marina",
         texto:
-          "Marina abre o perfil, informa o número do CRQ-IV e salva. Em **RT > Nova RT**, digita o CNPJ 11.222.333/0001-81: o nome “BioLab Análises” aparece sozinho. Ela escolhe o tipo **TRT**, digita **TRT-2026-0182** no número do documento, mantém a regional **CRQ-IV** e cadastra. No **Quadro do CRQ**, clica em **Comunicar ao CRQ**, envia o texto pelo canal do conselho, recebe o protocolo 2026/004512, digita no campo e clica em **Marcar como comunicada**. A RT passa a **Ativa**. Em seguida registra no **Diário técnico** a primeira visita à BioLab e, em **Financeiro**, lança o honorário do mês.",
+          "Marina abre o perfil, informa o número do CRQ-IV e salva. Em **Serviços › Novo serviço**, escolhe **Responsabilidade técnica (RT)**, deixa **Empresa nova (cadastrar pelo CNPJ)** e clica em **Continuar no formulário da RT**. Na janela **Nova RT**, digita o CNPJ 11.222.333/0001-81: o nome “BioLab Análises” aparece sozinho. Ela escolhe o tipo **TRT**, digita **TRT-2026-0182** no número do documento, mantém a regional **CRQ-IV** e cadastra. Na ficha do serviço da RT, no painel **Comunicação ao CRQ**, clica em **Comunicar início**, envia o texto pelo canal do conselho, recebe o protocolo 2026/004512, digita no campo e clica em **Marcar como comunicada**. A RT passa a **Ativa**. Em seguida registra no **Diário técnico** a primeira visita à BioLab e, em **Financeiro**, lança o honorário do mês.",
       },
       {
         tipo: "tela",
         imagem: "painel",
-        legenda: "O Dashboard é a primeira tela depois do login. Olhe o menu à esquerda (é por ele que você chega a cada passo do roteiro) e os cartões do alto, que vão se encher à medida que você cadastra RTs.",
+        legenda: "O Dashboard é a primeira tela depois do login. Olhe o menu à esquerda (é por ele que você chega a cada passo do roteiro) e os cartões do alto, que vão se encher à medida que você cadastra clientes e serviços.",
       },
       {
         tipo: "dica",
@@ -50,7 +50,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Pela regra do CRQ, cada químico pode ser responsável técnico de até 6 empresas ao mesmo tempo. O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra de quantas empresas você já é RT e qual é o máximo. Clientes e projetos avulsos (licença, AFE, parecer, FDS) não entram nessa conta.",
+        texto: "Pela regra do CRQ, cada químico pode ser responsável técnico de um número limitado de empresas ao mesmo tempo. A sua conta aparece no alto da janela **Nova RT** (“Regra do CRQ: você é RT de 3 de 6 empresas ao mesmo tempo.”, por exemplo) e, na ficha de qualquer serviço de RT, no painel **Responsabilidade técnica**, na linha **Regra do CRQ**: ela mostra de quantas empresas você já é RT e o número que o CRQ permite. Clientes sem RT e os outros serviços (licença, AFE, parecer, FDS, consultoria) não entram nessa conta.",
       },
     ],
     perguntas: [
@@ -68,7 +68,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "E se eu errar algum dado da RT?",
-        resposta: "Dá para corrigir. Abra o menu ⋮ da RT e clique em **Editar RT**. Veja “Corrigir os dados de uma RT”.",
+        resposta: "Dá para corrigir. Abra a ficha do serviço da RT e clique em **Editar RT** (ou use o menu ⋮ da linha da RT, em **Serviços**). Veja “Corrigir os dados de uma RT”.",
       },
     ],
   },
@@ -77,9 +77,9 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     id: "conhecendo-a-tela",
     grupo: "comece",
     titulo: "Conhecendo a tela",
-    resumo: "Para que serve cada parte do painel: menu lateral, Radar regulatório, sininho, busca, menu do seu nome e cada cartão do Dashboard.",
+    resumo: "Para que serve cada parte do painel: menu lateral, Radar regulatório, sininho, busca, menu do seu nome e cada cartão e painel do Dashboard.",
     pagina: "dashboard",
-    palavras: ["dashboard", "painel", "menu lateral", "início", "inicio", "tela inicial", "cartões", "visão geral", "panorama", "radar", "3/6", "sino", "busca", "perfil", "sair", "logout", "menu"],
+    palavras: ["dashboard", "painel", "menu lateral", "início", "inicio", "tela inicial", "cartões", "visão geral", "panorama", "radar", "serviços", "clientes", "recorrente", "em andamento", "o que fazer agora", "pendências", "sino", "busca", "perfil", "sair", "logout", "menu"],
     blocos: [
       {
         tipo: "texto",
@@ -97,10 +97,10 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         colunas: ["Item", "Para que serve", "O que mais aparece"],
         linhas: [
           ["**Radar regulatório** (destaque, no alto)", "Novidades do CFQ, dos CRQs, do CONAMA, do MMA e do Ibama num lugar só.", "“Leitura do dia” e, embaixo, “3 novidades para ler” ou “Tudo lido por hoje”. Um pontinho indica que há novidade."],
-          ["**Dashboard**", "Panorama das suas responsabilidades técnicas.", "Os cartões descritos mais abaixo."],
-          ["**RT**", "Cadastrar, acompanhar, comunicar ao CRQ, corrigir e encerrar as suas responsabilidades técnicas.", "O contador **3/6**: empresas com RT em vigor (ativa ou pendente) e o máximo que o CRQ permite. Passe o mouse para ver “Empresas com RT em vigor: 3 de 6 (regra do CRQ)”."],
+          ["**Dashboard**", "Panorama dos seus serviços: quantos clientes e serviços estão ativos, o que entra por mês, o que está em andamento e o que pede ação agora.", "Os cartões e painéis descritos mais abaixo."],
+          ["**Clientes**", "A ficha de cada empresa ou pessoa que você atende, com os serviços, o histórico, os documentos e a IA do cliente.", ""],
+          ["**Serviços**", "Todos os serviços que você vendeu, numa lista só, a responsabilidade técnica (RT) inclusa. Clique numa linha para abrir a ficha do serviço.", "Filtros por situação e por tipo. Para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**."],
           ["**Diário técnico**", "Registrar visitas, coletas, análises, laudos e orientações, com anexos.", ""],
-          ["**Conformidade**", "Checklist de conformidade por empresa.", ""],
           ["**Biblioteca de POPs**", "Procedimentos operacionais padrão para adaptar à sua operação.", ""],
           ["**Financeiro**", "Honorários, despesas, carnê-leão e o resumo do imposto de renda.", "Um número vermelho indica quantos honorários estão em atraso."],
         ],
@@ -114,45 +114,44 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         tipo: "passos",
         titulo: "A barra do topo",
         passos: [
-          "**Busca geral** (campo com lupa, no alto). Clique nele e digite parte do que procura: nome da empresa, CNPJ, número do CRQ, POP, honorário, pessoa. Os resultados aparecem logo abaixo, separados por grupo (RTs, Pessoas, Diário técnico, POPs, Financeiro, Alertas, Páginas). Use as setas ↑ ↓ e a tecla Enter, ou clique no resultado: a página abre já filtrada pelo termo.",
+          "**Busca geral** (campo com lupa, no alto, com o texto “Buscar cliente, serviço, CNPJ, POP, honorário...”). Clique nele e digite parte do que procura: nome da empresa, CNPJ, número do CRQ, POP, honorário, pessoa. Os resultados aparecem logo abaixo, separados por grupo (Clientes, Serviços, Pessoas, Diário técnico, POPs, Financeiro, Alertas, Páginas). A RT aparece no grupo **Serviços**, com “Responsabilidade técnica” no detalhe. Clique no resultado: cliente e serviço abrem direto na ficha; os demais abrem a página já filtrada pelo termo.",
           "**Sininho** (ícone de sino). O número vermelho mostra quantos alertas você ainda não leu. Clique para abrir a lista rápida com os mais recentes; clicar num alerta o marca como lido; **Ver todos os alertas** abre a página completa. Veja “Alertas e o sininho”.",
-          "**Seu nome** (canto superior direito). Clique para abrir o menu da conta: **Perfil e configurações**, **Equipe** (aparece só para o titular do escritório), **Assinatura** e **Sair da conta**. Para fechar o menu, clique fora dele ou aperte Esc.",
+          "**Seu nome** (canto superior direito). Clique para abrir o menu da conta: **Perfil e configurações**, **Equipe** (aparece só para o titular do escritório), **Assinatura** e **Sair da conta**. Para fechar o menu, clique fora dele.",
         ],
       },
       {
         tipo: "tela",
         imagem: "busca",
-        legenda: "Digite “BioLab” na busca do topo. Olhe como o trecho digitado fica destacado e como os resultados se agrupam: a RT da empresa, os registros do diário e os alertas que citam o nome.",
+        legenda: "Digite “BioLab” na busca do topo. Olhe como o trecho digitado fica destacado e como os resultados se agrupam: o serviço da RT da empresa aparece no grupo Serviços, junto dos registros do diário e dos alertas que citam o nome.",
       },
       {
         tipo: "tabela",
-        titulo: "Os cartões do Dashboard",
-        colunas: ["Cartão", "O que mostra", "Exemplo"],
+        titulo: "Os cartões e painéis do Dashboard",
+        colunas: ["Cartão ou painel", "O que mostra", "Exemplo"],
         linhas: [
-          ["**Empresas com RT**", "De quantas empresas você é RT agora (RT ativa ou pendente), de quantas o CRQ permite, e quantas ainda pode assumir. Duas RTs da mesma empresa contam uma vez.", "“2 de 6” e “O CRQ ainda permite mais 4 empresas”. No máximo, aparece “Limite do CRQ atingido”."],
-          ["**Vencem em 30 dias**", "RTs em vigor com a vigência terminando nos próximos 30 dias. Embaixo, quantas já constam como vencidas.", "“1” e “Nenhuma vencida”."],
-          ["**Alertas pendentes**", "Alertas que você ainda não leu. Embaixo, quantos são urgentes.", "“2” e “Nada urgente”."],
-          ["**Conformidade média**", "Média do checklist das RTs que você já revisou em **Conformidade**. Sem nenhuma revisão, mostra um traço.", "“78%” e “1 RT sem revisão”."],
-          ["**Renda fixa por mês**", "Soma dos honorários mensais das RTs ativas. Embaixo, quantas RTs ainda estão sem honorário informado (edite a RT para preencher).", "“R$ 7.600,00” e “4 RTs ativas · 1 sem honorário informado”."],
-          ["**Renda variável em andamento**", "Soma do valor combinado dos projetos em andamento, com quantos estão travados ou atrasados.", "“R$ 12.300,00” e “4 projetos em andamento · 1 travado”."],
-          ["**Projetos travados**", "Até quatro projetos com etapa travada: o nome do projeto, a etapa e o motivo. Clique para abrir o projeto.", "“Licença sanitária 2027: Rota Sul” e “Protocolar na vigilância: Aguardando o alvará dos bombeiros”."],
-          ["**Etapas desta semana**", "Etapas abertas com prazo nos próximos 7 dias e as já vencidas, as mais urgentes primeiro. Clique para abrir o projeto.", "“Vistoria” e “Rota Sul · faltam 3 dias · 50% do projeto”."],
-          ["**Panorama das RTs**", "Gráfico em rosca com ativas, pendentes, vencidas e vagas livres; no centro, o total na carteira.", "“2 RTs na carteira”: 1 ativa, 1 pendente, 4 vagas livres."],
-          ["**Próximos vencimentos**", "As cinco RTs em vigor com a vigência mais próxima, com a data e quantos dias faltam.", "“BioLab Análises: TRT, faltam 22 dias”."],
-          ["**Honorários**", "Do mês atual: recebido no mês, a receber até o fim do mês, em atraso e recebido no ano.", "“Recebido no mês: R$ 1.500,00”."],
-          ["**Diário técnico**", "Últimos 30 dias: quantos registros, o último registro e quantas RTs ficaram sem nenhum registro no período.", "“RTs sem registro no período: 1” e o nome da empresa logo abaixo."],
-          ["**Comunicação ao CRQ**", "RTs com comunicação pendente (até quatro): início dentro das 24 horas, início atrasado ou encerramento a comunicar. Sem pendência, mostra “Todas as RTs estão comunicadas ao CRQ.”", "“BioLab Análises: Comunicar início (até 24 h após o cadastro)”."],
+          ["**Clientes ativos**", "Quantos clientes ativos você tem. Embaixo, quantos deles têm algum serviço ativo.", "“8” e “6 com serviço ativo”."],
+          ["**Serviços ativos**", "Quantos serviços estão ativos agora, a RT inclusa (a RT ativa ou pendente conta como serviço recorrente). Embaixo, quantos são recorrentes e quantos não recorrentes.", "“9” e “6 recorrentes · 3 não recorrentes”."],
+          ["**Recorrente por mês**", "Soma dos honorários mensais das RTs ativas e do valor por mês dos outros serviços recorrentes ativos. Embaixo, quantos serviços recorrentes e, quando há, quantos estão sem valor informado (edite o serviço, ou a RT, para preencher).", "“R$ 8.800,00” e “6 serviços recorrentes”."],
+          ["**Em andamento**", "Soma do valor dos serviços não recorrentes em andamento, com quantos estão travados ou atrasados.", "“R$ 12.300,00” e “4 serviços não recorrentes · 1 travado”."],
+          ["**O que fazer agora** (painel)", "Uma lista só com o que pede ação, de todos os serviços: serviços travados, comunicação ao CRQ pendente, etapas e prazos da semana e contratos e vigências que terminam em até 30 dias. Travados e vencidos aparecem em vermelho e primeiro. Clique num item para abrir a ficha do serviço. O painel mostra até oito itens; havendo mais, avisa para ver em **Serviços**.", "“Licença sanitária 2027: Rota Sul”, com “Travado em Protocolar na vigilância: Aguardando o alvará dos bombeiros”; ou “Responsabilidade técnica: BioLab Análises”, com “Comunicar o início ao CRQ (até 24 h após o cadastro)”."],
+          ["**Serviços por tipo** (painel)", "Quantos serviços ativos há de cada tipo, em barras. A RT conta pelas RTs ativas e pendentes.", "“Responsabilidade técnica 3” e “Licença sanitária 2”."],
+          ["**Honorários** (painel)", "Do mês atual: recebido no mês, a receber até o fim do mês, em atraso e recebido no ano.", "“Recebido no mês: R$ 1.500,00”."],
+          ["**Diário técnico** (painel)", "Últimos 30 dias: quantos registros, o último registro e quantos clientes com serviço ativo ficaram sem nenhum registro no período.", "“Clientes com serviço ativo sem registro: 1” e o nome do cliente logo abaixo."],
         ],
       },
       {
         tipo: "dica",
-        texto: "Comece o dia pelo **Dashboard**: o cartão **Comunicação ao CRQ** e o **Alertas pendentes** mostram o que não pode esperar.",
+        texto: "Comece o dia pelo **Dashboard**: o painel **O que fazer agora** mostra o que não pode esperar, e o sininho, os alertas que você ainda não leu.",
       },
     ],
     perguntas: [
       {
-        pergunta: "O que significa o 3/6 ao lado de RT?",
-        resposta: "Você é RT de 3 empresas agora (RT ativa ou pendente) e o CRQ permite até 6 ao mesmo tempo. Encerrar a RT de uma empresa libera uma vaga. O número vale para todos os planos.",
+        pergunta: "Onde vejo de quantas empresas sou RT?",
+        resposta: "Na janela **Nova RT**, no alto (“Regra do CRQ: você é RT de 3 de 6 empresas ao mesmo tempo.”, por exemplo), e na ficha de qualquer serviço de RT, no painel **Responsabilidade técnica**, linha **Regra do CRQ** (“Você é RT de 3 de 6 empresas que o CRQ permite”). O segundo número é sempre o que o CRQ permite. Contam as RTs ativas e pendentes; encerrar a RT de uma empresa libera uma vaga. O limite vale para todos os planos e conta só as RTs: os outros serviços não entram.",
+      },
+      {
+        pergunta: "Para onde foram os cartões de RT do Dashboard (Empresas com RT, Vencem em 30 dias, Conformidade média)?",
+        resposta: "O Dashboard trata a RT como um serviço entre os outros. A comunicação ao CRQ pendente e as vigências que terminam em até 30 dias entram no painel **O que fazer agora**; a regra do CRQ e a conformidade ficam na ficha do serviço da RT. Os alertas que você ainda não leu ficam no sininho.",
       },
       {
         pergunta: "Não vejo a opção Equipe no menu do meu nome. Por quê?",
@@ -218,8 +217,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         linhas: [
           ["Menu lateral sempre aberto.", "Escondido: toque no ícone de três linhas, no canto superior esquerdo, para abrir e no **X** para fechar."],
           ["Campo de busca aberto no topo.", "Só a lupa: toque nela para abrir o campo."],
-          ["Botão **Nova RT** no alto da página.", "Além do alto da página, a lista de RTs tem um botão **Nova RT** largo, logo abaixo da busca por empresa."],
-          ["Quadro do CRQ: arrastar o cartão para outra coluna.", "Arrastar não funciona bem no toque: use o menu ⋮ do cartão e escolha **Mover para** a coluna desejada."],
+          ["Botão **Novo serviço** no alto da página (em **Serviços**).", "Além do alto da página, a lista de **Serviços** tem um botão **Novo serviço** largo, no fim da barra de busca e filtros."],
         ],
       },
       {
@@ -242,7 +240,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Como comunico uma RT ao CRQ pelo celular?",
-        resposta: "Abra o menu (três linhas), toque em **RT**, depois na aba **Quadro do CRQ** e em **Comunicar ao CRQ** no cartão. Na janela, toque em **Copiar texto** e cole no canal do seu CRQ.",
+        resposta: "Abra o menu (três linhas), toque em **Serviços**, toque na linha da RT para abrir a ficha e, no painel **Comunicação ao CRQ**, toque em **Comunicar início** (ou **Comunicar encerramento**). Na janela, toque em **Copiar texto** e cole no canal do seu CRQ.",
       },
       {
         pergunta: "Instalei e não gostei. Como removo?",
@@ -282,7 +280,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Quantas RTs posso ter?",
-        resposta: "Até 6 empresas ao mesmo tempo, por químico: é a regra do CRQ, e vale para todos os planos. O contador ao lado de **RT** mostra quantas você já usa. Contam as empresas com RT **Ativa** ou **Pendente**; as encerradas não contam, e duas RTs da mesma empresa contam uma vez. Se tentar passar disso, a plataforma avisa: “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” Clientes e projetos avulsos não têm limite.",
+        resposta: "O número de empresas que o CRQ permite ao mesmo tempo, por químico: é a regra do CRQ, e vale para todos os planos. A sua conta aparece no alto da janela **Nova RT** e, na ficha de qualquer serviço de RT, no painel **Responsabilidade técnica**, linha **Regra do CRQ**: quantas você já usa e o limite. Contam as empresas com RT **Ativa** ou **Pendente**; as encerradas não contam, e duas RTs da mesma empresa contam uma vez. Se tentar passar disso, a plataforma avisa: “O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.”, com o limite no lugar do N. Clientes sem RT e os outros serviços não têm limite.",
       },
       {
         pergunta: "O que acontece se a assinatura vencer?",
@@ -298,7 +296,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Posso apagar uma RT?",
-        resposta: "A RT não tem botão de apagar. Quando o vínculo terminar, use **Encerrar RT** no menu ⋮ da linha: ela sai das RTs em vigor, libera a vaga e fica registrada no histórico como **Cancelada**. Se encerrou por engano e o CRQ ainda não foi avisado, use **Desfazer encerramento**.",
+        resposta: "A RT não tem botão de apagar. Quando o vínculo terminar, use **Encerrar RT** no menu ⋮ da ficha do serviço (ou da linha, em **Serviços**): ela sai das RTs em vigor, libera a vaga e fica registrada no histórico como **Cancelada**. Se encerrou por engano e o CRQ ainda não foi avisado, use **Desfazer encerramento**.",
       },
       {
         pergunta: "Posso corrigir ou apagar um registro do diário técnico?",
@@ -314,24 +312,26 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     titulo: "Cadastrar uma RT",
     resumo: "Como cadastrar uma responsabilidade técnica nova: cada campo, a consulta automática de CNPJ, o status Pendente ou Ativa e o máximo de empresas que o CRQ permite.",
     pagina: "rts",
-    palavras: ["nova rt", "cadastrar rt", "adicionar rt", "criar rt", "responsabilidade técnica", "anotação de responsabilidade", "art", "trt", "crt", "cnpj", "empresa", "regional", "vigência", "vigencia", "limite 6", "pendente", "ativa", "lista", "quadro", "cnpj alfanumérico"],
+    palavras: ["nova rt", "cadastrar rt", "adicionar rt", "criar rt", "novo serviço", "empresa nova", "responsabilidade técnica", "anotação de responsabilidade", "art", "trt", "crt", "cnpj", "empresa", "regional", "vigência", "vigencia", "limite do crq", "pendente", "ativa", "cnpj alfanumérico"],
     blocos: [
       {
         tipo: "texto",
         texto:
-          "A RT é o vínculo entre você e uma empresa: guarda o documento (TRT, ART ou CRT), a regional do CRQ, o CNPJ e o período de vigência. Todo o resto da plataforma (comunicação ao CRQ, diário, conformidade, financeiro) parte dela.",
+          "A RT é o vínculo entre você e uma empresa: guarda o documento (TRT, ART ou CRT), a regional do CRQ, o CNPJ e o período de vigência. Na plataforma, ela é um dos **serviços** do cliente, sempre recorrente (o honorário é por mês), com as regras extras do CRQ. A comunicação ao CRQ e a conformidade ficam na ficha do serviço da RT; o diário e o financeiro ligam os registros e os honorários a ela.",
       },
       {
         tipo: "passos",
         titulo: "Passo a passo",
         passos: [
-          "No menu lateral, clique em **RT**.",
-          "No canto superior direito da página, clique em **Nova RT**. (No celular, também há um botão **Nova RT** largo abaixo da busca.)",
-          "No campo **CNPJ**, digite o número da empresa. Quando completar os 14 caracteres, a plataforma consulta a Receita e preenche o **Nome da empresa**.",
+          "No menu lateral, clique em **Serviços** e, no alto da página, em **Novo serviço**. (Também dá para começar pela ficha do cliente, no botão **Novo serviço**: aí o cliente já vem escolhido.)",
+          "No formulário **Novo serviço**, em **Serviço**, escolha **Responsabilidade técnica (RT)**, a primeira opção da lista.",
+          "Em **Cliente**, escolha o cliente da empresa. Se a empresa ainda não é cliente, deixe **Empresa nova (cadastrar pelo CNPJ)**: o formulário da RT cadastra a empresa pelo CNPJ.",
+          "Clique em **Continuar no formulário da RT**. Abre a janela **Nova RT**. No alto dela aparece a conta da regra do CRQ: “Regra do CRQ: você é RT de 3 de 6 empresas ao mesmo tempo.” (os números mudam conforme o seu caso).",
+          "No campo **CNPJ**, digite o número da empresa (se você escolheu um cliente com CNPJ, ele já vem preenchido). Quando completar os 14 caracteres, a plataforma consulta a Receita e preenche o **Nome da empresa**.",
           "Escolha o **Tipo de documento**, digite o **Número do documento** (se tiver), confira a **Regional** e as datas de **Data de início** e **Data de vigência**.",
           "Se quiser, escreva **Observações**.",
           "Se o CRQ já foi avisado do início desta RT, marque **O início desta RT já foi comunicado ao CRQ**. Se não, deixe desmarcado.",
-          "Clique em **Cadastrar RT**. A janela fecha e aparece o aviso no rodapé da tela.",
+          "Clique em **Cadastrar RT**. A janela fecha, aparece o aviso no rodapé da tela e a RT entra na lista de **Serviços**.",
         ],
       },
       {
@@ -351,6 +351,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
           ["**Regional**", "O CRQ em que a RT está registrada. A lista vai de CRQ-I a CRQ-XXI; para CRQ-II (Minas Gerais), CRQ-III (Rio de Janeiro) e CRQ-IV (São Paulo) o estado aparece ao lado. Começa em CRQ-IV.", "CRQ-IV • São Paulo"],
           ["**Data de início**", "O dia em que a sua responsabilidade começa. Começa com a data de hoje. Obrigatório.", "08/12/2026"],
           ["**Data de vigência**", "O dia em que o documento vence. Começa com a data de hoje mais um ano. Não pode ser anterior ao início. Obrigatório.", "08/12/2027"],
+          ["**Honorário mensal (opcional)**", "Quanto o cliente paga por mês por esta RT, em reais. Entra no cartão **Recorrente por mês** do Dashboard.", "1.900,00"],
           ["**Observações**", "Qualquer informação complementar do vínculo. Opcional.", "Contrato anual; visitas mensais às quartas."],
           ["**O início desta RT já foi comunicado ao CRQ**", "Caixa de marcar. Use para RT que já estava em andamento: ela entra como Ativa e sem o alerta de 24 horas.", "Marcada, para uma RT assumida em 2025."],
         ],
@@ -359,7 +360,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         tipo: "exemplo",
         titulo: "Cadastrando a BioLab Análises",
         texto:
-          "Você digita o CNPJ 11.222.333/0001-81. Alguns segundos depois, abaixo do campo, aparece a razão social, a situação “Ativa” na Receita, o CNAE e o município; o **Nome da empresa** fica “BioLab Análises”. Você escolhe **TRT**, digita **TRT-2026-0182**, mantém **CRQ-IV**, início em 08/12/2026 e vigência em 08/12/2027, deixa a caixa do CRQ desmarcada e clica em **Cadastrar RT**. Aparece: “RT cadastrada. Alerta de comunicação ao CRQ criado.” A RT entra como **Pendente**.",
+          "Em **Serviços › Novo serviço**, você escolhe **Responsabilidade técnica (RT)**, deixa **Empresa nova (cadastrar pelo CNPJ)** e clica em **Continuar no formulário da RT**. Na janela **Nova RT**, digita o CNPJ 11.222.333/0001-81. Alguns segundos depois, abaixo do campo, aparece a razão social, a situação “Ativa” na Receita, o CNAE e o município; o **Nome da empresa** fica “BioLab Análises”. Você escolhe **TRT**, digita **TRT-2026-0182**, mantém **CRQ-IV**, início em 08/12/2026 e vigência em 08/12/2027, deixa a caixa do CRQ desmarcada e clica em **Cadastrar RT**. Aparece: “RT cadastrada. Alerta de comunicação ao CRQ criado.” A RT entra como **Pendente**.",
       },
       {
         tipo: "tabela",
@@ -387,17 +388,12 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Pela regra do CRQ, cada químico pode ser RT de até **6 empresas** ao mesmo tempo, contando as RTs Ativas e Pendentes. A plataforma confere ao salvar: passou disso, o cadastro é recusado com a mensagem “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” RTs encerradas não contam, e uma segunda RT da mesma empresa não ocupa outra vaga. O contador ao lado de **RT**, no menu lateral (por exemplo **3/6**), mostra quantas você já usa.",
+        texto: "Pela regra do CRQ, cada químico pode ser RT de um número limitado de empresas ao mesmo tempo, contando as RTs Ativas e Pendentes. A plataforma confere ao salvar: passou do número que o CRQ permite, o cadastro é recusado com a mensagem “O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.”, com o limite no lugar do N. RTs encerradas não contam, e uma segunda RT da mesma empresa não ocupa outra vaga. A sua conta aparece no alto da janela **Nova RT** e, na ficha de qualquer serviço de RT, na linha **Regra do CRQ**.",
       },
       {
         tipo: "texto",
         texto:
-          "**Lista ou Quadro do CRQ.** No alto da página **RT** há duas abas. **Lista** mostra uma linha por RT, com as colunas Empresa, Documento, Vigência, Conformidade e Status, mais uma etiqueta sobre o CRQ (“CRQ: comunicar início”, “CRQ: comunicar encerramento” ou “CRQ: comunicado”). Use a busca **Buscar por empresa...** e os filtros **Todas**, **Ativa**, **Pendente** e **Vencida**; as RTs encerradas aparecem em **Todas**. **Quadro do CRQ** mostra as mesmas RTs em colunas, de acordo com a etapa da comunicação ao CRQ (veja “Comunicar início e encerramento ao CRQ”). O número ao lado do nome da aba indica quantas RTs têm comunicação pendente.",
-      },
-      {
-        tipo: "tela",
-        imagem: "rts-lista",
-        legenda: "A página RT em lista. Olhe o contador 3/6 no menu, as abas Lista e Quadro do CRQ no alto, a coluna Status com a etiqueta do CRQ e o menu ⋮ no fim de cada linha.",
+          "**Onde a RT aparece depois.** Na página **Serviços**, a RT é uma linha da lista, como os outros serviços: mostra o documento e o número, a etiqueta do CRQ (“CRQ: comunicar início”, “CRQ: comunicar encerramento” ou “CRQ: comunicado”), a vigência e o status (Pendente, Ativa ou Cancelada, quando encerrada). Para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**. As RTs encerradas aparecem no filtro **Concluídos e encerrados** (e em **Todos**). Clique na linha para abrir a ficha do serviço, onde ficam os dados da RT, a comunicação ao CRQ e a conformidade (veja “Comunicar início e encerramento ao CRQ” e “Conformidade: revisar cada empresa”).",
       },
       {
         tipo: "dica",
@@ -411,7 +407,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "A RT entrou como Pendente. Está errado?",
-        resposta: "Não. Pendente quer dizer que o início ainda não foi comunicado ao CRQ. Comunique no **Quadro do CRQ** e ela passa a Ativa. Pendentes e Ativas contam para o máximo de 6 empresas do CRQ.",
+        resposta: "Não. Pendente quer dizer que o início ainda não foi comunicado ao CRQ. Abra a ficha do serviço da RT e clique em **Comunicar início**: ela passa a Ativa. Pendentes e Ativas contam para o número de empresas que o CRQ permite.",
       },
       {
         pergunta: "Não tenho o número do documento ainda. Posso cadastrar?",
@@ -432,49 +428,45 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
     id: "comunicar-crq",
     grupo: "rts",
     titulo: "Comunicar início e encerramento ao CRQ",
-    resumo: "Como usar o Quadro do CRQ para comunicar ao conselho quando você assume ou deixa uma responsabilidade técnica, registrar o protocolo e desfazer se precisar.",
+    resumo: "Como comunicar ao conselho, pela ficha do serviço da RT, quando você assume ou deixa uma responsabilidade técnica, registrar o protocolo e desfazer se precisar.",
     pagina: "rts",
-    palavras: ["comunicar crq", "comunicação ao crq", "comunicacao", "quadro do crq", "kanban", "protocolo", "24 horas", "24h", "início da rt", "baixa", "comunicar encerramento", "arrastar", "desfazer comunicação", "marcar como comunicada", "carta", "texto do crq", "prazo"],
+    palavras: ["comunicar crq", "comunicação ao crq", "comunicacao", "ficha do serviço", "protocolo", "24 horas", "24h", "início da rt", "baixa", "comunicar encerramento", "comunicar início", "desfazer comunicação", "marcar como comunicada", "carta", "texto do crq", "prazo"],
     blocos: [
       {
         tipo: "texto",
         texto:
-          "Sempre que você assume ou deixa uma RT, o CRQ precisa ser avisado. O RTQuímico acompanha esse prazo de **24 horas** e mostra, no **Quadro do CRQ**, em que etapa cada RT está. O texto da comunicação vem pronto: ele é montado a partir de um modelo com os dados da RT e do seu perfil, sem nada inventado. A plataforma não envia o documento: você envia pelo canal do seu CRQ e registra aqui que foi feito.",
+          "Sempre que você assume ou deixa uma RT, o CRQ precisa ser avisado. O RTQuímico acompanha esse prazo de **24 horas** e mostra, na ficha do serviço da RT, no painel **Comunicação ao CRQ**, em que ponto ela está. O texto da comunicação vem pronto: ele é montado a partir de um modelo com os dados da RT e do seu perfil, sem nada inventado. A plataforma não envia o documento: você envia pelo canal do seu CRQ e registra aqui que foi feito.",
       },
       {
         tipo: "passos",
-        titulo: "Abrir o Quadro do CRQ",
+        titulo: "Abrir o painel Comunicação ao CRQ",
         passos: [
-          "No menu lateral, clique em **RT**.",
-          "No alto da página, clique na aba **Quadro do CRQ**. O número ao lado do nome indica quantas RTs têm comunicação pendente.",
+          "No menu lateral, clique em **Serviços**. A linha da RT mostra a etiqueta do CRQ (“CRQ: comunicar início”, “CRQ: comunicar encerramento” ou “CRQ: comunicado”). Para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**.",
+          "Clique na linha da RT para abrir a ficha do serviço. Abaixo do cabeçalho ficam dois painéis: **Responsabilidade técnica** e **Comunicação ao CRQ**.",
         ],
       },
       {
-        tipo: "tela",
-        imagem: "rts-quadro",
-        legenda: "O Quadro do CRQ. Olhe as quatro colunas com o número de cartões no topo de cada uma, o botão Comunicar ao CRQ e a linha de prazo nos cartões pendentes, e o texto de ajuda no rodapé do quadro.",
-      },
-      {
         tipo: "tabela",
-        titulo: "As quatro colunas",
-        colunas: ["Coluna", "O que significa", "O que fazer"],
+        titulo: "As duas linhas do painel",
+        colunas: ["Linha e situação", "O que mostra", "O que fazer"],
         linhas: [
-          ["**Comunicar início**", "RT nova: comunique ao CRQ em até 24 horas.", "Clique em **Comunicar ao CRQ** no cartão."],
-          ["**Início comunicado**", "RT em andamento, comunicação feita. Mostra a data e o protocolo.", "Nada: está em dia."],
-          ["**Comunicar encerramento**", "RT encerrada: comunique a baixa ao CRQ.", "Clique em **Comunicar ao CRQ** no cartão."],
-          ["**Encerramento comunicado**", "Ciclo completo.", "Nada."],
+          ["**Início**, pendente", "RT nova: “Pendente: comunique em até 24 h após o cadastro” ou, passando de um dia, “Pendente: atrasada há 2 dias”.", "Clique em **Comunicar início**."],
+          ["**Início**, comunicado", "“Comunicado em 08/12/2026 · protocolo 2026/004512”. O botão some.", "Nada: está em dia."],
+          ["**Encerramento**, a RT ainda vale", "“Quando a RT terminar, use Encerrar RT no menu ⋮”.", "Nada por enquanto."],
+          ["**Encerramento**, pendente", "A RT foi encerrada: “Pendente: a RT foi encerrada, comunique a baixa”.", "Clique em **Comunicar encerramento**."],
+          ["**Encerramento**, comunicado", "“Comunicado em 08/12/2026 · protocolo 2026/004512”. Ciclo completo.", "Nada."],
         ],
       },
       {
         tipo: "texto",
         texto:
-          "Cada cartão mostra o nome da empresa, o documento, o número e a regional. Nas colunas pendentes ele traz a linha de prazo: **Prazo: até 24 h após o cadastro** ou, passando de um dia, **Atrasada: cadastrada há 2 dias**. Nas colunas concluídas mostra **Comunicada em 08/12/2026 · protocolo 2026/004512**.",
+          "Cada linha tem um ícone de envio enquanto falta comunicar e um visto quando já foi feito, e o botão só aparece quando falta comunicar: **Comunicar início** na linha **Início** e **Comunicar encerramento** na linha **Encerramento** (esta só depois de encerrar a RT). O painel **Comunicação ao CRQ** fica ao lado do painel **Responsabilidade técnica**, que mostra o documento, a regional, a vigência, o honorário e a regra do CRQ.",
       },
       {
         tipo: "passos",
         titulo: "Registrar a comunicação do início",
         passos: [
-          "No Quadro do CRQ, no cartão da empresa na coluna **Comunicar início**, clique em **Comunicar ao CRQ**. (Outro caminho: na **Lista**, abra o menu ⋮ da linha e clique em **Comunicação ao CRQ**.)",
+          "Na ficha do serviço da RT, no painel **Comunicação ao CRQ**, na linha **Início**, clique em **Comunicar início**. (Outro caminho: na lista de **Serviços** ou no cabeçalho da ficha, abra o menu ⋮ e clique em **Comunicação ao CRQ**.)",
           "Abre a janela **Comunicação ao CRQ**. Em **O que comunicar**, confirme **Início da responsabilidade técnica**.",
           "Leia o texto no campo **Texto (revise e ajuste se precisar)** e corrija o que for preciso.",
           "Clique em **Copiar texto** (ou **Imprimir**) e envie pelo canal do seu CRQ, nos serviços online ou por protocolo.",
@@ -492,7 +484,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         titulo: "Campos da janela Comunicação ao CRQ",
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
-          ["**O que comunicar**", "Início da responsabilidade técnica ou Encerramento da responsabilidade técnica. Já vem escolhido conforme o cartão em que você clicou. Trocar apaga as suas edições no texto.", "Início da responsabilidade técnica"],
+          ["**O que comunicar**", "Início da responsabilidade técnica ou Encerramento da responsabilidade técnica. Já vem escolhido conforme o botão em que você clicou (pelo menu ⋮, conforme a situação da RT: encerrada abre o encerramento). Trocar apaga as suas edições no texto.", "Início da responsabilidade técnica"],
           ["**Data do encerramento**", "Só aparece quando o assunto é encerramento. Começa em hoje. A data entra no texto da comunicação.", "08/12/2026"],
           ["**Texto (revise e ajuste se precisar)**", "O texto pronto: destinatário (o CRQ da regional da RT), assunto, o seu nome e o número do CRQ, a empresa, o CNPJ, o documento e as datas. Você pode editar à vontade.", "“Ao Conselho Regional de Química (CRQ-IV)... comunico a este Conselho o início da minha responsabilidade técnica pela empresa BioLab Análises...”"],
           ["**Número do protocolo (opcional)**", "O número que o CRQ devolveu ao receber a comunicação. Pode ficar em branco e ser corrigido depois desfazendo e refazendo a comunicação.", "2026/004512"],
@@ -502,7 +494,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         tipo: "exemplo",
         titulo: "Comunicando a RT da BioLab Análises",
         texto:
-          "A RT TRT-2026-0182, no CRQ-IV, foi cadastrada hoje e está na coluna **Comunicar início**, com “Prazo: até 24 h após o cadastro”. Você clica em **Comunicar ao CRQ**, confere o texto (que já traz o seu nome e o número do CRQ do perfil), clica em **Copiar texto** e envia pelo serviço online do CRQ-IV. O conselho devolve o protocolo 2026/004512. Você digita esse número e clica em **Marcar como comunicada**. Aparece: “Comunicação registrada: a RT mudou de coluna no Quadro do CRQ e o registro foi para o diário técnico.” O cartão vai para **Início comunicado**, com “Comunicada em 08/12/2026 · protocolo 2026/004512”, a RT passa a **Ativa**, o alerta de 24 horas é fechado e o registro, com o protocolo, aparece no **Diário técnico**.",
+          "A RT TRT-2026-0182, no CRQ-IV, foi cadastrada hoje. Na ficha do serviço, o painel **Comunicação ao CRQ** mostra, na linha **Início**, “Pendente: comunique em até 24 h após o cadastro”. Você clica em **Comunicar início**, confere o texto (que já traz o seu nome e o número do CRQ do perfil), clica em **Copiar texto** e envia pelo serviço online do CRQ-IV. O conselho devolve o protocolo 2026/004512. Você digita esse número e clica em **Marcar como comunicada**. Aparece um aviso de que a comunicação foi registrada. A linha **Início** passa a mostrar “Comunicado em 08/12/2026 · protocolo 2026/004512” e o botão some, a RT passa a **Ativa**, o alerta de 24 horas é fechado e o registro, com o protocolo, aparece no **Diário técnico**.",
       },
       {
         tipo: "atencao",
@@ -514,31 +506,12 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
           "Se o seu número do CRQ não estiver no perfil, o texto sai com “[informar]” no lugar. Preencha em **Perfil e configurações** (menu do seu nome) ou corrija no próprio texto.",
       },
       {
-        tipo: "tabela",
-        titulo: "Arrastar os cartões",
-        colunas: ["De", "Para", "O que acontece"],
-        linhas: [
-          ["**Comunicar início**", "**Início comunicado**", "Abre a janela de comunicação. O cartão só muda de coluna depois de **Marcar como comunicada**."],
-          ["**Início comunicado**", "**Comunicar início**", "Pergunta se quer desfazer a comunicação do início. Se confirmar, a RT volta a Pendente e o alerta é reaberto."],
-          ["**Comunicar início** ou **Início comunicado**", "**Comunicar encerramento**", "Pergunta se quer encerrar a RT. Se confirmar, a RT é encerrada e o cartão muda de coluna. A janela de comunicação não abre: clique em **Comunicar ao CRQ** no cartão."],
-          ["**Comunicar encerramento**", "**Encerramento comunicado**", "Abre a janela de comunicação do encerramento."],
-          ["**Encerramento comunicado**", "**Comunicar encerramento**", "Pergunta se quer desfazer a comunicação do encerramento."],
-          ["**Comunicar encerramento**", "**Início comunicado** ou **Comunicar início**", "Desfaz o encerramento (só se o CRQ ainda não foi avisado da baixa). A RT volta para a coluna conforme o início tenha sido comunicado ou não."],
-          ["Qualquer outro caminho", "—", "Não acontece nada e um aviso explica o motivo. Por exemplo: “Primeiro encerre a RT (coluna “Comunicar encerramento”) e depois comunique o encerramento.”"],
-        ],
-      },
-      {
-        tipo: "texto",
-        texto:
-          "Enquanto você arrasta, as colunas que aceitam o cartão ficam destacadas com “Solte aqui”. **No celular**, não há arrastar: abra o menu ⋮ do cartão e escolha **Mover para** a coluna desejada. O menu do cartão também tem **Editar RT**.",
-      },
-      {
         tipo: "passos",
         titulo: "Desfazer a comunicação",
         passos: [
-          "Para desfazer o início: na **Lista**, abra o menu ⋮ da RT e clique em **Desfazer comunicação do início**. Ele aparece quando o início foi comunicado e a RT não está encerrada. (No quadro, arraste o cartão de **Início comunicado** de volta para **Comunicar início**.)",
-          "Para desfazer o encerramento: o menu ⋮ da RT encerrada mostra **Desfazer comunicação do encerramento** quando a baixa foi comunicada. (No quadro, arraste de volta para **Comunicar encerramento**.)",
-          "Confirme a pergunta que aparece. Depois aparece: “Comunicação desfeita: a RT voltou para a coluna de pendentes.”",
+          "Para desfazer o início: na ficha do serviço da RT (ou na linha da lista de **Serviços**), abra o menu ⋮ e clique em **Desfazer comunicação do início**. Ele aparece quando o início foi comunicado e a RT não está encerrada.",
+          "Para desfazer o encerramento: o menu ⋮ da RT encerrada mostra **Desfazer comunicação do encerramento** quando a baixa foi comunicada.",
+          "Confirme a pergunta “Desfazer a comunicação do início da RT da [empresa]? Ela volta para Comunicar início.” (ou do encerramento). Depois o botão **Comunicar início** (ou **Comunicar encerramento**) volta a aparecer no painel.",
         ],
       },
       {
@@ -548,17 +521,17 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "tela",
         imagem: "rts-menu",
-        legenda: "O menu ⋮ de uma RT na lista. Olhe os itens: Editar RT, Comunicação ao CRQ, os de desfazer (que variam com a situação da RT) e Encerrar RT em vermelho.",
+        legenda: "O menu ⋮ de uma RT na lista de Serviços (o da ficha do serviço é parecido, mas começa por Mudar o nome do serviço e Abrir cliente e não repete Editar RT, que é um botão do cabeçalho). Olhe os itens: Editar RT, Comunicação ao CRQ, os de desfazer (que variam com a situação da RT) e Encerrar RT em vermelho.",
       },
       {
         tipo: "dica",
-        texto: "No **Dashboard**, o cartão **Comunicação ao CRQ** lista as RTs pendentes. O número vermelho no sininho também indica o alerta enquanto a comunicação não for registrada.",
+        texto: "No **Dashboard**, o painel **O que fazer agora** lista a comunicação ao CRQ pendente; clicar no item abre a ficha da RT. O número vermelho no sininho também indica o alerta enquanto a comunicação não for registrada.",
       },
     ],
     perguntas: [
       {
-        pergunta: "Cadastrei a RT ontem e o cartão diz “Atrasada”. E agora?",
-        resposta: "Comunique ao CRQ o quanto antes: clique em **Comunicar ao CRQ** no cartão, envie o texto e registre o protocolo. Assim que marcar como comunicada, a linha de atraso some.",
+        pergunta: "Cadastrei a RT ontem e a ficha diz “atrasada”. E agora?",
+        resposta: "Comunique ao CRQ o quanto antes: abra a ficha do serviço da RT, clique em **Comunicar início**, envie o texto e registre o protocolo. Assim que marcar como comunicada, o aviso de atraso some.",
       },
       {
         pergunta: "Esqueci de anotar o protocolo. Dá para corrigir?",
@@ -570,11 +543,11 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Marquei como comunicada sem querer. E agora?",
-        resposta: "Desfaça: menu ⋮ da RT, **Desfazer comunicação do início** (ou, no quadro, arraste o cartão de volta para **Comunicar início**) e confirme.",
+        resposta: "Desfaça: menu ⋮ da RT, **Desfazer comunicação do início**, e confirme.",
       },
       {
         pergunta: "Preciso comunicar uma RT que já estava em andamento?",
-        resposta: "Se o CRQ já foi avisado, não: marque **O início desta RT já foi comunicado ao CRQ** ao cadastrar e ela já entra como Ativa, na coluna **Início comunicado**.",
+        resposta: "Se o CRQ já foi avisado, não: marque **O início desta RT já foi comunicado ao CRQ** ao cadastrar e ela já entra como Ativa, sem o aviso de comunicação pendente.",
       },
     ],
   },
@@ -596,9 +569,9 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         tipo: "passos",
         titulo: "Passo a passo",
         passos: [
-          "No menu lateral, clique em **RT**.",
-          "Na linha da RT (ou no cartão, no Quadro do CRQ), clique no menu **⋮** (“Mais detalhes”, ícone de três pontos em pé, no fim da linha).",
-          "Clique em **Editar RT**. Abre a janela **Editar RT**; a frase abaixo do título diz em que regra você está.",
+          "No menu lateral, clique em **Serviços** e clique na linha da RT para abrir a ficha do serviço.",
+          "No cabeçalho da ficha, clique em **Editar RT**. (Também dá para usar o menu **⋮** (“Mais detalhes”, ícone de três pontos em pé, no fim da linha) da RT na lista de **Serviços** e escolher **Editar RT**.)",
+          "Abre a janela **Editar RT**; a frase abaixo do título diz em que regra você está.",
           "Mude o que precisar. Os campos que não podem mudar nessa situação ficam desabilitados (cinza).",
           "Clique em **Salvar alterações**. Se você não mudou nada, a janela só fecha.",
         ],
@@ -606,7 +579,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "tela",
         imagem: "rts-menu",
-        legenda: "O menu ⋮ de uma RT na lista. Olhe o primeiro item, Editar RT: é por ele que você abre a janela de correção.",
+        legenda: "O menu ⋮ de uma RT na lista de Serviços. Olhe o item Editar RT: é por ele (ou pelo botão Editar RT da ficha do serviço) que você abre a janela de correção.",
       },
       {
         tipo: "tabela",
@@ -655,7 +628,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Editar não muda o status da RT nem quem é o responsável, então também não mexe na conta das 6 empresas do CRQ. Para mudar o status, use a comunicação ao CRQ (veja “Comunicar início e encerramento ao CRQ”) ou **Encerrar RT** (veja “Encerrar uma RT”).",
+          "Editar não muda o status da RT nem quem é o responsável, então também não mexe na conta das empresas que o CRQ permite. O valor, as datas e a situação do serviço da RT (o que aparece em **Serviços** e na ficha do cliente) vêm da própria RT: é em **Editar RT** que você os muda. Só o nome do serviço muda à parte: no menu ⋮ da ficha, **Mudar o nome do serviço**. Para mudar o status, use a comunicação ao CRQ (veja “Comunicar início e encerramento ao CRQ”) ou **Encerrar RT** (veja “Encerrar uma RT”).",
       },
     ],
     perguntas: [
@@ -689,14 +662,14 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Quando o seu vínculo com uma empresa termina, você **encerra** a RT. Ela sai das RTs em vigor (libera uma vaga nas 6 empresas que o CRQ permite), passa a aparecer com o status **Cancelada** e o RTQuímico cria um alerta para você comunicar a baixa ao CRQ.",
+          "Quando o seu vínculo com uma empresa termina, você **encerra** a RT. Ela sai das RTs em vigor (libera uma vaga no número de empresas que o CRQ permite), passa a aparecer com o status **Cancelada** e o RTQuímico cria um alerta para você comunicar a baixa ao CRQ.",
       },
       {
         tipo: "passos",
         titulo: "Encerrar e comunicar a baixa",
         passos: [
-          "No menu lateral, clique em **RT** e, na **Lista**, localize a RT.",
-          "No fim da linha, clique no menu **⋮** (“Mais detalhes”) e escolha **Encerrar RT** (o item em vermelho).",
+          "No menu lateral, clique em **Serviços** e localize a RT na lista (para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**). Clique na linha para abrir a ficha do serviço, ou use direto o menu ⋮ da linha.",
+          "No cabeçalho da ficha (ou no fim da linha), clique no menu **⋮** (“Mais detalhes”) e escolha **Encerrar RT** (o item em vermelho).",
           "Confirme a pergunta “Encerrar a RT da [empresa]? Ela sai das RTs ativas e fica o alerta para comunicar o CRQ.”",
           "Aparece o aviso “RT encerrada. Comunique o CRQ.” e abre a janela **Comunicação ao CRQ** já com **Encerramento da responsabilidade técnica**.",
           "Confira a **Data do encerramento** (começa em hoje), revise o texto e clique em **Copiar texto** (ou **Imprimir**). Envie pelo canal do seu CRQ.",
@@ -707,7 +680,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         tipo: "exemplo",
         titulo: "Encerrando a RT da BioLab Análises",
         texto:
-          "O contrato com a BioLab Análises terminou. Em **RT**, você abre o ⋮ da linha e clica em **Encerrar RT**; confirma. A RT TRT-2026-0182 passa a **Cancelada**, o contador do menu cai de 3/6 para 2/6 e o cartão vai para a coluna **Comunicar encerramento** do quadro. Na janela que abriu, você mantém a data de hoje no campo **Data do encerramento**, envia o texto pelo serviço online do CRQ-IV, recebe o protocolo 2026/004512, digita no campo e clica em **Marcar como comunicada**. O cartão vai para **Encerramento comunicado** e o registro, com o protocolo, aparece no **Diário técnico**.",
+          "O contrato com a BioLab Análises terminou. Em **Serviços**, você abre a ficha da RT, clica no menu ⋮ e em **Encerrar RT**; confirma. A RT TRT-2026-0182 passa a **Cancelada**, a vaga é liberada na conta do CRQ (por exemplo, “Você é RT de 2 de 6 empresas que o CRQ permite”, em vez de 3) e, no painel **Comunicação ao CRQ**, a linha **Encerramento** passa a pedir a baixa. Na janela que abriu, você mantém a data de hoje no campo **Data do encerramento**, envia o texto pelo serviço online do CRQ-IV, recebe o protocolo 2026/004512, digita no campo e clica em **Marcar como comunicada**. A linha **Encerramento** passa a mostrar “Comunicado em 08/12/2026 · protocolo 2026/004512” e o registro, com o protocolo, aparece no **Diário técnico**.",
       },
       {
         tipo: "tela",
@@ -717,13 +690,13 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**Pelo Quadro do CRQ** também dá para encerrar: arraste o cartão para a coluna **Comunicar encerramento** (ou use o menu ⋮ do cartão, **Mover para “Comunicar encerramento”**). A plataforma pergunta se quer encerrar e, ao confirmar, move o cartão sem abrir a janela de comunicação: depois, clique em **Comunicar ao CRQ** no próprio cartão.",
+          "**Fechou a janela sem registrar a comunicação?** Nada se perde: a RT continua **Cancelada** e a linha **Encerramento** do painel **Comunicação ao CRQ** mostra o botão **Comunicar encerramento**. Clique nele quando for enviar o texto ao CRQ.",
       },
       {
         tipo: "passos",
         titulo: "Desfazer o encerramento (encerrei por engano)",
         passos: [
-          "Na **Lista**, abra o menu ⋮ da RT encerrada e clique em **Desfazer encerramento**. (No quadro, arraste o cartão de **Comunicar encerramento** de volta para **Início comunicado** ou **Comunicar início**.)",
+          "Na ficha da RT encerrada (ou na linha da lista de **Serviços**), abra o menu ⋮ e clique em **Desfazer encerramento**.",
           "Confirme a pergunta “Desfazer o encerramento da RT da [empresa]? Ela volta para as RTs em vigor e o alerta de comunicar o encerramento é fechado.”",
           "Aparece “Encerramento desfeito: a RT voltou como Ativa.” (ou “como Pendente”, se o início nunca tinha sido comunicado). Um registro automático vai para o **Diário técnico**.",
         ],
@@ -734,26 +707,26 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Ao desfazer um encerramento, a RT volta a contar nas 6 empresas que o CRQ permite. Se você já estiver no máximo, a plataforma recusa e mostra a mensagem do CRQ: encerre outra RT antes.",
+        texto: "Ao desfazer um encerramento, a RT volta a contar no número de empresas que o CRQ permite. Se você já estiver no máximo, a plataforma recusa e mostra a mensagem do CRQ: encerre outra RT antes.",
       },
       {
         tipo: "texto",
         texto:
-          "**Vencimento.** A **Data de vigência** que você informou no cadastro alimenta o cartão **Vencem em 30 dias** e o painel **Próximos vencimentos**, no Dashboard, que mostram quantos dias faltam. Se você conectou a Google Agenda em **Perfil e configurações**, os vencimentos também viram lembretes na agenda. A data de vigência chegando não encerra a RT sozinha: se o vínculo terminar, encerre e comunique. Se ele for renovado, atualize a data em **Editar RT**.",
+          "**Vencimento.** A **Data de vigência** que você informou no cadastro aparece na ficha do serviço (painel **Responsabilidade técnica**, linha **Vigência**) e na coluna **Prazo** da lista de **Serviços**. Quando faltam 30 dias ou menos (ou a vigência já passou), a RT entra no painel **O que fazer agora**, no Dashboard, com os dias que faltam. Se você conectou a Google Agenda em **Perfil e configurações**, os vencimentos também viram lembretes na agenda. A data de vigência chegando não encerra a RT sozinha: se o vínculo terminar, encerre e comunique. Se ele for renovado, atualize a data em **Editar RT**.",
       },
     ],
     perguntas: [
       {
         pergunta: "Encerrar a RT apaga o histórico?",
-        resposta: "Não. A RT continua na lista (filtro **Todas**) com o status **Cancelada**, e os registros do diário técnico ficam como estão.",
+        resposta: "Não. A RT continua na lista de **Serviços** (filtros **Concluídos e encerrados** e **Todos**) com o status **Cancelada**, e os registros do diário técnico ficam como estão.",
       },
       {
         pergunta: "Encerrei a RT errada. Dá para voltar?",
         resposta: "Dá, se o CRQ ainda não foi avisado da baixa: menu ⋮ da RT, **Desfazer encerramento**. Se você já marcou o encerramento como comunicado, a RT não volta: cadastre uma nova RT para a empresa.",
       },
       {
-        pergunta: "A vaga nas 6 empresas do CRQ é liberada?",
-        resposta: "Sim, assim que a RT é encerrada. O contador ao lado de **RT** no menu lateral diminui na hora.",
+        pergunta: "A vaga no limite do CRQ é liberada?",
+        resposta: "Sim, assim que a RT é encerrada. A conta “Você é RT de X de Y empresas que o CRQ permite”, na ficha de qualquer serviço de RT e na janela **Nova RT**, diminui na hora.",
       },
       {
         pergunta: "Posso mudar a data do encerramento depois?",
@@ -790,7 +763,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Os alertas são do escritório: se alguém da equipe marcar como lido, o alerta fica lido para todos. Os vencimentos de vigência não geram alerta no sininho: você os acompanha no **Dashboard** (**Vencem em 30 dias** e **Próximos vencimentos**) e, se quiser, nos lembretes da Google Agenda.",
+          "Os alertas são do escritório: se alguém da equipe marcar como lido, o alerta fica lido para todos. Os vencimentos de vigência não geram alerta no sininho: você os acompanha no **Dashboard**, no painel **O que fazer agora** (vigências que terminam em até 30 dias), e, se quiser, nos lembretes da Google Agenda.",
       },
       {
         tipo: "passos",
@@ -848,7 +821,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Meu colega marcou como lido e eu não vi. Como acompanho?",
-        resposta: "Os alertas são do escritório e o estado de lido vale para todos. Para saber o que está pendente de comunicação ao CRQ, olhe o **Quadro do CRQ** ou o cartão **Comunicação ao CRQ** do Dashboard, que mostram a situação real de cada RT.",
+        resposta: "Os alertas são do escritório e o estado de lido vale para todos. Para saber o que está pendente de comunicação ao CRQ, olhe o painel **Comunicação ao CRQ** na ficha de cada RT ou o painel **O que fazer agora** do Dashboard, que mostram a situação real de cada RT.",
       },
     ],
   },

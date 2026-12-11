@@ -97,11 +97,11 @@ test("aba Planos: recusa limite inválido, salva os limites do Profissional e re
 test("landing: mostra os limites do plano à venda e o cartão Personalizado", async ({ browser }) => {
   const visitante = await browser.newPage();
   await visitante.goto("/");
-  await expect(visitante.locator(".trust-row")).toContainText("Clientes e projetos sem limite");
+  await expect(visitante.locator(".trust-row")).toContainText("Clientes e serviços sem limite");
   const plano = visitante.getByTestId("plano-a-venda");
   await expect(plano).toContainText("Profissional");
   await expect(plano).toContainText("R$ 79,90");
-  await expect(plano).toContainText(`Clientes e projetos com etapas sem limite, e as ${crqOriginal} RTs que o CRQ permite`);
+  await expect(plano).toContainText(`Clientes e serviços sem limite, e as ${crqOriginal} RTs que o CRQ permite`);
   await expect(plano).toContainText("Equipe: até 5 químicos no escritório");
   const personalizado = visitante.getByTestId("plano-personalizado");
   await expect(personalizado).toContainText("Sob consulta");
@@ -154,14 +154,20 @@ test("limites do Personalizado valem no banco: o plano não limita RT e o convit
   expect(count).toBe(0); // nada ficou criado
 });
 
-test("titular vê os limites na tela: menu com o CRQ, Dashboard, Equipe lotada e Assinatura sem Kiwify", async ({ browser }) => {
+test("titular vê os limites na tela: regra do CRQ no cadastro da RT, Equipe lotada e Assinatura sem Kiwify", async ({ browser }) => {
   const pagina = await novaPagina(browser);
   await entrar(pagina, cliente.email);
-  await expect(pagina.locator(".nav-uso")).toHaveText(`2/${crqOriginal}`);
-  await pagina.goto("/");
-  const cartao = pagina.locator(".stat-card", { hasText: "Empresas com RT" });
-  await expect(cartao).toContainText(`2 de ${crqOriginal}`);
-  await expect(cartao).toContainText(`O CRQ ainda permite mais ${crqOriginal - 2} empresas`);
+  // A RT é um serviço como os outros: sem contador no menu nem cartão no Dashboard; a regra do CRQ aparece no cadastro
+  await expect(pagina.locator(".nav-uso")).toHaveCount(0);
+  await expect(pagina.locator(".stat-card", { hasText: /RT|CRQ/ })).toHaveCount(0);
+  await pagina.goto("/servicos");
+  await pagina.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
+  const modal = pagina.getByRole("dialog");
+  await modal.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Responsabilidade técnica (RT)" });
+  await modal.getByRole("button", { name: "Continuar no formulário da RT" }).click();
+  await expect(modal.locator(".nova-rt-crq")).toHaveText(`Regra do CRQ: você é RT de 2 de ${crqOriginal} empresas ao mesmo tempo.`);
+  await modal.getByRole("button", { name: "Cancelar" }).click();
+  await expect(modal).toHaveCount(0);
 
   await pagina.goto("/equipe");
   await expect(pagina.getByTestId("equipe-limite")).toContainText("1 de 1");
@@ -172,7 +178,7 @@ test("titular vê os limites na tela: menu com o CRQ, Dashboard, Equipe lotada e
   await expect(pagina.locator(".assinatura-plano")).toContainText("PLANO PERSONALIZADO");
   await expect(pagina.locator(".assinatura-plano")).toContainText("Valor combinado com o RTQuímico.");
   await expect(pagina.locator(".assinatura-plano")).toContainText(`Até ${crqOriginal} empresas com RT em vigor (regra do CRQ)`);
-  await expect(pagina.locator(".assinatura-plano")).toContainText("Clientes e projetos sem limite");
+  await expect(pagina.locator(".assinatura-plano")).toContainText("Clientes e serviços sem limite");
   await expect(pagina.locator(".assinatura-plano")).toContainText("pedidos à IA sem limite");
   await expect(pagina.getByTestId("cobranca-manual")).toBeVisible();
   await expect(pagina.getByRole("link", { name: /^Assinar por/ })).toHaveCount(0);

@@ -41,7 +41,8 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         passos: [
           "No menu lateral, clique em **Diário técnico**.",
           "No alto da tela, clique em **Registrar ação**. Abre a janela **Registrar ação técnica**.",
-          "Em **Empresa**, escolha a empresa atendida. A lista mostra as empresas das suas RTs. Se estiver vazia, cadastre uma RT primeiro (menu **RT**).",
+          "Em **Cliente**, escolha o cliente atendido. A lista mostra os seus clientes ativos (cadastre em **Clientes** ou, para uma RT, em **Serviços › Novo serviço › Responsabilidade técnica (RT)**).",
+          "Em **Sobre**, diga a que o registro se refere: a RT do cliente (“RT: <documento>”), um serviço dele (“Serviço: <nome>”) ou **Só o cliente (sem serviço)**.",
           "Em **Categoria**, escolha o tipo da ação (veja a tabela abaixo).",
           "Em **Descrição da ação**, escreva o que foi realizado, as orientações dadas e as decisões tomadas. Pode ser em tópicos.",
           "Se quiser, anexe fotos ou documentos clicando em **Adicionar fotos ou documentos**.",
@@ -49,13 +50,14 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           "Clique em **Salvar no diário**. Aparece o aviso “Ação técnica registrada no diário.” e o registro entra no topo da linha do tempo.",
         ],
       },
-      { tipo: "tela", imagem: "registrar-acao", legenda: "Janela Registrar ação técnica: empresa, categoria, descrição, o botão Redigir com IA, a área de anexos e o aviso de que o registro é definitivo." },
+      { tipo: "tela", imagem: "registrar-acao", legenda: "Janela Registrar ação técnica: cliente, a que o registro se refere, categoria, descrição, o botão Redigir com IA, a área de anexos e o aviso de que o registro é definitivo." },
       {
         tipo: "tabela",
         titulo: "Campos da janela Registrar ação técnica",
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
-          ["Empresa", "A empresa em que você atuou. Vem da lista das suas RTs.", "BioLab Análises"],
+          ["Cliente", "O cliente em que você atuou. Vem da lista dos seus clientes ativos.", "BioLab Análises"],
+          ["Sobre", "A RT do cliente, um dos serviços ativos dele ou **Só o cliente (sem serviço)**. O registro aparece no histórico do cliente e, se escolher um serviço, também no histórico do serviço.", "RT: TRT TRT-2026-0182"],
           ["Categoria", "Visita técnica, Coleta, Análise, Laudo, Orientação ou Outro. Escolha a que melhor descreve o que foi feito.", "Visita técnica"],
           ["Descrição da ação", "O que foi feito, o que você orientou e o que ficou decidido. Seja objetivo: data, local, o que viu e o que pediu para a empresa fazer.", "Vistoria na sala de preparo de amostras. Constatada falta de etiqueta de validade em 3 reagentes. Orientei a identificar todos até sexta-feira."],
           ["Adicionar fotos ou documentos", "Evidências da ação. Aceita PDF, JPG ou PNG, até 10 MB cada, no máximo 10 arquivos. Para tirar um arquivo antes de salvar, clique em **Remover** ao lado dele.", "foto-reagentes.jpg, laudo-agua-maio.pdf"],
@@ -81,7 +83,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       },
       {
         tipo: "exemplo",
-        titulo: "Registro preenchido pela Mariana Vieira",
+        titulo: "Registro preenchido pela Mariana Tavares",
         texto:
           "Empresa: Aqua Pura Ambiental. Categoria: Coleta. Descrição: “Coleta de amostra de água tratada no ponto de saída da ETA, às 9h. Medi pH 7,2 e cloro residual livre 1,1 mg/L, dentro do padrão. Orientei o operador a registrar a medição a cada 2 horas na planilha de controle.” Anexo: foto-ponto-coleta.jpg. Clique em Salvar no diário.",
       },
@@ -152,7 +154,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         pergunta: "A janela diz “Cadastre uma RT primeiro”. O que faço?",
         resposta:
-          "O diário sempre se liga a uma empresa. Abra o menu **RT**, clique em **Nova RT** e cadastre a empresa. Depois volte ao diário.",
+          "O diário sempre se liga a um cliente. Cadastre o cliente em **Clientes** › **Novo cliente** ou, se for uma RT, em **Serviços** › **Novo serviço** › **Responsabilidade técnica (RT)** (deixe **Empresa nova** e o cliente é criado pelo CNPJ). Depois volte ao diário.",
       },
       {
         pergunta: "Apareceu “Você usou todos os pedidos à IA deste mês” ou “Muitos pedidos seguidos”. E agora?",
@@ -173,10 +175,12 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
     grupo: "rotina",
     titulo: "Conformidade: revisar cada empresa",
     resumo:
-      "Uma lista de verificação por empresa para conferir se documentos, POPs e comunicações estão em dia. O percentual salvo aparece na lista de RTs e no Dashboard.",
-    pagina: "checklist",
+      "Uma lista de verificação por RT, na ficha do serviço, para conferir se documentos, POPs e comunicações estão em dia. A porcentagem salva fica na ficha do serviço.",
+    pagina: "rts",
     palavras: [
       "checklist",
+      "ficha do serviço",
+      "responsabilidade técnica",
       "lista de verificação",
       "revisão",
       "auditoria",
@@ -193,17 +197,17 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "A tela **Conformidade** é a sua revisão periódica de cada empresa. Você marca o que está em dia, acrescenta exigências próprias e salva. O resultado vira um percentual que mostra, de relance, quais empresas precisam de atenção.",
+          "A **Conformidade** é a sua revisão periódica de cada empresa com RT. Ela fica na **ficha do serviço da RT**, num bloco chamado **Conformidade**, depois dos painéis **Responsabilidade técnica** e **Comunicação ao CRQ** (não há item próprio no menu lateral nem página separada). Você marca o que está em dia, acrescenta exigências próprias e salva. O resultado vira uma porcentagem que mostra, de relance, se a empresa precisa de atenção.",
       },
-      { tipo: "tela", imagem: "conformidade", legenda: "Página Conformidade: o seletor de empresa, o anel com o percentual, a lista de itens com a caixa de marcar e o campo para acrescentar item." },
+      { tipo: "tela", imagem: "conformidade", legenda: "O bloco Conformidade na ficha do serviço da RT: o anel com a porcentagem, a lista de itens com a caixa de marcar e o campo para acrescentar item." },
       {
         tipo: "passos",
         titulo: "Como fazer a revisão de uma empresa",
         passos: [
-          "No menu lateral, clique em **Conformidade**.",
-          "No topo, em **EMPRESA**, escolha a empresa que vai revisar. Só aparecem empresas com RT em vigor (RT encerrada não entra).",
+          "No menu lateral, clique em **Serviços** e, na lista, clique na linha da RT da empresa para abrir a ficha do serviço. (Para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**.)",
+          "Role até o bloco **Conformidade**, depois dos painéis **Responsabilidade técnica** e **Comunicação ao CRQ**. Ele mostra o anel com a porcentagem, a leitura (“Tudo em dia”, “Ótimo andamento” ou “Precisa de atenção”) e a data da última revisão salva. Se a RT foi encerrada, o bloco não aparece.",
           "Em **Itens da revisão**, marque a caixa de cada item que está em dia. Os que não estão marcados ficam com a etiqueta **Pendente**.",
-          "Se a empresa tem uma exigência própria, escreva no campo **Acrescentar item (ex.: Licença da CETESB)** e clique em **Acrescentar** (ou aperte Enter). O item novo entra desmarcado, com a marca “item seu”.",
+          "Se a empresa tem uma exigência própria, escreva no campo **Acrescentar item (ex.: Licença da CETESB)** e clique em **Acrescentar**. O item novo entra desmarcado, com a marca “item seu”.",
           "Clique em **Salvar revisão**. Aparece o aviso “Revisão da (empresa) salva: N% conforme.”",
         ],
       },
@@ -223,23 +227,23 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O percentual.** É a quantidade de itens marcados dividida pelo total, arredondada. Acima do anel aparece a leitura: “Tudo em dia” (100%), “Ótimo andamento” (80% ou mais) ou “Precisa de atenção” (abaixo de 80%). Embaixo, a data da última revisão salva, ou “Esta empresa ainda não tem revisão salva.”",
+          "**O percentual.** É a quantidade de itens marcados dividida pelo total, arredondada. Ao lado do anel aparece a leitura: “Tudo em dia” (100%), “Ótimo andamento” (80% ou mais) ou “Precisa de atenção” (abaixo de 80%). Embaixo, a data da última revisão salva, ou “Esta empresa ainda não tem revisão salva.”",
       },
       {
         tipo: "texto",
         texto:
-          "Quando você clica em **Salvar revisão**, o percentual passa a aparecer na lista do menu **RT**, na coluna **Conformidade** da empresa (antes da primeira revisão ela mostra “Sem revisão”), e no **Dashboard**, no cartão **Conformidade média**. Cada empresa tem a sua revisão própria, e o escritório todo vê a mesma.",
+          "Quando você clica em **Salvar revisão**, a porcentagem fica guardada na ficha do serviço da RT: ao abrir a ficha de novo, o bloco **Conformidade** mostra o mesmo resultado e a data da revisão (antes da primeira revisão, aparece “Esta empresa ainda não tem revisão salva.”). Cada RT tem a sua revisão própria, e o escritório todo vê a mesma.",
       },
       {
         tipo: "exemplo",
         titulo: "Revisão da BioLab Análises",
         texto:
-          "A Mariana Vieira abre Conformidade e escolhe BioLab Análises. Marca o TRT vigente, a comunicação ao CRQ e os documentos da empresa (3 de 6 itens). Acrescenta o item “Certificado de calibração das balanças” e marca como em dia (4 de 7). Clica em Salvar revisão: “Revisão da BioLab Análises salva: 57% conforme.” O anel mostra 57% e a leitura “Precisa de atenção”. Na semana seguinte ela marca FISPQs e POPs, salva de novo e chega a 86%, “Ótimo andamento”.",
+          "A Mariana abre a ficha do serviço da RT da BioLab Análises, em **Serviços**, e vai ao bloco **Conformidade**. Marca o TRT vigente, a comunicação ao CRQ e os documentos da empresa (3 de 6 itens). Acrescenta o item “Certificado de calibração das balanças” e marca como em dia (4 de 7). Clica em Salvar revisão: “Revisão da BioLab Análises salva: 57% conforme.” O anel mostra 57% e a leitura “Precisa de atenção”. Na semana seguinte ela marca FISPQs e POPs, salva de novo e chega a 86%, “Ótimo andamento”.",
       },
       {
         tipo: "atencao",
         texto:
-          "As marcações só valem depois de **Salvar revisão**. Se você trocar de empresa no seletor ou sair da tela antes de salvar, o que marcou se perde. Um item acrescentado também não tem botão para remover: pense bem no nome antes de acrescentar.",
+          "As marcações só valem depois de **Salvar revisão**. Se você sair da ficha antes de salvar, o que marcou se perde. Um item acrescentado também não tem botão para remover: pense bem no nome antes de acrescentar.",
       },
       {
         tipo: "dica",
@@ -249,9 +253,9 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
     ],
     perguntas: [
       {
-        pergunta: "Por que a minha empresa não aparece na lista?",
+        pergunta: "Não encontro o bloco Conformidade na ficha. Por quê?",
         resposta:
-          "Só aparecem empresas com RT em vigor. Se a RT foi encerrada, a empresa sai da lista. Se você ainda não cadastrou, abra o menu **RT** e clique em **Nova RT**.",
+          "O bloco só aparece na ficha de serviços de RT que não foram encerradas: serviços de outros tipos não têm conformidade, e a RT encerrada sai da revisão. Se você ainda não cadastrou a RT, abra **Serviços**, clique em **Novo serviço** e escolha **Responsabilidade técnica (RT)**.",
       },
       {
         pergunta: "Posso tirar um dos itens padrão que não se aplica à empresa?",
@@ -259,9 +263,9 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           "Não. Os itens não podem ser removidos. O item que não se aplica fica sem marcar, e o percentual reflete isso. Use as Observações da RT para explicar o motivo, se precisar.",
       },
       {
-        pergunta: "O percentual não mudou na lista de RTs.",
+        pergunta: "O percentual não mudou na ficha da RT.",
         resposta:
-          "Confira se clicou em **Salvar revisão** e viu o aviso verde com o percentual. Só a revisão salva atualiza a lista de RTs e o Dashboard.",
+          "Confira se clicou em **Salvar revisão** e viu o aviso com a porcentagem. Só a revisão salva atualiza a ficha do serviço.",
       },
       {
         pergunta: "Posso acrescentar o mesmo item duas vezes?",
@@ -376,7 +380,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         pergunta: "O botão Gerar rascunho com IA está desativado.",
         resposta:
-          "Ele só funciona com uma empresa escolhida em **Empresa**. Se a lista mostra “Cadastre uma RT primeiro”, cadastre a RT no menu **RT**. Se a IA estiver sem limite no mês, aparece uma mensagem vermelha: edite o texto à mão.",
+          "Ele só funciona com uma empresa escolhida em **Empresa**. Se a lista mostra “Cadastre uma RT primeiro”, cadastre a RT em **Serviços** › **Novo serviço** › **Responsabilidade técnica (RT)**. Se a IA estiver sem limite no mês, aparece uma mensagem vermelha: edite o texto à mão.",
       },
       {
         pergunta: "Os POPs que eu salvei aparecem para os colegas da equipe?",
@@ -469,7 +473,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "exemplo",
         titulo: "Uma novidade que afeta a Aqua Pura Ambiental",
         texto:
-          "Aparece “CONAMA em pauta · Proposta de revisão dos padrões de lançamento de efluentes”. A Mariana Vieira clica em Explicar com IA. O selo mostra Afeta suas empresas, o resumo explica a proposta e a lista aponta: “Aqua Pura Ambiental: a ETE lança efluente tratado em corpo d’água”. O Próximo passo sugere acompanhar a votação e revisar o POP de monitoramento do efluente. Ela abre o texto oficial pelo título para confirmar e registra a orientação no Diário técnico.",
+          "Aparece “CONAMA em pauta · Proposta de revisão dos padrões de lançamento de efluentes”. A Mariana Tavares clica em Explicar com IA. O selo mostra Afeta suas empresas, o resumo explica a proposta e a lista aponta: “Aqua Pura Ambiental: a ETE lança efluente tratado em corpo d’água”. O Próximo passo sugere acompanhar a votação e revisar o POP de monitoramento do efluente. Ela abre o texto oficial pelo título para confirmar e registra a orientação no Diário técnico.",
       },
       {
         tipo: "atencao",
@@ -561,7 +565,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         titulo: "Campos de Dados profissionais",
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
-          ["Nome completo", "Seu nome como está no registro do CRQ. Aparece nos documentos e relatórios.", "Mariana Vieira"],
+          ["Nome completo", "Seu nome como está no registro do CRQ. Aparece nos documentos e relatórios.", "Mariana Tavares"],
           ["E-mail", "É o e-mail do seu login. Fica bloqueado: não dá para trocar por aqui.", "mariana@exemplo.com.br"],
           ["Celular (WhatsApp)", "Seu celular com DDD, do jeito que quiser digitar. A gestão do RTQuímico e o titular do seu escritório usam para falar com você pelo WhatsApp. Opcional: vazio apaga.", "(11) 98765-4321"],
           ["Número CRQ", "O número da sua carteira profissional.", "04123456"],
@@ -611,7 +615,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       },
       {
         tipo: "exemplo",
-        titulo: "Primeiro acesso da Mariana Vieira",
+        titulo: "Primeiro acesso da Mariana Tavares",
         texto:
           "A Mariana vê a faixa “Falta o seu número do CRQ”. Clica em Informar agora, digita 04123456 em Número CRQ, confere SP em Estado do registro, escolhe No meu CPF (autônomo, pessoa física) e clica em Salvar alterações. A faixa some e o cartão da esquerda passa a mostrar “CRQ 04123456”. Em seguida, clica em Adicionar foto e escolhe uma imagem do computador.",
       },
@@ -705,7 +709,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         titulo: "O que cada um vê",
         colunas: ["Tela ou dado", "Titular", "Químico da equipe"],
         linhas: [
-          ["Dashboard, RT, Alertas, Diário técnico, Conformidade, Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
+          ["Dashboard, Clientes, Serviços (a RT inclusa, com a comunicação ao CRQ e a Conformidade), Alertas, Diário técnico, Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
           ["Financeiro (honorários, carnê-leão)", "Só o dele", "Só o dele: o financeiro de cada um é pessoal"],
           ["Perfil e configurações, Google Agenda", "Os próprios", "Os próprios"],
           ["Assinatura", "Vê a situação e paga", "Só vê a situação; para pagar, fala com o titular"],
@@ -715,7 +719,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "A regra do CRQ (até 6 empresas com RT em vigor) vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece ao lado do menu **RT** (por exemplo, 3/6). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
+          "A regra do CRQ (o número de empresas com RT em vigor que o conselho permite) vale para cada químico. Uma RT conta para o químico que a cadastrou, e a conta de cada um aparece na janela **Nova RT** e na ficha do serviço da RT (por exemplo, “3 de 6 empresas”). O plano também pode limitar quantos **químicos** o escritório tem: nesse caso, o alto da tela **Equipe** mostra, por exemplo, “3 de 5 químicos do seu plano”. No limite, o botão **Convidar químico** fica bloqueado; desativar o acesso de alguém libera a vaga.",
       },
       {
         tipo: "passos",
@@ -740,7 +744,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "exemplo",
         titulo: "A Mariana convida a Carla Souza",
         texto:
-          "A Mariana Vieira, titular, abre Equipe, clica em Convidar químico e digita Carla Souza e carla.souza@exemplo.com.br. Clica em Enviar convite. A Carla recebe o e-mail, cria a senha, aceita os termos e entra. Ela vê as empresas BioLab Análises e Aqua Pura Ambiental, pode registrar ações no diário e fazer a revisão de conformidade. Quando a Carla deixa o escritório, a Mariana abre o menu de três pontos da linha dela e clica em Desativar acesso. Os registros que a Carla fez continuam no diário.",
+          "A Mariana Tavares, titular, abre Equipe, clica em Convidar químico e digita Carla Souza e carla.souza@exemplo.com.br. Clica em Enviar convite. A Carla recebe o e-mail, cria a senha, aceita os termos e entra. Ela vê as empresas BioLab Análises e Aqua Pura Ambiental, pode registrar ações no diário e fazer a revisão de conformidade. Quando a Carla deixa o escritório, a Mariana abre o menu de três pontos da linha dela e clica em Desativar acesso. Os registros que a Carla fez continuam no diário.",
       },
       {
         tipo: "atencao",
@@ -814,7 +818,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, clientes com ficha própria, projetos avulsos com etapas (licença, AFE, parecer, FDS), IA no diário, nos POPs, no radar e em cada cliente, e Google Agenda, com limites de químicos na equipe e de pedidos à IA. O máximo de empresas com RT por químico é o do CRQ (6) em qualquer plano. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
+          "O plano vendido no site é o **Profissional**, de **R$ 79,90 por mês**, por escritório. A equipe está incluída. Ele traz alertas de vencimento e de comunicação ao CRQ, diário técnico com relatório em PDF, Financeiro com carnê-leão e guia do imposto de renda, radar regulatório, clientes com ficha própria, serviços recorrentes e não recorrentes com etapas opcionais (consultoria, licença, AFE, parecer, FDS), IA no diário, nos POPs, no radar e em cada cliente, e Google Agenda, com limites de químicos na equipe e de pedidos à IA. O máximo de empresas com RT por químico é o que o CRQ permite, em qualquer plano. O cartão do plano, na tela **Assinatura**, mostra os limites do seu escritório. Quem precisa de mais pode pedir o plano **Personalizado**, com limites e valor combinados, pelo e-mail contato@appleads.com.br. Quem cria a conta ganha **7 dias de teste grátis**, sem cartão.",
       },
       { tipo: "tela", imagem: "assinatura", legenda: "Assinatura: o cartão Situação do escritório (situação, teste grátis até ou pago até) e o cartão do plano com o preço e o que está incluído." },
       {
@@ -834,7 +838,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O que fica bloqueado.** Quando o acesso está bloqueado, o menu mostra só duas telas: **Assinatura** e **Perfil e configurações**. Qualquer outro endereço do painel leva você de volta para **Assinatura**. Você não consegue abrir RTs, diário, conformidade, POPs, radar nem financeiro até regularizar.",
+          "**O que fica bloqueado.** Quando o acesso está bloqueado, o menu mostra só duas telas: **Assinatura** e **Perfil e configurações**. Qualquer outro endereço do painel leva você de volta para **Assinatura**. Você não consegue abrir clientes, serviços (RTs inclusas), diário, conformidade, POPs, radar nem financeiro até regularizar.",
       },
       {
         tipo: "atencao",
@@ -856,7 +860,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "exemplo",
         titulo: "Teste que termina no escritório da Mariana",
         texto:
-          "A Mariana Vieira criou a conta há 5 dias: a faixa do alto diz “Teste grátis: faltam 2 dias.” Ela clica em Assinar agora, paga com Pix na Kiwify e volta ao painel. Passados 3 minutos, clica em Já paguei, atualizar e a tela mostra Assinatura ativa e Pago até com a data do mês seguinte. A colega Carla Souza, da equipe, não precisou fazer nada: o plano cobre o escritório todo.",
+          "A Mariana Tavares criou a conta há 5 dias: a faixa do alto diz “Teste grátis: faltam 2 dias.” Ela clica em Assinar agora, paga com Pix na Kiwify e volta ao painel. Passados 3 minutos, clica em Já paguei, atualizar e a tela mostra Assinatura ativa e Pago até com a data do mês seguinte. A colega Carla Souza, da equipe, não precisou fazer nada: o plano cobre o escritório todo.",
       },
       {
         tipo: "texto",
@@ -968,7 +972,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "exemplo",
         titulo: "A Mariana encerra o contrato com a BioLab Análises",
         texto:
-          "A Mariana Vieira precisa entregar à BioLab Análises o histórico do que registrou. Ela exporta o relatório do diário em PDF (no Diário técnico) e, por segurança, também baixa a cópia dos dados em Privacidade e dados. Guarda os dois arquivos. Como continua atendendo a Aqua Pura Ambiental, não pede exclusão da conta: apenas encerra a RT da BioLab no menu RT.",
+          "A Mariana Tavares precisa entregar à BioLab Análises o histórico do que registrou. Ela exporta o relatório do diário em PDF (no Diário técnico) e, por segurança, também baixa a cópia dos dados em Privacidade e dados. Guarda os dois arquivos. Como continua atendendo a Aqua Pura Ambiental, não pede exclusão da conta: apenas encerra a RT da BioLab em Serviços, aba Responsabilidade técnica.",
       },
       {
         tipo: "dica",
@@ -990,7 +994,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         pergunta: "Posso excluir só uma empresa ou um registro do diário?",
         resposta:
-          "Os registros do diário não podem ser apagados. Uma RT pode ser encerrada no menu **RT**, mas ela e o histórico continuam guardados. A exclusão é pedida para a conta toda.",
+          "Os registros do diário não podem ser apagados. Uma RT pode ser encerrada em **Serviços** (menu ⋮ da RT, **Encerrar RT**), mas ela e o histórico continuam guardados. Um cliente sem RT pode ser excluído na tela **Clientes** (menu ⋮, **Excluir cliente**), o que apaga os serviços e os documentos dele. Fora isso, a exclusão é pedida para a conta toda.",
       },
       {
         pergunta: "Cliquei em Pedir exclusão e nada abriu.",

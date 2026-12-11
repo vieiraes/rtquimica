@@ -153,9 +153,11 @@ test("lança honorário ligado à RT, em aberto, com IR retido: aparece na lista
   await expect(card(page, "Em atraso").locator("strong")).toHaveText(reais("0,00"));
 
   const [salvo] = await lancamentos();
-  const { data: rt } = await db.from("technical_responsibilities").select("client_id").eq("id", rtId).single();
+  // O lançamento da RT fica ligado ao serviço da RT (a RT é um dos serviços)
+  const { data: rt } = await db.from("technical_responsibilities").select("client_id, service_id").eq("id", rtId).single();
+  expect(rt!.service_id).toBeTruthy();
   expect(salvo).toMatchObject({
-    kind: "receita", rt_id: rtId, client_id: rt!.client_id, project_id: null, payer_type: "pj", payer_name: ALFA, payer_document: CNPJ_ALFA,
+    kind: "receita", rt_id: rtId, client_id: rt!.client_id, service_id: rt!.service_id, payer_type: "pj", payer_name: ALFA, payer_document: CNPJ_ALFA,
     amount_cents: 150000, withheld_tax_cents: 2250, due_date: vencimento, paid_on: null, user_id: esc.userId,
   });
 });

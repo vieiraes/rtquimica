@@ -10,7 +10,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
     grupo: "financeiro",
     titulo: "Financeiro: honorários e despesas",
     resumo:
-      "Lance o que cada empresa paga pela sua RT (honorários) e os gastos da atividade (despesas). O RTQuímico mostra o que está a receber, o que atrasou e prepara o carnê-leão e o resumo do imposto de renda.",
+      "Lance o que cada cliente paga pelos serviços, a RT inclusa (honorários), e os gastos da atividade (despesas). O RTQuímico mostra o que está a receber, o que atrasou e prepara o carnê-leão e o resumo do imposto de renda.",
     pagina: "financeiro",
     palavras: [
       "honorário",
@@ -45,7 +45,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "tela",
         imagem: "financeiro",
         legenda:
-          "Olhe os quatro cartões no alto (recebido no mês, a receber, em atraso e recebido no ano) e a lista “Honorários por cliente”, com a situação de cada cobrança. Logo abaixo do título da lista, a linha “Recebido no ano” separa o que veio de RT (renda fixa) e de projetos (renda variável).",
+          "Olhe os quatro cartões no alto (recebido no mês, a receber, em atraso e recebido no ano) e a lista “Honorários por cliente” (“RT e os demais serviços, recorrentes ou não, com vencimento e situação”), com a situação de cada cobrança. Logo abaixo do título da lista, a linha “Recebido no ano” separa o que veio de serviços recorrentes (RT inclusa), de serviços não recorrentes e de lançamentos avulsos.",
       },
       {
         tipo: "passos",
@@ -54,10 +54,10 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           "No menu lateral, clique em **Financeiro**.",
           "Na aba **Honorários**, clique no botão azul **Novo honorário** (canto superior direito).",
           "No campo **Cliente**, escolha quem paga. A lista mostra os seus clientes ativos (veja “Clientes”). Se quem paga não está cadastrado, escolha **Outro pagador (sem cadastro)**.",
-          "Em **Referente a**, escolha a que o pagamento se refere: a **RT** do cliente (renda fixa), um **Projeto** dele (renda variável) ou **Outro serviço deste cliente**. O campo já vem com a RT, ou com o projeto em andamento se não houver RT.",
+          "Em **Referente a**, escolha a que o pagamento se refere: a RT do cliente (aparece como “RT <número> (recorrente)”), um dos serviços dele (“<nome> (recorrente)” quando o serviço é recorrente) ou **Outro serviço deste cliente**. O campo já vem com a RT ou, se não houver RT, com um serviço ativo.",
           "Em **Quem paga**, deixe **Empresa (CNPJ)** ou troque para **Pessoa física (CPF)**.",
           "Só no caso de **Outro pagador (sem cadastro)**: preencha **Nome do pagador** (obrigatório) e o **CNPJ** ou **CPF** (opcional).",
-          "Em **Descrição**, escreva o que é (opcional). Se deixar em branco, o sistema grava “Honorários de RT”.",
+          "Em **Descrição**, escreva o que é (opcional). Se deixar em branco, o sistema grava “Honorários de RT” (RT), “Mensalidade: <nome do serviço>” (serviço recorrente), “Serviço: <nome do serviço>” (não recorrente) ou “Serviço avulso”.",
           "Em **Valor (R$)**, digite o valor combinado, no formato brasileiro. Exemplo: 1.800,00.",
           "Em **Vencimento**, escolha a data em que o pagamento deve cair.",
           "Se a empresa paga como **Empresa (CNPJ)** e já descontou imposto de renda na fonte, preencha **IR retido pela empresa (R$)**. Se não retém nada, deixe em branco.",
@@ -69,7 +69,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "tela",
         imagem: "financeiro-novo",
         legenda:
-          "Veja os campos do formulário “Novo honorário”: empresa, quem paga, valor, vencimento, IR retido e a caixa “Já recebi este valor”.",
+          "Veja os campos do formulário “Novo honorário”: cliente, a que se refere, quem paga, valor, vencimento, IR retido e a caixa “Já recebi este valor”.",
       },
       {
         tipo: "tabela",
@@ -77,11 +77,11 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
           ["Cliente", "Quem paga, entre os seus clientes ativos, ou “Outro pagador (sem cadastro)”.", "BioLab Análises"],
-          ["Referente a", "A RT do cliente (renda fixa), um projeto dele (renda variável) ou outro serviço. Com RT, o valor sugerido é o honorário mensal dela; com projeto, o valor combinado.", "RT TRT-2026-0182 (renda fixa)"],
+          ["Referente a", "A RT do cliente, um dos serviços dele (recorrente ou não) ou outro serviço. Com RT, o valor sugerido é o honorário mensal dela; com um serviço, o valor dele (por mês, se for recorrente).", "RT TRT-2026-0182 (recorrente)"],
           ["Quem paga", "“Empresa (CNPJ)” ou “Pessoa física (CPF)”. Ao escolher o cliente, o sistema já marca pelo documento dele (CPF ou CNPJ).", "Empresa (CNPJ)"],
           ["Nome do pagador", "Só aparece em “Outro pagador”. Obrigatório. Quem vai pagar.", "Sítio Boa Água"],
           ["CNPJ ou CPF", "Só aparece em “Outro pagador”. Opcional, mas ajuda no resumo do imposto de renda.", "11.222.333/0001-81"],
-          ["Descrição", "O que está sendo pago. Em branco vira “Honorários de RT”.", "Honorários de RT, dezembro/2026"],
+          ["Descrição", "O que está sendo pago. Em branco vira “Honorários de RT”, “Mensalidade: <serviço>” ou “Serviço: <serviço>”, conforme o **Referente a**.", "Honorários de RT, dezembro/2026"],
           ["Valor (R$)", "Valor bruto, com vírgula nos centavos. Pode usar ponto nos milhares.", "1.800,00"],
           ["Vencimento", "Data prevista do pagamento.", "10/12/2026"],
           ["IR retido pela empresa (R$)", "Só aparece quando quem paga é empresa. Imposto de renda que a empresa descontou na fonte, conforme o informe ou recibo dela. Não pode ser maior que o valor. Opcional.", "27,00"],
@@ -92,13 +92,13 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         tipo: "exemplo",
         titulo: "Honorário mensal da BioLab Análises",
         texto:
-          "A química Mariana Vieira é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Cliente** e deixa a RT em **Referente a**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cair, ela abre o menu ⋮ “Mais detalhes” da linha e clica em **Marcar como recebido**.",
+          "A química Mariana Tavares é RT da BioLab Análises (CNPJ 11.222.333/0001-81) e recebe R$ 1.800,00 por mês. Em dezembro, a empresa vai pagar dia 10 e informou que reteve R$ 27,00 de imposto de renda. Mariana abre **Financeiro**, clica em **Novo honorário**, escolhe **BioLab Análises** em **Cliente** e deixa a RT em **Referente a**, digita **1.800,00** em **Valor (R$)**, escolhe **10/12/2026** em **Vencimento** e **27,00** em **IR retido pela empresa (R$)**. Clica em **Salvar**. Quando o dinheiro cair, ela abre o menu ⋮ “Mais detalhes” da linha e clica em **Marcar como recebido**.",
       },
       {
         tipo: "exemplo",
         titulo: "Laudo pago por pessoa física",
         texto:
-          "Mariana fez um laudo de potabilidade para o Sítio Boa Água, uma pessoa física cadastrada em **Clientes**, e vai receber R$ 2.400,00. Em **Novo honorário**, ela escolhe **Sítio Boa Água** em **Cliente** e o projeto **Água de poço** em **Referente a**; **Quem paga** já vem como **Pessoa física (CPF)**. Em **Descrição**, escreve “Laudo de potabilidade”. Em **Valor (R$)**, digita **2.400,00**. Como é pessoa física, o campo de IR retido não aparece. Esse dinheiro entra no cálculo do carnê-leão do mês em que for recebido.",
+          "Mariana fez um laudo de potabilidade para o Sítio Boa Água, uma pessoa física cadastrada em **Clientes**, e vai receber R$ 2.400,00. Em **Novo honorário**, ela escolhe **Sítio Boa Água** em **Cliente** e o serviço **Água de poço** em **Referente a**; **Quem paga** já vem como **Pessoa física (CPF)**. Em **Descrição**, escreve “Laudo de potabilidade”. Em **Valor (R$)**, digita **2.400,00**. Como é pessoa física, o campo de IR retido não aparece. Esse dinheiro entra no cálculo do carnê-leão do mês em que for recebido.",
       },
       {
         tipo: "passos",
@@ -676,7 +676,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "No menu lateral, grupo **PLATAFORMA**, clique em **Clientes e contas**. A tela tem quatro abas: **Clientes** (abre primeiro), **Contas** (veja o assunto “Gestão de químicos e contas”), **Planos** (veja “Planos e limites”) e **IA** (veja “Gestão da IA”). Na aba **Clientes** ficam quatro cartões (**Clientes**, **Químicos**, **Pausados** e **RTs ativas**) e, abaixo, a lista **Clientes**, com busca e filtros. Cada linha mostra o plano do cliente (por exemplo “Profissional · 3 químicos”).",
+          "No menu lateral, grupo **PLATAFORMA**, clique em **Clientes e contas**. A tela tem cinco abas: **Clientes** (abre primeiro), **Contas** (veja o assunto “Gestão de químicos e contas”), **Planos** (veja “Planos e limites”), **Serviços** (veja “Serviços: o catálogo de tipos de serviço”) e **IA** (veja “Gestão da IA”). Na aba **Clientes** ficam quatro cartões (**Clientes**, **Químicos**, **Pausados** e **RTs ativas**) e, abaixo, a lista **Clientes**, com busca e filtros. Cada linha mostra o plano do cliente (por exemplo “Profissional · 3 químicos”).",
       },
       {
         tipo: "tela",
@@ -924,7 +924,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "Janela “Editar conta”",
         colunas: ["Campo", "O que preencher", "Exemplo"],
         linhas: [
-          ["Nome completo", "Nome da pessoa. Obrigatório, pelo menos 2 letras.", "Mariana Vieira"],
+          ["Nome completo", "Nome da pessoa. Obrigatório, pelo menos 2 letras.", "Mariana Tavares"],
           ["E-mail de login", "O e-mail que passa a ser o login. Não pode já estar em uso por outra conta.", "mariana@exemplo.com.br"],
           ["Celular (WhatsApp, opcional)", "Celular com DDD, do jeito que quiser digitar. Vazio apaga o número.", "(11) 98765-4321"],
         ],
@@ -975,7 +975,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**A regra do CRQ:** cada químico pode ser responsável técnico de até **6 empresas** ao mesmo tempo, contando as RTs ativas e as pendentes de comunicação ao CRQ (duas RTs da mesma empresa contam uma vez). Vale por químico, para todos os planos, e não é um limite de assinatura: num escritório com 3 químicos, cada um pode ser RT de 6 empresas. Quem passa disso vê “O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” O número fica em **Regra do CRQ**, no alto da aba **Planos**, e só muda se o conselho mudar a regra. Clientes e projetos avulsos não têm limite.",
+          "**A regra do CRQ:** cada químico pode ser responsável técnico de um número limitado de empresas ao mesmo tempo, contando as RTs ativas e as pendentes de comunicação ao CRQ (duas RTs da mesma empresa contam uma vez). Vale por químico, para todos os planos, e não é um limite de assinatura: num escritório com 3 químicos, cada um pode ser RT do número que o CRQ permite. Quem passa disso vê “O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.”, com o limite no lugar do N. O número fica em **Regra do CRQ**, no alto da aba **Planos**, e só muda se o conselho mudar a regra. Clientes sem RT e os outros serviços não têm limite.",
       },
     ],
     perguntas: [
@@ -995,9 +995,9 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           "Não. **Desativar acesso** bloqueia o login e a pessoa continua na lista, com o selo “Acesso desativado”. **Excluir conta** também bloqueia o login, mas tira a pessoa das listas (ela passa a aparecer só no filtro **Excluídos**). Nos dois casos os dados ficam guardados e dá para voltar.",
       },
       {
-        pergunta: "Um químico diz que não consegue cadastrar a sétima RT. É erro?",
+        pergunta: "Um químico diz que não consegue cadastrar mais uma RT. É erro?",
         resposta:
-          "Não, é a regra do CRQ: até 6 empresas com RT em vigor por químico, em qualquer plano. Ele precisa encerrar a RT de uma empresa para assumir outra. Um plano maior não muda isso. Clientes e projetos avulsos (licença, AFE, parecer) ele pode cadastrar à vontade.",
+          "Se ele já chegou ao limite configurado em **Regra do CRQ**, não: é a regra do CRQ, por químico, em qualquer plano. Ele precisa encerrar a RT de uma empresa para assumir outra. Um plano maior não muda isso. Clientes e os outros serviços (consultoria, licença, AFE, parecer) ele pode cadastrar à vontade.",
       },
     ],
   },
@@ -1041,7 +1041,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "Os limites dos planos e a regra do CRQ",
         colunas: ["Limite", "O que conta", "O que o químico vê ao chegar no limite"],
         linhas: [
-          ["Empresas com RT em vigor por químico (regra do CRQ, igual em todos os planos)", "As empresas com RT ativa ou pendente de comunicação ao CRQ de cada químico. Duas RTs da mesma empresa contam uma vez; encerradas e vencidas não contam.", "“O CRQ permite ser responsável técnico de até 6 empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” ao cadastrar ou reabrir uma RT. O contador do menu fica, por exemplo, **6/6**."],
+          ["Empresas com RT em vigor por químico (regra do CRQ, igual em todos os planos)", "As empresas com RT ativa ou pendente de comunicação ao CRQ de cada químico. Duas RTs da mesma empresa contam uma vez; encerradas e vencidas não contam.", "“O CRQ permite ser responsável técnico de até N empresas ao mesmo tempo. Encerre uma RT para assumir outra empresa.” (N é o limite configurado) ao cadastrar ou reabrir uma RT. A conta mostrada na janela **Nova RT** e na ficha do serviço de RT fica com os dois números iguais (por exemplo, “6 de 6”)."],
           ["Químicos no escritório", "O titular e quem está na equipe com acesso ativo. Quem foi desativado ou excluído libera a vaga.", "Na tela **Equipe**, o botão **Convidar químico** fica bloqueado e aparece o aviso do limite. Reativar alguém além do limite também é recusado."],
           ["Pedidos à IA por químico no mês", "Os pedidos de **Redigir com IA**, **Explicar com IA** e **Gerar rascunho com IA** de cada químico no mês. Pedido que falha não conta.", "“Você usou todos os pedidos à IA deste mês.”"],
         ],
@@ -1056,8 +1056,8 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
         titulo: "Mudar a regra do CRQ (só se o conselho mudar)",
         passos: [
           "No menu lateral, clique em **Clientes e contas** e depois na aba **Planos**.",
-          "No primeiro painel, **Regra do CRQ**, digite o número em **Empresas com RT em vigor por químico** (de 1 a 99; hoje o CRQ permite 6).",
-          "Clique em **Salvar regra do CRQ**. Aparece “Regra do CRQ salva: até N empresas com RT por químico.” O site, o contador do menu e a trava do cadastro passam a usar o número novo na hora.",
+          "No primeiro painel, **Regra do CRQ**, digite o número em **Empresas com RT em vigor por químico** (de 1 a 99): o número que o CRQ permite hoje.",
+          "Clique em **Salvar regra do CRQ**. Aparece “Regra do CRQ salva: até N empresas com RT por químico.” O site, a conta mostrada na janela **Nova RT** e na ficha da RT e a trava do cadastro passam a usar o número novo na hora.",
         ],
       },
       {
@@ -1097,9 +1097,9 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       },
       {
         tipo: "exemplo",
-        titulo: "Escritório com 4 químicos e 15 empresas cada",
+        titulo: "Escritório com 4 químicos e muitos clientes",
         texto:
-          "A Assessoria Exemplo tem 4 químicos e usa a IA o dia todo para acompanhar os projetos dos clientes. O Profissional não dá conta disso. Você combina um valor mensal com o titular, abre a ficha do cliente e, em **Plano e limites**, escolhe **Personalizado**. Preenche **Químicos no escritório** = 4, marca **Sem limite** em **Pedidos à IA por químico no mês**, marca **Cobrança manual** e salva. O máximo de empresas com RT de cada químico continua o do CRQ (6): esse número não muda por plano. Os nomes e números deste exemplo são fictícios.",
+          "A Assessoria Exemplo tem 4 químicos e usa a IA o dia todo para acompanhar os serviços dos clientes. O Profissional não dá conta disso. Você combina um valor mensal com o titular, abre a ficha do cliente e, em **Plano e limites**, escolhe **Personalizado**. Preenche **Químicos no escritório** = 4, marca **Sem limite** em **Pedidos à IA por químico no mês**, marca **Cobrança manual** e salva. O máximo de empresas com RT de cada químico continua o que o CRQ permite: esse número não muda por plano. Os nomes e números deste exemplo são fictícios.",
       },
       {
         tipo: "texto",

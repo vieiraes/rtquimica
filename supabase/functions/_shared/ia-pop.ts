@@ -1,5 +1,6 @@
 // Operação "pop_adaptar": parte de um modelo da biblioteca e devolve um POP adaptado à empresa, como rascunho.
 // Código puro: a Edge Function busca o modelo e a RT; aqui ficam o prompt, a validação e a montagem do texto.
+import { lerJsonDaIa } from "./ia-json.ts";
 
 export interface RascunhoPop {
   titulo: string;
@@ -46,12 +47,8 @@ const lista = (v: unknown, max = 30) => (Array.isArray(v) ? v.filter((x): x is s
 const texto = (v: unknown, max = 800) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
 export function lerPop(conteudo: string): RascunhoPop | null {
-  let r: Record<string, unknown>;
-  try {
-    r = JSON.parse(conteudo);
-  } catch {
-    return null;
-  }
+  const r = lerJsonDaIa(conteudo);
+  if (!r) return null;
   const pop = {
     titulo: texto(r.titulo, 160), objetivo: texto(r.objetivo), aplicacao: texto(r.aplicacao),
     responsabilidades: lista(r.responsabilidades), materiais: lista(r.materiais), procedimento: lista(r.procedimento, 60),

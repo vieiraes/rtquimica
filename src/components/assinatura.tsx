@@ -9,7 +9,7 @@ const minuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 // O que o plano traz: os limites vêm do plano do escritório (configurados pela gestão), o resto vale para todos
 const incluiNoPlano = (l: MeusLimites) => [
-  "Clientes e projetos sem limite: licença sanitária, AFE, parecer, FDS e o que mais você atender, com etapas e % concluído",
+  "Clientes e serviços sem limite: RT, consultoria, licença sanitária, AFE, parecer, FDS e o que mais você atender, recorrentes ou não",
   `${textoCrq(l.crq_empresas)}, com alertas de vencimento e comunicação ao CRQ`,
   textoLimite("quimicos", l.quimicos),
   "Diário técnico com evidências e relatório em PDF",

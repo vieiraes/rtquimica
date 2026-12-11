@@ -86,7 +86,7 @@ function RegraCrq({ showToast }: { showToast: (m: string) => void }) {
   };
   return (
     <article className="panel">
-      <PanelHeader title="Regra do CRQ" subtitle="Até quantas empresas cada químico pode ser responsável técnico ao mesmo tempo. Vale para todos os planos; clientes e projetos avulsos não contam." />
+      <PanelHeader title="Regra do CRQ" subtitle="Até quantas empresas cada químico pode ser responsável técnico ao mesmo tempo. Vale para todos os planos; clientes e os demais serviços não contam." />
       <div className="config-ia-corpo regra-crq">
         <Field label="Empresas com RT em vigor por químico">
           <input type="number" inputMode="numeric" min={CRQ_FAIXA.min} max={CRQ_FAIXA.max} step={1} value={texto} onChange={(e) => setTexto(e.target.value)} />

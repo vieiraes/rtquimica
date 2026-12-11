@@ -6,6 +6,10 @@ import type { Page } from "../types";
 export const ROTAS: Record<Page, string> = {
   dashboard: "/painel",
   clientes: "/clientes",
+  // Serviços: um menu só. /servicos lista todos e abre a ficha (?id=); a ficha da RT traz a comunicação ao CRQ e a
+  // conformidade. /projetos, /responsabilidades e /conformidade são endereços antigos e abrem Serviços (os dois
+  // últimos já filtrados pela RT).
+  servicos: "/servicos",
   projetos: "/projetos",
   rts: "/responsabilidades",
   alertas: "/alertas",
@@ -104,11 +108,11 @@ export function usePagina(padrao: Page = "dashboard") {
   return { pagina, ir, substituir };
 }
 
-/** Ficha aberta (?id=) em Clientes e Projetos */
+/** Ficha aberta (?id=) em Clientes e Serviços */
 export const idDaUrl = () => new URLSearchParams(window.location.search).get("id");
 
-/** Abre a ficha de um cliente ou projeto (ou volta para a lista): empilha no histórico, como uma página */
-export function abrirFicha(pagina: "clientes" | "projetos", id: string | null) {
+/** Abre a ficha de um cliente ou serviço (ou volta para a lista): empilha no histórico, como uma página */
+export function abrirFicha(pagina: "clientes" | "servicos", id: string | null) {
   const destino = id ? `${ROTAS[pagina]}?id=${encodeURIComponent(id)}` : ROTAS[pagina];
   if (window.location.pathname + window.location.search !== destino) window.history.pushState(null, "", destino);
   window.dispatchEvent(new PopStateEvent("popstate"));

@@ -1,5 +1,6 @@
 // Operação "diario_redigir": a anotação solta da visita vira o registro formal do diário técnico.
 // Código puro (sem Deno): a Edge Function usa e o Vitest testa. O prompt mora aqui, no servidor; o navegador manda só os dados.
+import { lerJsonDaIa } from "./ia-json.ts";
 
 export const CATEGORIAS_DIARIO = ["Visita técnica", "Coleta", "Análise", "Laudo", "Orientação", "Outro"] as const;
 export type CategoriaDiario = (typeof CATEGORIAS_DIARIO)[number];
@@ -55,12 +56,8 @@ export function montarMensagens(e: EntradaDiario, instrucoes?: string | null) {
 
 /** Valida a resposta da IA. Resposta fora do formato conta como falha (a chamada não é cobrada). */
 export function lerResposta(conteudo: string, categoriaPadrao: CategoriaDiario): RascunhoDiario | null {
-  let json: unknown;
-  try {
-    json = JSON.parse(conteudo);
-  } catch {
-    return null;
-  }
+  const json = lerJsonDaIa(conteudo);
+  if (!json) return null;
   const r = json as Record<string, unknown>;
   const texto = typeof r.texto === "string" ? r.texto.trim() : "";
   if (texto.length < 10 || texto.length > 3000) return null;

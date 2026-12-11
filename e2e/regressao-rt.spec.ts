@@ -1,13 +1,14 @@
-// Regressão do fluxo do químico com as responsabilidades técnicas (RT), pela tela: Dashboard de escritório novo,
-// cadastro da RT (campos obrigatórios, CNPJ inválido, datas), a RT na lista, no Dashboard e na busca geral,
-// comunicação ao CRQ pelo menu ⋮ (início e encerramento) e desfazer, encerrar a RT, checklist de Conformidade
-// salvo e refletido na RT e no Dashboard e, no fim, o limite de 6 RTs em vigor do plano tentado pela tela.
+// Regressão do fluxo da responsabilidade técnica (RT), que é um serviço como os outros: Dashboard de escritório novo
+// (sem nada exclusivo da RT), cadastro pelo "Novo serviço" → RT (campos obrigatórios, CNPJ inválido, datas), a RT na
+// lista única de Serviços, no "O que fazer agora" do Dashboard e na busca geral, comunicação ao CRQ pela ficha e pelo
+// menu ⋮ (início e encerramento) e desfazer, encerrar a RT, conformidade salva na ficha da RT e, no fim, a regra do
+// CRQ (6 empresas) mostrada no cadastro e na ficha e a 7ª empresa recusada pela tela.
 // Tudo acontece num escritório descartável (criarEscritorioE2E), apagado no afterAll mesmo se algo falhar.
 // A consulta de CNPJ (BrasilAPI e CNPJ.ws) é simulada aqui: o teste não depende de internet.
 // Editar RT, desfazer encerramento e o status que segue a comunicação estão em rt-edicao.spec.ts.
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { acaoDoMenu, aviso, entrar, novaPagina } from "./ajuda";
+import { aviso, entrar, novaPagina } from "./ajuda";
 import { bancoComo, criarEscritorioE2E, type EscritorioE2E } from "./escritorio-descartavel";
 
 test.describe.configure({ mode: "serial" });
@@ -18,6 +19,8 @@ const empresaB = `E2E RT Beta ${marca}`;
 const CNPJ_A = "11.222.333/0001-81";
 /** CNPJ válido que a consulta (simulada) diz não existir: o nome é digitado à mão */
 const CNPJ_SEM_CADASTRO = "11.444.777/0001-61";
+/** A regra do CRQ conta empresas distintas: cada RT de preenchimento ganha um CNPJ só dela (o banco não confere os dígitos). */
+const cnpjDaVaga = (i: number) => `9${String(Date.now()).slice(-9)}${String(i).padStart(4, "0")}`;
 
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const diasDepois = (dias: number) => new Date(Date.now() + dias * 86_400_000).toLocaleDateString("sv-SE");
@@ -45,24 +48,56 @@ async function simularConsultaCnpj(route: Route) {
   await route.fulfill({ status: 404, headers: cors, contentType: "application/json", body: "{}" });
 }
 
-const linhaRt = (nome: string) => page.locator(".rt-row", { hasText: nome });
+/** A linha da RT na lista de Serviços: o cliente (a empresa) aparece embaixo do título */
+const linhaRt = (nome: string) => page.locator(".pq-linha", { hasText: nome });
 const dialogo = () => page.getByRole("dialog");
 const cartao = (rotulo: string) => page.locator(".stat-card", { hasText: rotulo });
+const fazerAgora = (texto: string) => page.locator(".dash-fazer .dash-link", { hasText: texto });
+const painelCrq = () => page.getByRole("article", { name: "Comunicação ao CRQ" });
+const conformidade = () => page.getByRole("region", { name: "Conformidade" });
 
-async function abrirResponsabilidades() {
-  await page.goto("/responsabilidades");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+async function abrirServicos() {
+  await page.goto("/servicos");
+  await expect(page.getByRole("heading", { level: 1, name: "Serviços" })).toBeVisible();
 }
 
+/** Filtro da lista (Ativos, Concluídos e encerrados...): a RT encerrada sai de "Ativos" */
+async function filtrar(nome: string) {
+  await page.locator(".filter-tabs").getByRole("button", { name: new RegExp(`^${nome}`) }).click();
+}
+
+/** Ação do menu ⋮ da linha da RT. O primeiro clique às vezes só tira o foco do que estava aberto. */
+async function acaoDaRt(nome: string, acao: string) {
+  const item = page.getByRole("menuitem", { name: acao, exact: true });
+  await expect(async () => {
+    if (!(await item.isVisible())) await linhaRt(nome).getByRole("button", { name: /^Mais detalhes: / }).click();
+    await item.click({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
+}
+
+async function abrirFichaRt(nome: string) {
+  await abrirServicos();
+  await linhaRt(nome).locator("button.pq-nome").click();
+  await expect(page).toHaveURL(/\/servicos\?id=/);
+  await expect(painelCrq()).toBeVisible();
+}
+
+/** Nova RT pelo caminho de qualquer serviço: "Novo serviço" → tipo Responsabilidade técnica → formulário da RT */
 async function abrirNovaRt() {
-  await page.locator(".page-heading").getByRole("button", { name: "Nova RT" }).click();
-  await expect(dialogo().getByRole("heading", { name: "Nova RT" })).toBeVisible();
+  await page.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
+  const d = dialogo();
+  await expect(d.getByRole("heading", { name: "Novo serviço" })).toBeVisible();
+  await d.getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Responsabilidade técnica (RT)" });
+  await expect(d.getByRole("combobox", { name: "Cliente" })).toHaveValue("");
+  await expect(d.getByRole("combobox", { name: "Cliente" }).locator("option").first()).toHaveText("Empresa nova (cadastrar pelo CNPJ)");
+  await d.getByRole("button", { name: "Continuar no formulário da RT" }).click();
+  await expect(d.getByRole("heading", { name: "Nova RT" })).toBeVisible();
 }
 
 /** Preenche o formulário com um CNPJ sem cadastro na Receita (nome à mão) */
-async function preencherRtManual(nome: string, inicio = hojeIso(), vigencia = diasDepois(365)) {
+async function preencherRtManual(nome: string, inicio = hojeIso(), vigencia = diasDepois(365), cnpj = CNPJ_SEM_CADASTRO) {
   const d = dialogo();
-  await d.getByLabel("CNPJ").fill(CNPJ_SEM_CADASTRO);
+  await d.getByLabel("CNPJ").fill(cnpj);
   await expect(d.getByText("Não achei esse CNPJ na Receita. Confira os números.")).toBeVisible();
   await d.getByLabel("Nome da empresa").fill(nome);
   await d.getByLabel("Data de início").fill(inicio);
@@ -93,22 +128,26 @@ test.afterAll(async () => {
   }
 });
 
-test("Dashboard do escritório novo mostra 0 de 6 RTs, carteira vazia e nada a comunicar ao CRQ", async () => {
+test("Dashboard do escritório novo é por serviços: nada exclusivo da RT e nada pendente", async () => {
   await expect(page).toHaveURL(/\/painel$/);
-  await expect(cartao("RTs ativas").locator("strong")).toHaveText("0 de 6");
-  await expect(cartao("RTs ativas")).toContainText("Você ainda pode assumir 6 empresas");
-  await expect(cartao("Conformidade média").locator("strong")).toHaveText("—");
-  await expect(page.locator(".donut")).toContainText("0RTs na carteira");
-  await expect(page.getByText("Nenhuma RT em andamento.")).toBeVisible();
-  await expect(page.getByText("Todas as RTs estão comunicadas ao CRQ.")).toBeVisible();
-  await expect(page.locator(".nav-uso")).toHaveText("0/6");
+  await expect(cartao("Clientes ativos").locator("strong")).toHaveText("0");
+  await expect(cartao("Serviços ativos").locator("strong")).toHaveText("0");
+  await expect(cartao("Recorrente por mês").locator("strong")).toHaveText(/R\$\s0,00/);
+  await expect(cartao("Em andamento").locator("strong")).toHaveText(/R\$\s0,00/);
+  await expect(page.getByText("Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.")).toBeVisible();
+  // A RT não tem destaque: sem cartão de empresas com RT, sem contador no menu
+  await expect(page.locator(".stat-card", { hasText: /RT/ })).toHaveCount(0);
+  await expect(page.locator(".nav-uso")).toHaveCount(0);
 });
 
-test("Nova RT sem CNPJ e sem nome não envia; Cancelar fecha o modal sem gravar nada", async () => {
-  await abrirResponsabilidades();
-  await expect(page.getByRole("heading", { name: "Nenhuma RT encontrada" })).toBeVisible();
+test("Serviços é uma lista só, sem aba da RT; Nova RT sem CNPJ e sem nome não envia e Cancelar fecha sem gravar", async () => {
+  await abrirServicos();
+  await expect(page.getByRole("heading", { name: "Nenhum serviço aqui" })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveCount(0);
   await abrirNovaRt();
   const d = dialogo();
+  // A regra do CRQ aparece no cadastro da RT
+  await expect(d.locator(".nova-rt-crq")).toHaveText("Regra do CRQ: você é RT de 0 de 6 empresas ao mesmo tempo.");
   // Datas já vêm preenchidas: hoje e daqui a um ano
   await expect(d.getByLabel("Data de início")).toHaveValue(hojeIso());
   await expect(d.getByLabel("Regional")).toHaveValue("CRQ-IV");
@@ -173,8 +212,8 @@ test("data de início apagada não chega ao banco e não mostra erro técnico", 
   }
 });
 
-test("cadastra a RT pelo CNPJ: a empresa vem da Receita, a RT entra pendente na lista e no banco com o alerta do CRQ", async () => {
-  await abrirResponsabilidades();
+test("cadastra a RT pelo CNPJ: a empresa vem da Receita e a RT entra pendente na lista de Serviços e no banco com o alerta do CRQ", async () => {
+  await abrirServicos();
   await abrirNovaRt();
   const d = dialogo();
   await d.getByLabel("CNPJ").fill("11222333000181");
@@ -191,12 +230,13 @@ test("cadastra a RT pelo CNPJ: a empresa vem da Receita, a RT entra pendente na 
 
   await expect(aviso(page)).toContainText("RT cadastrada. Alerta de comunicação ao CRQ criado.");
   await expect(d).toBeHidden();
+  // Na lista, a RT é uma linha de serviço como as outras: tipo, recorrente, documento e o chip do CRQ
   const linha = linhaRt(empresaA);
-  await expect(linha).toContainText(CNPJ_A);
-  await expect(linha).toContainText("TRT-E2E-001");
-  await expect(linha).toContainText("Pendente");
+  await expect(linha).toContainText("Responsabilidade técnica · recorrente");
+  await expect(linha).toContainText("TRT TRT-E2E-001");
   await expect(linha).toContainText("CRQ: comunicar início");
-  await expect(linha).toContainText("Sem revisão");
+  await expect(linha).toContainText("Pendente");
+  await expect(linha).toContainText("Não informado");
 
   const [rt] = await rtsComNome(empresaA);
   expect(rt).toMatchObject({
@@ -205,6 +245,10 @@ test("cadastra a RT pelo CNPJ: a empresa vem da Receita, a RT entra pendente na 
     company_legal_name: "E2E RT QUIMICA ALFA LTDA", company_city: "CAMPINAS", company_state: "SP",
     notes: "RT criada pelo teste de regressão.", crq_start_communicated_at: null,
   });
+  // A RT ganhou o serviço dela (recorrente), ligado ao cliente criado pelo CNPJ
+  expect(rt.service_id).not.toBeNull();
+  const { data: servico } = await db.from("services").select("recurring, status, client_id").eq("id", rt.service_id).single();
+  expect(servico).toEqual({ recurring: true, status: "active", client_id: rt.client_id });
   const { data: alertas } = await db.from("alerts").select("type, is_read").eq("rt_id", rt.id);
   expect(alertas).toEqual([{ type: "comunicacao_pendente", is_read: false }]);
 
@@ -213,35 +257,50 @@ test("cadastra a RT pelo CNPJ: a empresa vem da Receita, a RT entra pendente na 
   await expect(linhaRt(empresaA)).toContainText("Pendente");
 });
 
-test("o Dashboard mostra a RT nova nos vencimentos, na carteira e na comunicação pendente ao CRQ", async () => {
+test("o Dashboard conta a RT como serviço e põe a comunicação ao CRQ e a vigência no \"O que fazer agora\"", async () => {
   await page.goto("/painel");
-  await expect(page.locator(".renewal-item", { hasText: empresaA })).toContainText(/TRT • faltam (19|20) dias/);
-  await expect(page.locator(".donut")).toContainText("1RT na carteira");
-  await expect(page.locator(".legend > div", { hasText: "Pendentes" })).toContainText("1");
-  await expect(cartao("Vencem em 30 dias").locator("strong")).toHaveText("1");
-  await expect(page.locator(".attention-list")).toContainText(`${empresaA}Comunicar início`);
-  // A RT pendente (falta comunicar ao CRQ) já conta no limite do químico
-  await expect(cartao("RTs ativas").locator("strong")).toHaveText("1 de 6");
+  await expect(cartao("Clientes ativos").locator("strong")).toHaveText("1");
+  await expect(cartao("Clientes ativos")).toContainText("1 com serviço ativo");
+  await expect(cartao("Serviços ativos").locator("strong")).toHaveText("1");
+  await expect(cartao("Serviços ativos")).toContainText("1 recorrente · 0 não recorrentes");
+  await expect(page.locator(".dash-tipos")).toContainText("Responsabilidade técnica");
+
+  const titulo = `Responsabilidade técnica: ${empresaA}`;
+  await expect(fazerAgora("Comunicar o início ao CRQ")).toContainText(titulo);
+  await expect(fazerAgora("Comunicar o início ao CRQ")).toContainText("(até 24 h após o cadastro)");
+  await expect(fazerAgora("vigência termina em")).toContainText(/TRT-E2E-001 · vigência termina em (19|20) dias/);
+  await expect(page.locator(".stat-card", { hasText: /RT/ })).toHaveCount(0);
+
+  // O item abre a ficha do serviço da RT
+  await fazerAgora("Comunicar o início ao CRQ").click();
+  await expect(page).toHaveURL(/\/servicos\?id=/);
+  await expect(painelCrq()).toContainText("Pendente: comunique em até 24 h após o cadastro");
 });
 
-test("a busca geral do topo acha a RT pelo nome e abre a lista já filtrada", async () => {
+test("a busca geral acha a RT no grupo Serviços pelo nome e pelo CNPJ e abre a ficha dela", async () => {
   const busca = page.getByRole("combobox", { name: "Buscar em tudo" });
   await busca.fill(`alfa ${marca}`);
-  const opcao = page.getByRole("option", { name: new RegExp(empresaA) });
-  await expect(opcao).toContainText("TRT TRT-E2E-001 · Pendente");
+  // A empresa aparece também como cliente: aqui vale a opção da RT
+  const opcao = page.getByRole("option", { name: new RegExp(empresaA) }).filter({ hasText: "TRT TRT-E2E-001" });
+  await expect(opcao).toContainText("Responsabilidade técnica · TRT TRT-E2E-001 · Pendente");
   await opcao.click();
-  await expect(page).toHaveURL(/\/responsabilidades\?q=/);
-  await expect(page.getByPlaceholder("Buscar por empresa...")).toHaveValue(empresaA);
-  await expect(page.locator(".rt-row")).toHaveCount(1);
+  await expect(page).toHaveURL(/\/servicos\?id=/);
+  await expect(page.locator(".pq-ficha-topo")).toContainText(empresaA);
+  await expect(painelCrq()).toBeVisible();
   // Por CNPJ só com dígitos também acha
   await busca.fill("11222333");
-  await expect(page.getByRole("option", { name: new RegExp(empresaA) })).toBeVisible();
+  await expect(page.getByRole("option", { name: new RegExp(empresaA) }).filter({ hasText: "TRT TRT-E2E-001" })).toBeVisible();
   await busca.press("Escape");
 });
 
-test("comunicar o início ao CRQ pelo menu ⋮ fecha o alerta, registra no diário e muda o chip da RT", async () => {
-  await abrirResponsabilidades();
-  await acaoDoMenu(page, empresaA, "Comunicação ao CRQ");
+test("a ficha da RT mostra o documento e a regra do CRQ; comunicar o início por ela fecha o alerta e registra no diário", async () => {
+  await abrirFichaRt(empresaA);
+  const resumo = page.locator(".pq-rt-resumo");
+  await expect(resumo).toContainText("TRT TRT-E2E-001");
+  await expect(resumo).toContainText("CRQ-II");
+  await expect(resumo).toContainText("Você é RT de 1 de 6 empresas que o CRQ permite");
+
+  await painelCrq().getByRole("button", { name: "Comunicar início" }).click();
   const d = dialogo();
   await expect(d.getByRole("heading", { name: "Comunicação ao CRQ" })).toBeVisible();
   await expect(d.getByLabel("O que comunicar")).toHaveValue("inicio");
@@ -252,7 +311,8 @@ test("comunicar o início ao CRQ pelo menu ⋮ fecha o alerta, registra no diár
 
   await expect(aviso(page)).toContainText("Comunicação registrada");
   await expect(d).toBeHidden();
-  await expect(linhaRt(empresaA)).toContainText("CRQ: comunicado");
+  await expect(painelCrq()).toContainText("protocolo 2026/E2E-INI");
+  await expect(painelCrq().getByRole("button", { name: "Comunicar início" })).toHaveCount(0);
 
   const [rt] = await rtsComNome(empresaA);
   expect(rt.crq_start_communicated_at).not.toBeNull();
@@ -261,17 +321,19 @@ test("comunicar o início ao CRQ pelo menu ⋮ fecha o alerta, registra no diár
   expect(alertas?.every((a) => a.is_read)).toBe(true);
   const { data: diario } = await db.from("technical_actions").select("description").eq("rt_id", rt.id);
   expect(diario?.map((x) => x.description)).toEqual([expect.stringContaining("Comunicação de início da responsabilidade técnica (TRT TRT-E2E-001) enviada ao CRQ-II, protocolo 2026/E2E-INI")]);
+  // O registro aparece no histórico da ficha
+  await expect(page.locator(".pq-historico")).toContainText("protocolo 2026/E2E-INI");
 
-  await page.reload();
+  await abrirServicos();
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicado");
   await page.goto("/painel");
-  await expect(page.getByText("Todas as RTs estão comunicadas ao CRQ.")).toBeVisible();
+  await expect(fazerAgora("Comunicar o início ao CRQ")).toHaveCount(0);
 });
 
-test("desfazer a comunicação do início pelo menu ⋮ devolve a RT para pendente e reabre o alerta", async () => {
-  await abrirResponsabilidades();
-  await acaoDoMenu(page, empresaA, "Desfazer comunicação do início");
-  await expect(aviso(page)).toContainText("Comunicação desfeita: a RT voltou para a coluna de pendentes.");
+test("desfazer a comunicação do início pelo menu ⋮ da lista devolve a RT para pendente e reabre o alerta", async () => {
+  await abrirServicos();
+  await acaoDaRt(empresaA, "Desfazer comunicação do início");
+  await expect(aviso(page)).toContainText("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar início");
 
   const [rt] = await rtsComNome(empresaA);
@@ -281,7 +343,11 @@ test("desfazer a comunicação do início pelo menu ⋮ devolve a RT para penden
   expect(alertas).toEqual([{ is_read: false }]);
 
   // Sem comunicação feita, o menu não oferece desfazer
-  await page.getByRole("button", { name: `Mais detalhes: ${empresaA}`, exact: true }).click();
+  const comunicar = page.getByRole("menuitem", { name: "Comunicação ao CRQ" });
+  await expect(async () => {
+    if (!(await comunicar.isVisible())) await linhaRt(empresaA).getByRole("button", { name: /^Mais detalhes: / }).click();
+    await expect(comunicar).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
   await expect(page.getByRole("menuitem", { name: "Desfazer comunicação do início" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.reload();
@@ -289,7 +355,7 @@ test("desfazer a comunicação do início pelo menu ⋮ devolve a RT para penden
 });
 
 test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comunicação de encerramento", async () => {
-  await acaoDoMenu(page, empresaA, "Encerrar RT");
+  await acaoDaRt(empresaA, "Encerrar RT");
   const d = dialogo();
   await expect(d.getByRole("heading", { name: "Comunicação ao CRQ" })).toBeVisible();
   await expect(d.getByLabel("O que comunicar")).toHaveValue("encerramento");
@@ -298,6 +364,9 @@ test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comun
   await d.locator("footer").getByRole("button", { name: "Fechar" }).click();
   await expect(d).toBeHidden();
 
+  // Encerrada, ela sai dos ativos e fica em "Concluídos e encerrados"
+  await expect(linhaRt(empresaA)).toHaveCount(0);
+  await filtrar("Concluídos e encerrados");
   const linha = linhaRt(empresaA);
   await expect(linha).toContainText("Cancelada");
   await expect(linha).toContainText("CRQ: comunicar encerramento");
@@ -307,73 +376,84 @@ test("encerrar a RT pelo menu ⋮ cancela a RT, cria o alerta e já abre a comun
   expect(alertas?.filter((a) => !a.is_read).length).toBeGreaterThanOrEqual(1);
 
   // Encerrada: o menu não oferece encerrar de novo nem desfazer o início
-  await page.getByRole("button", { name: `Mais detalhes: ${empresaA}`, exact: true }).click();
+  const comunicar = page.getByRole("menuitem", { name: "Comunicação ao CRQ" });
+  await expect(async () => {
+    if (!(await comunicar.isVisible())) await linha.getByRole("button", { name: /^Mais detalhes: / }).click();
+    await expect(comunicar).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15000 });
   await expect(page.getByRole("menuitem", { name: "Encerrar RT" })).toHaveCount(0);
-  await expect(page.getByRole("menuitem", { name: "Comunicação ao CRQ" })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await page.goto("/painel");
-  await expect(page.getByText("Nenhuma RT em andamento.")).toBeVisible();
-  await expect(page.locator(".attention-list")).toContainText(`${empresaA}Comunicar encerramento`);
+  await expect(cartao("Serviços ativos").locator("strong")).toHaveText("0");
+  await expect(fazerAgora("Comunicar o encerramento ao CRQ")).toContainText(`Responsabilidade técnica: ${empresaA}`);
 });
 
-test("comunicar o encerramento pelo menu ⋮ e desfazer em seguida", async () => {
-  await abrirResponsabilidades();
-  await acaoDoMenu(page, empresaA, "Comunicação ao CRQ");
+test("comunicar o encerramento pela ficha e desfazer pelo menu ⋮ da lista; a RT encerrada não tem conformidade", async () => {
+  await abrirServicos();
+  await filtrar("Concluídos e encerrados");
+  await linhaRt(empresaA).locator("button.pq-nome").click();
+  await expect(painelCrq()).toContainText("Pendente: a RT foi encerrada, comunique a baixa");
+  await expect(conformidade()).toHaveCount(0);
+  await painelCrq().getByRole("button", { name: "Comunicar encerramento" }).click();
   const d = dialogo();
   await expect(d.getByLabel("O que comunicar")).toHaveValue("encerramento");
   await d.getByLabel("Número do protocolo (opcional)").fill("2026/E2E-FIM");
   await d.getByRole("button", { name: "Marcar como comunicada" }).click();
   await expect(aviso(page)).toContainText("Comunicação registrada");
   await expect(d).toBeHidden();
-  await expect(linhaRt(empresaA)).toContainText("CRQ: comunicado");
+  await expect(painelCrq()).toContainText("protocolo 2026/E2E-FIM");
   let [rt] = await rtsComNome(empresaA);
   expect(rt.crq_end_communicated_at).not.toBeNull();
   expect(rt.crq_end_protocol).toBe("2026/E2E-FIM");
 
-  await acaoDoMenu(page, empresaA, "Desfazer comunicação do encerramento");
+  await abrirServicos();
+  await filtrar("Concluídos e encerrados");
+  await expect(linhaRt(empresaA)).toContainText("CRQ: comunicado");
+  await acaoDaRt(empresaA, "Desfazer comunicação do encerramento");
   await expect(aviso(page)).toContainText("Comunicação desfeita");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar encerramento");
   [rt] = await rtsComNome(empresaA);
   expect(rt.crq_end_communicated_at).toBeNull();
   expect(rt.crq_end_protocol).toBeNull();
   await page.reload();
+  await filtrar("Concluídos e encerrados");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar encerramento");
 });
 
-test("Conformidade: marcar e desmarcar itens, acrescentar item próprio e salvar; o % persiste e vai para a RT e o Dashboard", async () => {
+test("Conformidade na ficha da RT: marcar e desmarcar itens, acrescentar item próprio e salvar; o % persiste", async () => {
   const { error } = await db.from("technical_responsibilities").insert({
     tenant_id: esc.tenantId, user_id: esc.userId, company_name: empresaB, company_cnpj: CNPJ_SEM_CADASTRO,
     document_type: "ART", document_number: "ART-E2E-002", start_date: hojeIso(), end_date: diasDepois(200), status: "pending", crq_region: "CRQ-IV",
   });
   expect(error).toBeNull();
 
-  await page.goto("/conformidade");
-  const empresa = page.getByRole("combobox", { name: "Empresa" });
-  // A RT encerrada não entra na revisão
-  await expect(empresa).toContainText(empresaB);
-  await expect(empresa.locator("option", { hasText: empresaA })).toHaveCount(0);
-  await expect(page.getByText("Esta empresa ainda não tem revisão salva.")).toBeVisible();
-  await expect(page.getByText("0 de 6 em dia")).toBeVisible();
+  await abrirFichaRt(empresaB);
+  const c = conformidade();
+  // Na ficha não há escolha de empresa: a revisão é desta RT
+  await expect(c).toContainText(`Revisão das exigências da ${empresaB}`);
+  await expect(c.getByRole("combobox", { name: "Empresa" })).toHaveCount(0);
+  await expect(c.getByText("Esta empresa ainda não tem revisão salva.")).toBeVisible();
+  await expect(c.getByText("0 de 6 em dia")).toBeVisible();
 
-  const item = (nome: string) => page.locator(".checklist-list label", { hasText: nome });
+  const item = (nome: string) => c.locator(".checklist-list label", { hasText: nome });
   await item("Documento de RT (TRT, ART ou CRT) vigente e assinado").click();
   await item("Comunicação ao CRQ protocolada").click();
   await item("FISPQs dos produtos disponíveis para a equipe").click();
-  await expect(page.getByText("3 de 6 em dia")).toBeVisible();
-  await expect(page.locator(".score-ring")).toContainText("50%");
+  await expect(c.getByText("3 de 6 em dia")).toBeVisible();
+  await expect(c.locator(".score-ring")).toContainText("50%");
   await expect(item("Comunicação ao CRQ protocolada")).toHaveClass(/done/);
 
   await item("Comunicação ao CRQ protocolada").click();
   await expect(item("Comunicação ao CRQ protocolada")).not.toHaveClass(/done/);
-  await expect(page.getByText("2 de 6 em dia")).toBeVisible();
-  await expect(page.locator(".score-ring")).toContainText("33%");
+  await expect(c.getByText("2 de 6 em dia")).toBeVisible();
+  await expect(c.locator(".score-ring")).toContainText("33%");
 
-  await page.getByRole("textbox", { name: "Novo item" }).fill("Licença da CETESB E2E");
-  await page.getByRole("button", { name: "Acrescentar" }).click();
+  await c.getByRole("textbox", { name: "Novo item" }).fill("Licença da CETESB E2E");
+  await c.getByRole("button", { name: "Acrescentar" }).click();
   await expect(item("Licença da CETESB E2E")).toContainText("item seu");
-  await expect(page.getByText("2 de 7 em dia")).toBeVisible();
-  await page.getByRole("button", { name: "Salvar revisão" }).click();
+  await expect(c.getByText("2 de 7 em dia")).toBeVisible();
+  await c.getByRole("button", { name: "Salvar revisão" }).click();
   await expect(aviso(page)).toContainText(`Revisão da ${empresaB} salva: 29% conforme.`);
 
   const [rtB] = await rtsComNome(empresaB);
@@ -383,62 +463,61 @@ test("Conformidade: marcar e desmarcar itens, acrescentar item próprio e salvar
   expect(checklist?.items).toContainEqual({ name: "Licença da CETESB E2E", done: false, proprio: true });
 
   await page.reload();
-  await expect(page.getByText("2 de 7 em dia")).toBeVisible();
-  await expect(page.locator(".score-ring")).toContainText("29%");
-  await expect(page.getByText(`Última revisão salva em ${new Date().toLocaleDateString("pt-BR")}.`)).toBeVisible();
+  await expect(c.getByText("2 de 7 em dia")).toBeVisible();
+  await expect(c.locator(".score-ring")).toContainText("29%");
+  await expect(c.getByText(`Última revisão salva em ${new Date().toLocaleDateString("pt-BR")}.`)).toBeVisible();
   await expect(item("Documento de RT (TRT, ART ou CRT) vigente e assinado")).toHaveClass(/done/);
   await expect(item("Comunicação ao CRQ protocolada")).not.toHaveClass(/done/);
-
-  await abrirResponsabilidades();
-  await expect(linhaRt(empresaB).locator(".compliance-cell")).toContainText("29%");
-  await page.goto("/painel");
-  await expect(cartao("Conformidade média").locator("strong")).toHaveText("29%");
-  await expect(cartao("Conformidade média")).toContainText("Todas as RTs revisadas");
 });
 
 test("Conformidade com tudo marcado salva 100% como conforme", async () => {
-  await page.goto("/conformidade");
+  const c = conformidade();
   // Espera a revisão salva carregar antes de marcar o que falta
-  await expect(page.getByText("2 de 7 em dia")).toBeVisible();
-  const pendentes = page.locator(".checklist-list label:not(.done)");
+  await expect(c.getByText("2 de 7 em dia")).toBeVisible();
+  const pendentes = c.locator(".checklist-list label:not(.done)");
   for (let i = 0; i < 10 && (await pendentes.count()) > 0; i++) await pendentes.first().click();
-  await expect(page.getByText("7 de 7 em dia")).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tudo em dia" })).toBeVisible();
-  await page.getByRole("button", { name: "Salvar revisão" }).click();
+  await expect(c.getByText("7 de 7 em dia")).toBeVisible();
+  await expect(c.getByRole("heading", { name: "Tudo em dia" })).toBeVisible();
+  await c.getByRole("button", { name: "Salvar revisão" }).click();
   await expect(aviso(page)).toContainText(`Revisão da ${empresaB} salva: 100% conforme.`);
   const [rtB] = await rtsComNome(empresaB);
   const { data } = await db.from("checklists").select("progress, status").eq("rt_id", rtB.id).single();
   expect(data).toEqual({ progress: 100, status: "conforme" });
 });
 
-test("com 6 RTs ativas o Dashboard e o menu avisam que o limite do plano foi atingido", async () => {
+test("com 6 empresas com RT, o cadastro e a ficha da RT mostram o limite do CRQ; o Dashboard não", async () => {
   // Completa as vagas: as RTs ativas ou pendentes que sobraram dos testes anteriores também contam no limite
-  const { count: emVigor } = await db.from("technical_responsibilities").select("id", { count: "exact", head: true })
+  // O CRQ conta empresas distintas (RTs da mesma empresa ocupam uma vaga só)
+  const { data: emVigor } = await db.from("technical_responsibilities").select("client_id")
     .eq("user_id", esc.userId).in("status", ["active", "pending"]);
-  const ativas = Array.from({ length: 6 - (emVigor ?? 0) }, (_, i) => ({
-    tenant_id: esc.tenantId, user_id: esc.userId, company_name: `E2E RT Ativa ${i + 1} ${marca}`, company_cnpj: CNPJ_SEM_CADASTRO,
+  const ativas = Array.from({ length: Math.max(0, 6 - new Set((emVigor ?? []).map((r) => r.client_id)).size) }, (_, i) => ({
+    tenant_id: esc.tenantId, user_id: esc.userId, company_name: `E2E RT Ativa ${i + 1} ${marca}`, company_cnpj: cnpjDaVaga(i),
     document_type: "TRT", start_date: hojeIso(), end_date: diasDepois(300), status: "active", crq_region: "CRQ-IV",
   }));
   const { error } = await db.from("technical_responsibilities").insert(ativas);
   expect(error).toBeNull();
 
+  await abrirFichaRt(empresaB);
+  await expect(page.locator(".pq-rt-resumo")).toContainText("Você é RT de 6 de 6 empresas que o CRQ permite");
+
   await page.goto("/painel");
-  await expect(cartao("RTs ativas").locator("strong")).toHaveText("6 de 6");
-  await expect(cartao("RTs ativas")).toContainText("Limite do plano atingido");
-  await expect(page.locator(".legend > div", { hasText: "Vagas livres" })).toContainText("0");
-  await expect(page.locator(".nav-uso")).toHaveText("6/6");
+  await expect(cartao("Serviços ativos").locator("strong")).toHaveText("6");
+  await expect(page.locator(".stat-card", { hasText: /RT|CRQ/ })).toHaveCount(0);
+  await expect(page.locator(".nav-uso")).toHaveCount(0);
 });
 
-test("com 6 RTs ativas, a 7ª RT cadastrada pela tela é recusada com mensagem amigável", async () => {
-  // Regressão: a tela cadastra a RT como "pending" e o limite do plano conta pendentes e ativas (gatilho
-  // enforce_active_rt_limit, migration 20261208090000); antes só as ativas contavam e a 7ª entrava sem aviso.
+test("com 6 empresas com RT, a 7ª RT cadastrada pela tela é recusada com mensagem amigável", async () => {
+  // Regressão: a tela cadastra a RT como "pending" e a regra do CRQ conta as empresas com RT ativa ou pendente
+  // (gatilho rt_crq_limit); antes só as ativas contavam e a 7ª entrava sem aviso.
   const setima = `E2E RT Sétima ${marca}`;
   try {
-    await abrirResponsabilidades();
+    await abrirServicos();
     await abrirNovaRt();
-    await preencherRtManual(setima);
+    await expect(dialogo().locator(".nova-rt-crq")).toHaveText("Regra do CRQ: você é RT de 6 de 6 empresas ao mesmo tempo.");
+    // CNPJ válido de outra empresa: com o mesmo CNPJ de uma RT em vigor, o CRQ contaria a mesma empresa e deixaria passar
+    await preencherRtManual(setima, hojeIso(), diasDepois(365), "98.765.432/0001-98");
     await dialogo().getByRole("button", { name: "Cadastrar RT" }).click();
-    await expect(aviso(page)).toContainText(/limite de 6/i);
+    await expect(aviso(page)).toContainText("O CRQ permite ser responsável técnico de até 6 empresas");
     await expect(aviso(page)).not.toContainText("RT cadastrada");
     await expect(dialogo()).toBeVisible();
     expect(await rtsComNome(setima)).toHaveLength(0);

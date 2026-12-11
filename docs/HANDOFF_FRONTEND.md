@@ -56,7 +56,7 @@ Regras de visibilidade no front:
 - O **Portal da empresa** é a visão padrão de `tenant_external_client`.
 - Se houver impersonação de tenant para suporte, deve existir estado visual de "modo suporte" + log de auditoria.
 
-**Persona primária (design-for):** *Mariana Vieira, Química Industrial, CRQ-IV (SP)* — atende ~4–6 empresas, foco em não perder prazos e manter registros.
+**Persona primária (design-for):** *Mariana Tavares, Química Industrial, CRQ-IV (SP)* — atende ~4–6 empresas, foco em não perder prazos e manter registros.
 
 ---
 

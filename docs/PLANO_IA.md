@@ -2,7 +2,7 @@
 
 > Atualizado em 25/10/2026. **Implementado:** a base (`supabase/functions/ia`, `ai_config`, `ai_usage_log`, `reservar_uso_ia`, mock local) e os itens 1 (diário assistido), 2 (radar explicado, ainda sem DOU) e 3 (POP a partir do modelo) da seção 4. Faltam o 4 (comunicação ao CRQ) e o 5 (comprovante por foto, que precisa de OCR).
 >
-> **Atualização de 10/12/2026:** a IA ganhou duas operações novas, `cliente_conversar` (IA do cliente) e `carteira_conversar` (IA da carteira), com conversa salva em `ai_messages` e contexto montado no servidor (`supabase/functions/_shared/ia-cliente.ts`, migration `20261210090300_ia_cliente.sql`). Ver `docs/PLANO_PORTAL_DO_QUIMICO.md` §6 e RN-020 em `docs/VISAO_DE_PRODUTO.md`. O limite de pedidos à IA agora é por plano e por químico no mês (`plan_limits.ai_calls_month`), conforme RN-012.
+> **Atualização de 10/12/2026:** a IA ganhou duas operações novas, `cliente_conversar` (IA do cliente) e `carteira_conversar` (IA da carteira), com conversa salva em `ai_messages` e contexto montado no servidor (`supabase/functions/_shared/ia-cliente.ts`, migration `20261210090300_ia_cliente.sql`). Ver `docs/PLANO_PORTAL_DO_QUIMICO.md` §6 e RN-020 em `docs/VISAO_DE_PRODUTO.md`. O limite de pedidos à IA agora é por plano e por químico no mês (`plan_limits.ai_calls_month`), conforme RN-012. A leitura da resposta da IA é tolerante (`supabase/functions/_shared/ia-json.ts`): aceita quebra de linha crua dentro do texto, cercas de código e frase antes ou depois do JSON, e, na conversa, texto puro sem JSON vale como resposta; quando ainda assim não dá para ler, a função registra no log só o começo da resposta.
 
 ## 1. De onde vem o padrão: Chef Suite
 

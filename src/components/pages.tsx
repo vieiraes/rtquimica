@@ -1,15 +1,14 @@
-import { Activity, AlertTriangle, Bell, CalendarClock, Camera, Check, CheckCircle2, ClipboardCheck, FileText, MessageSquareText, Paperclip, Plus, Search, Send, ShieldCheck } from "lucide-react";
-import { CRQ_EMPRESAS_PADRAO } from "../../supabase/functions/_shared/planos";
+import { Activity, AlertTriangle, Bell, Briefcase, Building2, CalendarClock, Camera, Check, CheckCircle2, ClipboardCheck, FileText, Hourglass, MessageSquareText, Paperclip, Plus, Repeat, Search, Send, ShieldCheck } from "lucide-react";
 import { abrirFicha } from "../lib/rotas";
-import { etapaTravada, etapasComPrazo, nomeCliente, progresso, resumoRenda } from "../lib/portal";
+import { nomeCliente, pendencias, resumoServicos, rtEmVigor } from "../lib/portal";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { Avatar, Empty, Field, MenuAcoes, PanelHeader } from "./primitives";
+import { Avatar, Empty, Field, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
 import { termoDaUrl } from "../lib/rotas";
-import { MONTHS_PT, daysUntil, parseBrDate } from "../lib/format";
 import { checklistItems } from "../data/mock";
-import { diasSemComunicar, ETAPAS_CRQ, etapaCrq, transicaoCrq, type EtapaCrq, type TipoComunicacao } from "../lib/comunicacao-crq";
-import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
+import { etapaCrq } from "../lib/comunicacao-crq";
+import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction, TipoServico } from "../types";
+export type { AcoesRt } from "../lib/acoes-rt";
 import { formatarCelular } from "../../supabase/functions/_shared/celular";
 
 const reais = (centavos: number) => (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -47,65 +46,40 @@ function useResumoFinanceiro() {
   return resumo;
 }
 
-/** Só informação: as ações ficam em cada menu (RT, Diário, Financeiro...). */
-export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = CRQ_EMPRESAS_PADRAO, projetos = [], clientes = [] }: { rts: RT[]; alerts: Alert[]; actions: TechnicalAction[]; minhasAtivas?: number; limiteRts?: number | null; projetos?: Projeto[]; clientes?: Cliente[] }) {
+/** Só informação, por serviços (a RT é um deles): as ações ficam nas fichas, no Diário e no Financeiro. */
+export function Dashboard({ rts, actions, projetos = [], clientes = [], tipos = [] }: { rts: RT[]; actions: TechnicalAction[]; projetos?: Projeto[]; clientes?: Cliente[]; tipos?: TipoServico[] }) {
   const financeiro = useResumoFinanceiro();
-  const renda = resumoRenda(rts, projetos);
-  const clientePorId = new Map(clientes.map((c) => [c.id, c]));
-  const travados = projetos.filter((p) => p.status === "active" && etapaTravada(p));
-  const prazos = etapasComPrazo(projetos, 7).slice(0, 5);
-  const contar = (status: RT["status"]) => rts.filter((rt) => rt.status === status).length;
-  const active = contar("Ativa");
-  const pending = contar("Pendente");
-  const expired = contar("Vencida");
-  // Regra do CRQ, por químico: conta as empresas com RT em vigor de quem está logado
-  const minhas = minhasAtivas ?? active;
-  const vagas = limiteRts === null ? null : Math.max(0, limiteRts - minhas);
-  const vigentes = rts.filter((rt) => rt.status === "Ativa" || rt.status === "Pendente");
-  const expiringSoon = vigentes.filter((rt) => {
-    const days = daysUntil(rt.vigencia);
-    return days !== null && days >= 0 && days <= 30;
-  }).length;
-  const revisadas = vigentes.filter((rt) => rt.progresso !== null);
-  const semRevisao = vigentes.length - revisadas.length;
-  const avgCompliance = revisadas.length
-    ? Math.round(revisadas.reduce((sum, rt) => sum + (rt.progresso ?? 0), 0) / revisadas.length)
-    : null;
-  const pendentes = alerts.filter((a) => !a.read);
-  const semCrq = rts.filter((rt) => etapaCrq(rt) === "comunicar-inicio" || etapaCrq(rt) === "comunicar-encerramento");
-  const priorityAlerts = pendentes.filter((a) => a.level === "danger").length;
-  const upcomingRenewals = vigentes
-    .map((rt) => ({ rt, days: daysUntil(rt.vigencia) }))
-    .sort((a, b) => {
-      if (a.days === null) return 1;
-      if (b.days === null) return -1;
-      return a.days - b.days;
-    })
-    .slice(0, 5);
+  const resumo = resumoServicos(rts, projetos);
+  const fazer = pendencias({ rts, projetos, clientes });
+  const rtsEmVigor = rts.filter(rtEmVigor);
+  const ativos = projetos.filter((p) => p.status === "active");
+  const recorrentes = rtsEmVigor.length + ativos.filter((p) => p.recorrente).length;
+  const naoRecorrentes = ativos.filter((p) => !p.recorrente).length;
+  const clientesAtivos = clientes.filter((c) => c.ativo);
+  const comServico = new Set([...rtsEmVigor.map((rt) => rt.clienteId), ...ativos.map((p) => p.clienteId)].filter(Boolean) as string[]);
+  const semValor = resumo.rtsSemHonorario + ativos.filter((p) => p.recorrente && p.valor == null).length;
 
-  // Diário: registros recentes e RTs ativas sem nenhum registro nos últimos 30 dias
+  // Serviços ativos por tipo (a RT conta pelas RTs em vigor)
+  const porTipo = tipos
+    .map((t) => ({ tipo: t, n: t.ehRt ? rtsEmVigor.length : ativos.filter((p) => p.servicoId === t.id).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.tipo.nome.localeCompare(b.tipo.nome, "pt-BR"));
+  const maior = Math.max(1, ...porTipo.map((x) => x.n));
+
+  // Diário: registros recentes e clientes com serviço ativo sem registro nos últimos 30 dias
   const limite30 = Date.now() - 30 * 86_400_000;
   const recentes = actions.filter((a) => a.dataIso && new Date(a.dataIso).getTime() >= limite30);
-  const comRegistro = new Set(recentes.map((a) => String(a.rtId ?? a.company)));
-  const semRegistro = vigentes.filter((rt) => !comRegistro.has(String(rt.id)) && !comRegistro.has(rt.empresa));
+  const comRegistro = new Set(recentes.map((a) => a.clienteId).filter(Boolean));
+  const semRegistro = clientes.filter((c) => comServico.has(c.id) && !comRegistro.has(c.id));
   const ultimo = [...actions].sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? ""))[0];
 
-  // Fatias reais do gráfico: ativas, pendentes, vencidas e vagas livres
-  const fatias = [[active, "var(--green)"], [pending, "var(--amber)"], [expired, "var(--red)"], [vagas ?? 0, "#dce5eb"]] as const; // sem limite: sem fatia de vagas
-  const total = fatias.reduce((s, [n]) => s + n, 0) || 1;
-  let acumulado = 0;
-  const gradiente = fatias.map(([n, cor]) => {
-    const de = (acumulado / total) * 100;
-    acumulado += n;
-    return `${cor} ${de}% ${(acumulado / total) * 100}%`;
-  }).join(", ");
-
   const stats = [
-    { label: "Empresas com RT", value: limiteRts === null ? `${minhas}` : `${minhas} de ${limiteRts}`, detail: vagas === null ? "Sem limite configurado" : vagas ? `O CRQ ainda permite mais ${vagas} ${vagas === 1 ? "empresa" : "empresas"}` : "Limite do CRQ atingido", icon: ShieldCheck, tone: "blue" },
-    { label: "Vencem em 30 dias", value: expiringSoon, detail: expired ? `${expired} ${expired === 1 ? "já vencida" : "já vencidas"}` : "Nenhuma vencida", icon: CalendarClock, tone: "amber" },
-    { label: "Alertas pendentes", value: pendentes.length, detail: priorityAlerts ? `${priorityAlerts} ${priorityAlerts === 1 ? "urgente" : "urgentes"}` : "Nada urgente", icon: Bell, tone: "red" },
-    { label: "Conformidade média", value: avgCompliance === null ? "—" : `${avgCompliance}%`, detail: avgCompliance === null ? "Nenhuma RT revisada ainda" : semRevisao ? `${semRevisao} ${semRevisao === 1 ? "RT sem revisão" : "RTs sem revisão"}` : "Todas as RTs revisadas", icon: ClipboardCheck, tone: "green" },
+    { label: "Clientes ativos", value: clientesAtivos.length, detail: `${comServico.size} com serviço ativo`, icon: Building2, tone: "blue" },
+    { label: "Serviços ativos", value: recorrentes + naoRecorrentes, detail: `${recorrentes} ${recorrentes === 1 ? "recorrente" : "recorrentes"} · ${naoRecorrentes} ${naoRecorrentes === 1 ? "não recorrente" : "não recorrentes"}`, icon: Briefcase, tone: "green" },
+    { label: "Recorrente por mês", value: reais(resumo.recorrenteMensal), detail: semValor ? `${semValor} ${semValor === 1 ? "serviço" : "serviços"} sem valor informado` : `${recorrentes} ${recorrentes === 1 ? "serviço recorrente" : "serviços recorrentes"}`, icon: Repeat, tone: "blue" },
+    { label: "Em andamento", value: reais(resumo.emAndamento), detail: [`${resumo.andamentoAtivos} ${resumo.andamentoAtivos === 1 ? "serviço não recorrente" : "serviços não recorrentes"}`, resumo.travados ? `${resumo.travados} ${resumo.travados === 1 ? "travado" : "travados"}` : null, resumo.atrasados ? `${resumo.atrasados} ${resumo.atrasados === 1 ? "atrasado" : "atrasados"}` : null].filter(Boolean).join(" · "), icon: Hourglass, tone: "amber" },
   ];
+  const ICONE = { travado: AlertTriangle, crq: Send, etapa: CalendarClock, prazo: CalendarClock, termino: CalendarClock } as const;
   return (
     <>
       <section className="stat-grid">
@@ -114,69 +88,31 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = CRQ_
           return <article className="stat-card" key={stat.label}><div className={`stat-icon ${stat.tone}`}><Icon size={21} /></div><span>{stat.label}</span><strong>{stat.value}</strong><small>{stat.detail}</small></article>;
         })}
       </section>
-      <section className="renda-grid" aria-label="Renda fixa e variável">
-        <article className="panel renda-card fixa">
-          <span>Renda fixa por mês</span>
-          <strong>{reais(renda.fixaMensal)}</strong>
-          <small>{rts.filter((rt) => rt.status === "Ativa").length} {rts.filter((rt) => rt.status === "Ativa").length === 1 ? "RT ativa" : "RTs ativas"}{renda.rtsSemHonorario ? ` · ${renda.rtsSemHonorario} sem honorário informado` : ""}</small>
-        </article>
-        <article className="panel renda-card variavel">
-          <span>Renda variável em andamento</span>
-          <strong>{reais(renda.variavelEmAndamento)}</strong>
-          <small>{renda.projetosAtivos} {renda.projetosAtivos === 1 ? "projeto em andamento" : "projetos em andamento"}{renda.travados ? ` · ${renda.travados} ${renda.travados === 1 ? "travado" : "travados"}` : ""}{renda.atrasados ? ` · ${renda.atrasados} ${renda.atrasados === 1 ? "atrasado" : "atrasados"}` : ""}</small>
-        </article>
-      </section>
       <section className="dashboard-grid">
-        <article className="panel attention-panel">
-          <PanelHeader title="Projetos travados" subtitle="Onde parou e por quê" />
+        <article className="panel attention-panel dash-fazer">
+          <PanelHeader title="O que fazer agora" subtitle="Travados, comunicação ao CRQ, prazos da semana e o que termina em 30 dias" />
           <div className="attention-list">
-            {travados.length === 0 && <p className="dash-vazio">Nenhum projeto travado.</p>}
-            {travados.slice(0, 4).map((p) => {
-              const etapa = etapaTravada(p)!;
-              return <button type="button" className="dash-link" key={p.id} onClick={() => abrirFicha("projetos", p.id)}><span className="alert-symbol danger"><AlertTriangle size={17} /></span><span><b>{p.titulo}</b><small>{etapa.nome}: {etapa.motivoTrava}</small></span></button>;
-            })}
-          </div>
-        </article>
-        <article className="panel">
-          <PanelHeader title="Etapas desta semana" subtitle="Prazos até 7 dias, e os vencidos" />
-          <div className="attention-list">
-            {prazos.length === 0 && <p className="dash-vazio">Nenhuma etapa com prazo nesta semana.</p>}
-            {prazos.map(({ projeto, etapa, dias }) => (
-              <button type="button" className="dash-link" key={etapa.id} onClick={() => abrirFicha("projetos", projeto.id)}>
-                <span className={`alert-symbol ${dias < 0 ? "danger" : "warning"}`}><CalendarClock size={17} /></span>
-                <span><b>{etapa.nome}</b><small>{nomeCliente(clientePorId.get(projeto.clienteId))} · {dias < 0 ? `venceu há ${-dias} ${dias === -1 ? "dia" : "dias"}` : dias === 0 ? "vence hoje" : `faltam ${dias} ${dias === 1 ? "dia" : "dias"}`} · {progresso(projeto.etapas)}% do projeto</small></span>
-              </button>
-            ))}
-          </div>
-        </article>
-        <article className="panel span-two">
-          <PanelHeader title="Panorama das RTs" subtitle="Situação atual da sua carteira" />
-          <div className="overview-chart">
-            <div className="donut" style={{ background: `conic-gradient(${gradiente})` }}><div><b>{active + pending + expired}</b><span>{active + pending + expired === 1 ? "RT na carteira" : "RTs na carteira"}</span></div></div>
-            <div className="legend">
-              <div><i className="dot active" /><span>Ativas</span><b>{active}</b></div>
-              <div><i className="dot pending" /><span>Pendentes</span><b>{pending}</b></div>
-              <div><i className="dot expired" /><span>Vencidas</span><b>{expired}</b></div>
-              {vagas !== null && <div><i className="dot available" /><span>Vagas livres</span><b>{vagas}</b></div>}
-            </div>
-          </div>
-        </article>
-        <article className="panel">
-          <PanelHeader title="Próximos vencimentos" subtitle="RTs ativas e pendentes" />
-          <div className="renewal-list">
-            {upcomingRenewals.length === 0 && <p className="dash-vazio">Nenhuma RT em andamento.</p>}
-            {upcomingRenewals.map(({ rt, days }) => {
-              const date = parseBrDate(rt.vigencia);
-              const monthLabel = date ? MONTHS_PT[date.getMonth()] : "--";
-              const isUrgent = days !== null && days <= 30;
+            {fazer.length === 0 && <p className="dash-vazio">Nada pendente: nenhum serviço travado, prazo nesta semana ou comunicação ao CRQ.</p>}
+            {fazer.slice(0, 8).map((item) => {
+              const Icon = ICONE[item.tipo];
               return (
-                <div className="renewal-item" key={rt.id}>
-                  <div className={`date-block ${isUrgent ? "urgent" : ""}`}><b>{rt.vigencia.slice(0, 2)}</b><span>{monthLabel}</span></div>
-                  <div><b>{rt.empresa}</b><span>{rt.documento} • {days === null ? rt.vigencia : days < 0 ? `venceu há ${-days} dias` : days === 0 ? "vence hoje" : `faltam ${days} dias`}</span></div>
-                </div>
+                <button type="button" className="dash-link" key={item.chave} disabled={!item.servicoId} onClick={() => item.servicoId && abrirFicha("servicos", item.servicoId)}>
+                  <span className={`alert-symbol ${item.urgente ? "danger" : "warning"}`}><Icon size={17} /></span>
+                  <span><b>{item.titulo}</b><small>{item.detalhe}</small></span>
+                </button>
               );
             })}
+            {fazer.length > 8 && <p className="dash-vazio">E mais {fazer.length - 8} {fazer.length - 8 === 1 ? "item" : "itens"}: veja em Serviços.</p>}
           </div>
+        </article>
+        <article className="panel">
+          <PanelHeader title="Serviços por tipo" subtitle="Ativos agora" />
+          <ul className="dash-tipos">
+            {porTipo.length === 0 && <li className="dash-vazio">Nenhum serviço ativo.</li>}
+            {porTipo.map(({ tipo, n }) => (
+              <li key={tipo.id}><span>{tipo.nome}</span><b>{n}</b><i style={{ width: `${Math.round((n / maior) * 100)}%` }} /></li>
+            ))}
+          </ul>
         </article>
         <article className="panel">
           <PanelHeader title="Honorários" subtitle={`${new Date().toLocaleDateString("pt-BR", { month: "long" })} de ${new Date().getFullYear()}`} />
@@ -192,158 +128,17 @@ export function Dashboard({ rts, alerts, actions, minhasAtivas, limiteRts = CRQ_
           <dl className="dash-numeros">
             <div><dt>Registros</dt><dd>{recentes.length}</dd></div>
             <div><dt>Último registro</dt><dd>{ultimo ? `${ultimo.company} · ${ultimo.dataIso ? new Date(ultimo.dataIso).toLocaleDateString("pt-BR") : ultimo.date}` : "Nenhum ainda"}</dd></div>
-            <div className={semRegistro.length ? "alerta" : ""}><dt>RTs sem registro no período</dt><dd>{semRegistro.length}</dd></div>
+            <div className={semRegistro.length ? "alerta" : ""}><dt>Clientes com serviço ativo sem registro</dt><dd>{semRegistro.length}</dd></div>
           </dl>
-          {semRegistro.length > 0 && <p className="dash-dica"><FileText size={15} /> {semRegistro.slice(0, 3).map((rt) => rt.empresa).join(", ")}{semRegistro.length > 3 ? ` e mais ${semRegistro.length - 3}` : ""}</p>}
-        </article>
-        <article className="panel attention-panel">
-          <PanelHeader title="Comunicação ao CRQ" subtitle="RTs com comunicação pendente" />
-          <div className="attention-list">
-            {semCrq.length === 0 && <p className="dash-vazio">Todas as RTs estão comunicadas ao CRQ.</p>}
-            {semCrq.slice(0, 4).map((rt) => {
-              const dias = diasSemComunicar(rt);
-              return <div key={rt.id}><span className="alert-symbol danger"><Send size={17} /></span><span><b>{rt.empresa}</b><small>{etapaCrq(rt) === "comunicar-inicio" ? `Comunicar início${dias !== null && dias >= 1 ? `: atrasada há ${dias} ${dias === 1 ? "dia" : "dias"}` : " (até 24 h após o cadastro)"}` : "Comunicar encerramento"}</small></span></div>;
-            })}
-          </div>
+          {semRegistro.length > 0 && <p className="dash-dica"><FileText size={15} /> {semRegistro.slice(0, 3).map((c) => nomeCliente(c)).join(", ")}{semRegistro.length > 3 ? ` e mais ${semRegistro.length - 3}` : ""}</p>}
         </article>
       </section>
     </>
   );
 }
 
-export function Responsibilities({ rts, onNew, acoes }: { rts: RT[]; onNew: () => void; acoes: AcoesRt }) {
-  const [query, setQuery] = useState(termoDaUrl);
-  const [filter, setFilter] = useState("Todas");
-  const [visao, setVisao] = useState<"lista" | "quadro">("lista");
-  const filtered = rts.filter((rt) => (filter === "Todas" || rt.status === filter) && rt.empresa.toLowerCase().includes(query.toLowerCase()));
-  const pendentesCrq = rts.filter((rt) => etapaCrq(rt) === "comunicar-inicio" || etapaCrq(rt) === "comunicar-encerramento").length;
-  return (
-    <>
-      <div className="rt-visoes" role="tablist" aria-label="Como ver as RTs">
-        <button role="tab" aria-selected={visao === "lista"} className={visao === "lista" ? "active" : ""} onClick={() => setVisao("lista")}><ShieldCheck size={17} /> Lista</button>
-        <button role="tab" aria-selected={visao === "quadro"} className={visao === "quadro" ? "active" : ""} onClick={() => setVisao("quadro")}><Send size={17} /> Quadro do CRQ{pendentesCrq > 0 && <b>{pendentesCrq}</b>}</button>
-      </div>
-      {visao === "quadro" ? <QuadroCrq rts={rts} acoes={acoes} /> : (
-        <article className="panel table-panel">
-          <div className="toolbar">
-            <div className="search-field"><Search size={18} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar por empresa..." /></div>
-            <div className="filter-tabs">{["Todas", "Ativa", "Pendente", "Vencida"].map((item) => <button className={filter === item ? "active" : ""} onClick={() => setFilter(item)} key={item}>{item}</button>)}</div>
-            <button className="button primary so-celular" onClick={onNew}><Plus size={17} /> Nova RT</button>
-          </div>
-          <div className="rt-table">
-            <div className="table-head"><span>Empresa</span><span>Documento</span><span>Vigência</span><span>Conformidade</span><span>Status</span><span /></div>
-            {filtered.map((rt) => <RtRow key={rt.id} rt={rt} detailed acoes={acoes} />)}
-          </div>
-          {filtered.length === 0 && <Empty title="Nenhuma RT encontrada" text={rts.length ? "Ajuste a busca ou o filtro." : "Cadastre a primeira RT em \"Nova RT\", no topo da página."} />}
-        </article>
-      )}
-    </>
-  );
-}
-
-/** Kanban da comunicação ao CRQ: arrastar o cartão entre colunas faz a mudança de verdade (como as transições do Jira).
- *  No celular (sem arrastar), o menu ⋮ do cartão tem "Mover para...". */
-function QuadroCrq({ rts, acoes }: { rts: RT[]; acoes: AcoesRt }) {
-  const [arrastando, setArrastando] = useState<RT | null>(null);
-  const [sobre, setSobre] = useState<EtapaCrq | null>(null);
-
-  const mover = (rt: RT, para: EtapaCrq) => {
-    const t = transicaoCrq(etapaCrq(rt), para, Boolean(rt.crqInicioEm));
-    if (!t) return;
-    if (t.tipo === "comunicar") acoes.onComunicar(rt, t.comunicacao);
-    else if (t.tipo === "desfazer") acoes.onDesfazerCrq(rt, t.comunicacao);
-    else if (t.tipo === "encerrar") acoes.onEncerrar(rt, false);
-    else if (t.tipo === "reabrir") acoes.onReabrir(rt);
-    else acoes.onAviso(t.motivo);
-  };
-  const destinoOk = (para: EtapaCrq) => {
-    if (!arrastando) return null;
-    const t = transicaoCrq(etapaCrq(arrastando), para, Boolean(arrastando.crqInicioEm));
-    return t === null ? null : t.tipo !== "bloqueada";
-  };
-
-  return (
-    <section className="quadro-crq">
-      {ETAPAS_CRQ.map((etapa) => {
-        const cartoes = rts.filter((rt) => etapaCrq(rt) === etapa.id);
-        const pendente = etapa.id === "comunicar-inicio" || etapa.id === "comunicar-encerramento";
-        const ok = destinoOk(etapa.id);
-        return (
-          <div key={etapa.id} data-etapa={etapa.id}
-            className={`quadro-coluna ${pendente ? "pendente" : "feito"} ${arrastando && sobre === etapa.id ? (ok ? "pode-soltar" : ok === false ? "nao-pode" : "") : ""} ${arrastando && ok ? "destino" : ""}`}
-            onDragOver={(e) => { if (arrastando) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setSobre(etapa.id); } }}
-            onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSobre((s) => (s === etapa.id ? null : s)); }}
-            onDrop={(e) => { e.preventDefault(); if (arrastando) mover(arrastando, etapa.id); setArrastando(null); setSobre(null); }}>
-            <header><b>{etapa.titulo}</b><span>{cartoes.length}</span><small>{etapa.dica}</small></header>
-            {cartoes.length === 0 && <p className="quadro-vazio">{arrastando && ok ? "Solte aqui" : pendente ? "Nada pendente aqui." : "Nenhuma RT nesta etapa."}</p>}
-            {cartoes.map((rt) => {
-              const dias = etapa.id === "comunicar-inicio" ? diasSemComunicar(rt) : null;
-              const em = etapa.id === "inicio-comunicado" ? rt.crqInicioEm : rt.crqFimEm;
-              const protocolo = etapa.id === "inicio-comunicado" ? rt.crqInicioProtocolo : rt.crqFimProtocolo;
-              const destinos = ETAPAS_CRQ.filter((d) => { const t = transicaoCrq(etapa.id, d.id, Boolean(rt.crqInicioEm)); return t && t.tipo !== "bloqueada"; });
-              return (
-                <article key={rt.id} className={`quadro-cartao ${arrastando?.id === rt.id ? "arrastando" : ""}`} draggable
-                  onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(rt.id)); setArrastando(rt); }}
-                  onDragEnd={() => { setArrastando(null); setSobre(null); }}>
-                  <div className="quadro-cartao-topo">
-                    <b>{rt.empresa}</b>
-                    <MenuAcoes rotulo={rt.empresa} acoes={[...destinos.map((d) => ({ texto: `Mover para "${d.titulo}"`, perigo: d.id === "comunicar-encerramento", fazer: () => mover(rt, d.id) })), { texto: "Editar RT", fazer: () => acoes.onEditar(rt) }]} />
-                  </div>
-                  <small>{rt.documento} {rt.numero} · {rt.regional}</small>
-                  {pendente ? (
-                    <>
-                      {dias !== null && <span className={`quadro-prazo ${dias >= 1 ? "atrasado" : ""}`}>{dias >= 1 ? `Atrasada: cadastrada há ${dias} ${dias === 1 ? "dia" : "dias"}` : "Prazo: até 24 h após o cadastro"}</span>}
-                      <button className="button primary" onClick={() => acoes.onComunicar(rt, etapa.id === "comunicar-inicio" ? "inicio" : "encerramento")}><Send size={15} /> Comunicar ao CRQ</button>
-                    </>
-                  ) : (
-                    <span className="quadro-feito"><CheckCircle2 size={15} /> {em ? `Comunicada em ${new Date(em).toLocaleDateString("pt-BR")}` : "Comunicada"}{protocolo ? ` · protocolo ${protocolo}` : ""}</span>
-                  )}
-                </article>
-              );
-            })}
-          </div>
-        );
-      })}
-      <p className="quadro-ajuda">Arraste o cartão para a coluna da próxima etapa. No celular, use o menu ⋮ do cartão e escolha "Mover para".</p>
-    </section>
-  );
-}
-
-export interface AcoesRt {
-  onComunicar: (rt: RT, tipo?: TipoComunicacao) => void;
-  /** abrirComunicacao = false quando vem do quadro (o cartão só muda de coluna) */
-  onEncerrar: (rt: RT, abrirComunicacao?: boolean) => void;
-  onDesfazerCrq: (rt: RT, tipo: TipoComunicacao) => void;
-  onEditar: (rt: RT) => void;
-  /** Desfazer o encerramento (só enquanto o encerramento não foi comunicado ao CRQ) */
-  onReabrir: (rt: RT) => void;
-  onAviso: (mensagem: string) => void;
-}
-
-function RtRow({ rt, detailed = false, acoes }: { rt: RT; detailed?: boolean; acoes?: AcoesRt }) {
-  return (
-    <div className={`rt-row ${detailed ? "detailed" : ""}`}>
-      <div className="company-cell"><span className="company-logo">{rt.empresa.slice(0, 2).toUpperCase()}</span><span><b>{rt.empresa}</b><small>{rt.cnpj}</small></span></div>
-      <div><b>{rt.documento}</b><small>{rt.numero}</small></div>
-      {detailed && <div><b>{rt.vigencia}</b><small>Vigência anual</small></div>}
-      <div className="compliance-cell">{rt.progresso === null ? <small className="sem-revisao">Sem revisão</small> : <><span><b>{rt.progresso}%</b></span><div className="progress"><i style={{ width: `${rt.progresso}%` }} /></div></>}</div>
-      <span className="status-celula"><span className={`status ${rt.status.toLowerCase()}`}>{rt.status}</span>{detailed && <CrqChip rt={rt} />}</span>
-      {acoes ? (
-        <MenuAcoes rotulo={rt.empresa} acoes={[
-          { texto: "Editar RT", fazer: () => acoes.onEditar(rt) },
-          { texto: "Comunicação ao CRQ", fazer: () => acoes.onComunicar(rt) },
-          ...(rt.crqInicioEm && rt.status !== "Cancelada" ? [{ texto: "Desfazer comunicação do início", fazer: () => acoes.onDesfazerCrq(rt, "inicio") }] : []),
-          ...(rt.crqFimEm && rt.status === "Cancelada" ? [{ texto: "Desfazer comunicação do encerramento", fazer: () => acoes.onDesfazerCrq(rt, "encerramento") }] : []),
-          ...(rt.status === "Cancelada" && !rt.crqFimEm ? [{ texto: "Desfazer encerramento", fazer: () => acoes.onReabrir(rt) }] : []),
-          ...(rt.status === "Ativa" || rt.status === "Pendente" ? [{ texto: "Encerrar RT", perigo: true, fazer: () => acoes.onEncerrar(rt) }] : []),
-        ]} />
-      ) : <span />}
-    </div>
-  );
-}
-
 /** Situação da comunicação ao CRQ na linha da RT */
-function CrqChip({ rt }: { rt: RT }) {
+export function CrqChip({ rt }: { rt: RT }) {
   const etapa = etapaCrq(rt);
   const pendente = etapa === "comunicar-inicio" || etapa === "comunicar-encerramento";
   return <small className={`crq-chip ${pendente ? "pendente" : ""}`}>{pendente ? (etapa === "comunicar-inicio" ? "CRQ: comunicar início" : "CRQ: comunicar encerramento") : "CRQ: comunicado"}</small>;
@@ -473,8 +268,9 @@ const CHECKLIST_PADRAO = [
 type ItemChecklist = { name: string; done: boolean; proprio?: boolean };
 
 /** Checklist de conformidade por RT, salvo em checklists (um por RT). O % alimenta a lista de RTs e o painel. */
-export function Compliance({ rts, tenantId, showToast, onSalvo }: { rts: RT[]; tenantId?: string; showToast: (message: string) => void; onSalvo: (rtId: RT["id"], progresso: number) => void }) {
-  const ativas = rts.filter((rt) => rt.status !== "Cancelada");
+/** `fixa`: a conformidade de uma RT só, dentro da ficha do serviço (sem escolher a empresa). */
+export function Compliance({ rts, fixa, tenantId, showToast, onSalvo }: { rts: RT[]; fixa?: RT; tenantId?: string; showToast: (message: string) => void; onSalvo: (rtId: RT["id"], progresso: number) => void }) {
+  const ativas = fixa ? [fixa] : rts.filter((rt) => rt.status !== "Cancelada");
   // As RTs podem chegar depois da tela montar (link direto): sem escolha válida, vale a primeira ativa
   const [escolhida, setRtId] = useState("");
   const rtId = ativas.some((r) => String(r.id) === escolhida) ? escolhida : ativas[0] ? String(ativas[0].id) : "";
@@ -501,7 +297,7 @@ export function Compliance({ rts, tenantId, showToast, onSalvo }: { rts: RT[]; t
   }, [rtId]);
 
   if (!rt) {
-    return <article className="panel"><Empty title="Nenhuma RT ativa" text={'Cadastre uma RT (menu RT, botão "Nova RT") para revisar a conformidade da empresa.'} /></article>;
+    return <article className="panel"><Empty title="Nenhuma RT ativa" text={'Cadastre uma RT (Serviços, botão "Novo serviço", tipo Responsabilidade técnica) para revisar a conformidade da empresa.'} /></article>;
   }
   const feitos = items.filter((i) => i.done).length;
   const progress = items.length ? Math.round((feitos / items.length) * 100) : 0;
@@ -533,16 +329,20 @@ export function Compliance({ rts, tenantId, showToast, onSalvo }: { rts: RT[]; t
   };
 
   return (
-    <section className="compliance-layout">
+    <section className={`compliance-layout${fixa ? " na-ficha" : ""}`} aria-label={fixa ? "Conformidade" : undefined}>
       <article className="panel compliance-hero">
-        <label className="company-selector">
-          <span className="company-logo">{rt.empresa.slice(0, 2).toUpperCase()}</span>
-          <span><small>EMPRESA</small>
-            <select value={rtId} onChange={(e) => setRtId(e.target.value)} aria-label="Empresa">
-              {ativas.map((r) => <option key={r.id} value={String(r.id)}>{r.empresa}</option>)}
-            </select>
-          </span>
-        </label>
+        {fixa ? (
+          <div className="compliance-titulo"><h2 className="pq-h2">Conformidade</h2><small>Revisão das exigências da {rt.empresa}</small></div>
+        ) : (
+          <label className="company-selector">
+            <span className="company-logo">{rt.empresa.slice(0, 2).toUpperCase()}</span>
+            <span><small>EMPRESA</small>
+              <select value={rtId} onChange={(e) => setRtId(e.target.value)} aria-label="Empresa">
+                {ativas.map((r) => <option key={r.id} value={String(r.id)}>{r.empresa}</option>)}
+              </select>
+            </span>
+          </label>
+        )}
         <div className="score-ring" style={{ "--score": `${progress * 3.6}deg` } as CSSProperties}><div><b>{progress}%</b><span>conforme</span></div></div>
         <div><span className="eyebrow">NÍVEL DE CONFORMIDADE</span><h2>{progress === 100 ? "Tudo em dia" : progress >= 80 ? "Ótimo andamento" : "Precisa de atenção"}</h2><p>{revisadoEm ? `Última revisão salva em ${new Date(revisadoEm).toLocaleDateString("pt-BR")}.` : "Esta empresa ainda não tem revisão salva."} Marque o que está em dia e salve.</p></div>
       </article>
@@ -572,7 +372,7 @@ export function Compliance({ rts, tenantId, showToast, onSalvo }: { rts: RT[]; t
         <ol>
           <li>Marque o que está em dia.</li>
           <li>Acrescente itens próprios da empresa, se precisar.</li>
-          <li>Clique em "Salvar revisão": a porcentagem vai para a lista de RTs e para o Dashboard.</li>
+          <li>Clique em "Salvar revisão": a porcentagem fica na ficha do serviço.</li>
         </ol>
       </aside>
     </section>

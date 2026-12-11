@@ -1,5 +1,6 @@
 // Operação "radar_explicar": uma novidade do radar em linguagem simples e quais empresas do químico ela pode afetar.
 // Código puro: a Edge Function busca o item, a página e as empresas; aqui ficam o prompt e a validação.
+import { lerJsonDaIa } from "./ia-json.ts";
 
 export interface EmpresaRadar {
   nome: string;
@@ -55,12 +56,8 @@ export function montarMensagensRadar(item: { fonte: string; titulo: string; resu
 }
 
 export function lerExplicacao(conteudo: string, nomesValidos: string[]): ExplicacaoRadar | null {
-  let r: Record<string, unknown>;
-  try {
-    r = JSON.parse(conteudo);
-  } catch {
-    return null;
-  }
+  const r = lerJsonDaIa(conteudo);
+  if (!r) return null;
   const resumo = typeof r.resumo === "string" ? r.resumo.trim() : "";
   if (resumo.length < 10) return null;
   const relevancia = RELEVANCIAS.includes(r.relevancia as ExplicacaoRadar["relevancia"]) ? (r.relevancia as ExplicacaoRadar["relevancia"]) : "baixa";

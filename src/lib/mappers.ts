@@ -47,6 +47,7 @@ export function mapRt(row: Record<string, unknown>): RT {
     responsavelId: (row.user_id as string | null) ?? null,
     clienteId: (row.client_id as string | null) ?? null,
     honorarioMensal: (row.monthly_fee_cents as number | null) ?? null,
+    servicoId: (row.service_id as string | null) ?? null,
     progresso: null,
     razaoSocial: (row.company_legal_name as string | null) ?? null,
     cidade: (row.company_city as string | null) ?? null,
@@ -81,7 +82,7 @@ export function mapAction(row: Record<string, unknown>): TechnicalAction {
     id: row.id as string,
     rtId: (row.rt_id as string | null) ?? null,
     clienteId: (row.client_id as string | null) ?? null,
-    projetoId: (row.project_id as string | null) ?? null,
+    projetoId: (row.service_id as string | null) ?? null,
     category: categoryToUi[row.category as string] ?? "Outro",
     company: rt?.company_name ?? (cliente ? cliente.trade_name?.trim() || cliente.name : undefined) ?? "Empresa não encontrada",
     description: row.description as string,
@@ -122,6 +123,8 @@ export function mapServico(row: Record<string, unknown>): TipoServico {
     ativo: row.active !== false,
     ordem: (row.sort_order as number | null) ?? 100,
     daPlataforma: row.tenant_id == null,
+    recorrente: row.recurring === true,
+    ehRt: row.is_rt === true,
   };
 }
 
@@ -137,7 +140,7 @@ export function mapModelo(row: Record<string, unknown>): ModeloEtapas {
 export function mapEtapa(row: Record<string, unknown>): Etapa {
   return {
     id: row.id as string,
-    projetoId: row.project_id as string,
+    projetoId: row.service_id as string,
     posicao: (row.position as number | null) ?? 0,
     nome: row.name as string,
     status: (row.status as StatusEtapa) ?? "todo",
@@ -150,13 +153,14 @@ export function mapEtapa(row: Record<string, unknown>): Etapa {
 }
 
 export function mapProjeto(row: Record<string, unknown>): Projeto {
-  const etapas = Array.isArray(row.project_stages) ? (row.project_stages as Record<string, unknown>[]).map(mapEtapa) : [];
+  const etapas = Array.isArray(row.service_stages) ? (row.service_stages as Record<string, unknown>[]).map(mapEtapa) : [];
   return {
     id: row.id as string,
     clienteId: row.client_id as string,
     servicoId: row.service_type_id as string,
     responsavelId: (row.user_id as string | null) ?? null,
     titulo: row.title as string,
+    recorrente: row.recurring === true,
     status: (row.status as StatusProjeto) ?? "active",
     valor: (row.price_cents as number | null) ?? null,
     cobranca: (row.billing_note as string | null) ?? null,
@@ -174,7 +178,7 @@ export function mapDocumento(row: Record<string, unknown>): DocumentoCliente {
   return {
     id: row.id as string,
     clienteId: row.client_id as string,
-    projetoId: (row.project_id as string | null) ?? null,
+    projetoId: (row.service_id as string | null) ?? null,
     rtId: (row.rt_id as string | null) ?? null,
     nome: row.name as string,
     caminho: ((row.storage_path as string | null) ?? (row.file_url as string)) || "",

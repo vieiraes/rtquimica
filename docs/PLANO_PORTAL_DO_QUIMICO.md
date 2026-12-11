@@ -1,33 +1,35 @@
 # Plano: RTQuímico como portal do químico consultor
 
 > Tipo: plano de refatoração de produto
-> Status: **implementado no código em 10/12/2026 (fases 1 a 5 e a IA da carteira da fase 6); pendências na seção 10**
-> Data: 10/12/2026 (atualizado em 10/12/2026 com o que foi entregue)
+> Status: **implementado no código em 10/12/2026 (fases 1 a 5 e a IA da carteira da fase 6); pendências na seção 10. Modelo de serviços (seção 4.4) aplicado em 10/12/2026: a palavra "projeto" saiu do produto e do banco**
+> Data: 10/12/2026 (atualizado em 10/12/2026 com o que foi entregue; decisão de produto do mesmo dia: a RT é apenas um tipo de serviço e nada na plataforma dá destaque exclusivo a ela)
 > Board: `docs/BOARD_PLANO_PORTAL_DO_QUIMICO.md`
-> Fonte das regras de domínio: validação com químico consultor do mercado. Não há dados de pessoas nem material de conversas neste repositório, que é público.
+> Fonte das regras de domínio: validação com químico consultor do mercado e regras de produto definidas em 10/12/2026. Não há dados de pessoas nem material de conversas neste repositório, que é público.
 
 ---
 
 ## 1. Por que mudar
 
-O RTQuímico foi feito como **sistema de RT**. A validação com um químico consultor do mercado mostrou que a RT é só uma das frentes do consultor:
+O RTQuímico foi feito como **sistema de RT**. A validação com um químico consultor do mercado mostrou que a RT é só uma das frentes do consultor: ele vende vários **serviços** ao mesmo cliente.
 
-- **Renda fixa:** os contratos de RT. Honorário mensal, recorrente. O CRQ permite ser RT de **até 6 empresas**.
-- **Renda variável:** projetos avulsos, como licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço e piscina, entre outros. São mais curtos, muitas vezes pagam melhor, exigem mais documentação e são os mais difíceis de controlar. Andam por **etapas** e **travam** em alguma delas.
+- **RT:** o contrato de responsabilidade técnica, com honorário mensal e vigência. O CRQ permite ser RT de **até 6 empresas**.
+- **Outros serviços:** licença sanitária, AFE Anvisa, parecer técnico, elaboração de FDS, água de poço, piscina, consultoria mensal, entre outros. Uns são **recorrentes** (valor por mês), outros **não recorrentes** (valor do serviço inteiro; são mais curtos, exigem mais documentação e são os mais difíceis de controlar). Podem andar por **etapas** e **travar** em alguma delas.
 
 Hoje esse químico controla cada cliente com **um agente de IA genérico por empresa**: alimenta o agente com as informações e pergunta "em que etapa está?" e "quanto falta?". Essa é a dor a resolver e o diferencial do produto.
 
-**Destino:** um portal onde o químico vê, num lugar só, os clientes, as RTs (fixo), os projetos com etapas (variável), o dinheiro de cada frente e uma IA que conhece cada cliente.
+**Destino:** um portal onde o químico vê, num lugar só, os clientes, os serviços de cada um (a RT é um deles; recorrentes ou não, com etapas quando fizer sentido), o dinheiro de cada frente e uma IA que conhece cada cliente.
 
 ## 2. Decisões já tomadas (dono do produto, 10/12/2026)
 
 | # | Decisão |
 |---|---|
-| D1 | **Duas regras de limite, separadas.** Regra do CRQ: até 6 empresas com RT em vigor por químico, em todos os planos, número ajustável pelo superadmin. Limite do plano: só químicos no escritório e pedidos à IA por mês (clientes e projetos não têm limite). |
+| D1 | **Duas regras de limite, separadas.** Regra do CRQ: até 6 empresas com RT em vigor por químico, em todos os planos, número ajustável pelo superadmin. Limite do plano: só químicos no escritório e pedidos à IA por mês (clientes e serviços não têm limite). |
 | D2 | **Refatoração ampla é permitida.** Os dados de produção são de demonstração e teste. Mesmo assim, as migrations convertem o que existe (é barato) e não apagam contas. |
-| D3 | **O químico monta as etapas** de cada projeto e pode salvar como modelo do serviço. A plataforma não inventa etapas de AFE, licença etc. Quando o químico consultor mandar as etapas típicas, elas viram o modelo padrão (a tabela já aceita modelo da plataforma; falta a tela, ver seção 10). |
+| D3 | **O químico monta as etapas** de cada serviço e pode salvar como modelo do serviço. A plataforma não inventa etapas de AFE, licença etc. Quando o químico consultor mandar as etapas típicas, elas viram o modelo padrão (a tabela já aceita modelo da plataforma; falta a tela, ver seção 10). |
 | D4 | **Plano escrito antes do código**, em fases pequenas, cada uma com testes. |
-| D5 | O nome **RTQuímico continua por ora**. O código novo não depende do termo "RT": o domínio é `clients`, `projects`, `service_types`. |
+| D5 | O nome **RTQuímico continua por ora**. O código novo não depende do termo "RT": o domínio é `clients`, `services`, `service_types` (antes `projects`; ver D6). |
+| D6 | **Clientes e serviços (regra de produto definida em 10/12/2026).** O químico cadastra o cliente e cria os serviços que vende a ele. A palavra "projeto" sai do produto e do banco. Todo serviço é declarado **recorrente** (valor por mês) ou **não recorrente** (valor do serviço inteiro). A **RT é um dos serviços**, com as regras extras do CRQ. Etapas são opcionais em qualquer serviço. Detalhes na seção 4.4. |
+| D7 | **A RT é apenas um tipo de serviço; nada na plataforma dá destaque exclusivo a ela (10/12/2026).** Serviços é uma lista única; a comunicação ao CRQ e a Conformidade ficam na ficha do serviço da RT; o Dashboard é por serviços; o limite do CRQ aparece só no cadastro da RT e na ficha da RT (nunca no menu nem no Dashboard). Saíram a aba RT, o Quadro do CRQ (kanban) e o botão "Nova RT". |
 
 O que não muda: a stack (Supabase + Firebase Hosting), o modelo de escritório (`tenants`) com titular e equipe, RLS por escritório, Kiwify, Google Agenda, Radar regulatório, Biblioteca de POPs e Conformidade.
 
@@ -37,30 +39,32 @@ O que não muda: a stack (Supabase + Firebase Hosting), o modelo de escritório 
 |---|---|---|
 | Limite de RT | Trigger contava **RTs em vigor por químico** (ativas + pendentes) com o número vindo do plano (`plan_limits.rts_per_chemist`, 6 no Profissional). A Ajuda dizia "não é regra do CRQ". | **Resolvido.** Regra do CRQ por empresas, fora do plano (migration `20261210090100_regra_crq.sql`). |
 | Cliente | Não existia. A empresa era texto dentro da RT. | **Resolvido.** Tabela `clients` e tela Clientes. |
-| Serviço avulso / projeto / etapa | Não existia. | **Resolvido.** `service_types`, `projects`, `project_stages`, telas Projetos. |
-| Documentos e diário | `documents` e `technical_actions` exigiam `rt_id`. | **Resolvido.** `rt_id` opcional; `client_id` obrigatório; `project_id` opcional. |
-| Financeiro | `financial_entries.rt_id` opcional, sem projeto. | **Resolvido.** `client_id` e `project_id`; fixa × variável. |
+| Serviço / etapa | Não existia. | **Resolvido.** `service_types`, `services` (criada como `projects`), `service_stages`, tela Serviços. |
+| Documentos e diário | `documents` e `technical_actions` exigiam `rt_id`. | **Resolvido.** `rt_id` opcional; `client_id` obrigatório; `service_id` opcional. |
+| Financeiro | `financial_entries.rt_id` opcional, sem serviço. | **Resolvido.** `client_id` e `service_id`; recebimentos recorrentes × não recorrentes × avulsos. |
 | IA | 3 operações pontuais, sem conversa e sem contexto do cliente. | **Resolvido.** `cliente_conversar` e `carteira_conversar`, com conversa salva. |
 | Papéis | `tenant_external_client` só existe no enum, sem tela. | Continua assim (fica para depois). |
 
 ## 4. Modelo de dados (como ficou implementado)
+
+> Nomes atuais após a migration `20261210100000_servicos.sql` (seção 4.4): `projects` → `services`, `project_stages` → `service_stages`, `project_id` → `service_id`. As subseções 4.1 a 4.3 já usam os nomes novos; o arquivo da migration original continua `20261210090200_projetos.sql`.
 
 Schema em inglês, como manda o CLAUDE.md. Status em `text` com `check`, para não depender de enum novo.
 
 ```
 tenants (escritório) ─┬─ profiles (químicos: titular e equipe)
                       │
-                      ├─ clients ──────────────┬─ technical_responsibilities (RT = vínculo fixo)
-                      │  empresa ou pessoa      │    + client_id, + monthly_fee_cents
+                      ├─ clients ──────────────┬─ technical_responsibilities (RT = complemento 1:1 de um serviço)
+                      │  empresa ou pessoa      │    + client_id, + monthly_fee_cents, + service_id
                       │  atendida               │    └─ checklists (Conformidade), como antes
                       │                         │
-                      │                         ├─ projects (serviço avulso = variável)
+                      │                         ├─ services (recorrente ou não; a RT também é um serviço)
                       │                         │    ├─ service_type_id → service_types
-                      │                         │    └─ project_stages (etapas ordenadas)
+                      │                         │    └─ service_stages (etapas ordenadas, opcionais)
                       │                         │
-                      │                         ├─ technical_actions (Diário/Histórico): rt_id opcional, + client_id, + project_id
-                      │                         ├─ documents: rt_id opcional, + client_id, + project_id
-                      │                         ├─ financial_entries: + client_id, + project_id
+                      │                         ├─ technical_actions (Diário/Histórico): rt_id opcional, + client_id, + service_id
+                      │                         ├─ documents: rt_id opcional, + client_id, + service_id
+                      │                         ├─ financial_entries: + client_id, + service_id
                       │                         └─ ai_messages (IA do cliente; client_id nulo = IA da carteira)
                       │
                       └─ service_stage_templates (modelos de etapas salvos pelo escritório)
@@ -75,22 +79,22 @@ platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_a
 - `tenant_id`, `document_kind` (`cnpj` | `cpf` | `none`: água de poço e piscina podem ser de pessoa física, e há RT antiga sem documento), `document` (só letras e dígitos em maiúsculas, para aceitar o CNPJ alfanumérico), `name` (razão social ou nome), `trade_name`, `cnae`, `cnae_description`, `city`, `state`, `contact_name`, `contact_phone`, `contact_email`, `notes`, `active`, `created_at`, `updated_at`.
 - Único por (`tenant_id`, `document`) quando há documento. A consulta de CNPJ que já existia preenche o cadastro.
 
-**`service_types`** (`20261210090200_projetos.sql`): catálogo configurável.
+**`service_types`** (`20261210090200_projetos.sql`): catálogo configurável (ganhou `recurring` e `is_rt` na seção 4.4).
 - `tenant_id` (nulo = da plataforma), `name`, `description`, `active`, `sort_order`.
 - Carga inicial da plataforma: Licença sanitária, AFE Anvisa, Parecer técnico, Elaboração de FDS, Água de poço, Piscina, Outro serviço.
-- O escritório cria serviço próprio pela tela de novo projeto (`src/lib/portal-dados.ts`).
-- A RT **não entra no catálogo** de projetos: ela tem regras próprias (TRT/ART/CRT, comunicação ao CRQ em 24 h, limite do CRQ) e continua como entidade própria, ligada ao cliente.
+- O escritório cria serviço próprio pela tela de novo serviço (`src/lib/portal-dados.ts`).
+- ~~A RT não entra no catálogo.~~ Substituído em 10/12/2026 (seção 4.4): a RT entra no catálogo como o tipo "Responsabilidade técnica" e continua com as regras próprias (TRT/ART/CRT, comunicação ao CRQ em 24 h, limite do CRQ) em `technical_responsibilities`.
 
-**`projects`**: um serviço avulso para um cliente.
+**`services`** (criada como `projects`): um serviço de um cliente.
 - `tenant_id`, `client_id`, `service_type_id`, `user_id` (químico responsável), `title`, `status` (`active` | `done` | `canceled`), `price_cents`, `billing_note` (texto livre), `start_date`, `due_date`, `done_at`, `canceled_at`, `notes`.
 - **Travado** e **% concluído** não são digitados: vêm das etapas (4.3).
 
-**`project_stages`**: etapas do projeto.
+**`service_stages`** (criada como `project_stages`): etapas do serviço.
 - `project_id`, `tenant_id`, `position`, `name`, `status` (`todo` | `doing` | `blocked` | `done`), `due_date`, `blocked_reason` (obrigatório quando `blocked`, por `check`), `blocked_at`, `done_at`, `notes`.
 
 **`service_stage_templates`**: modelo de etapas que o escritório salva.
 - `tenant_id` (nulo = modelo padrão da plataforma), `service_type_id`, `stages` (jsonb: lista de nomes em ordem, de 1 a 40), um modelo por escritório e serviço.
-- Ao criar um projeto, o químico escolhe o serviço. Se houver modelo (do escritório, ou o padrão da plataforma), as etapas vêm preenchidas e ele edita. Se não houver, cria as dele e pode marcar "guardar estas etapas como modelo deste serviço" (também no menu ⋮ da ficha do projeto).
+- Ao criar um serviço, o químico escolhe o serviço. Se houver modelo (do escritório, ou o padrão da plataforma), as etapas vêm preenchidas e ele edita. Se não houver, cria as dele e pode marcar "guardar estas etapas como modelo deste serviço" (também no menu ⋮ da ficha do serviço).
 
 **`platform_settings`** (`20261210090100_regra_crq.sql`): chave e valor, só o superadmin altera e todos leem. Primeira chave: `crq_max_active_rts = 6`.
 
@@ -102,48 +106,65 @@ platform_settings: regras gerais configuráveis pelo superadmin (hoje: crq_max_a
 
 | Tabela | Mudança implementada |
 |---|---|
-| `technical_responsibilities` | + `client_id` (obrigatório), + `monthly_fee_cents`. **As colunas `company_*` foram MANTIDAS** como cópia do cadastro: o gatilho `link_rt_client` copia nome e documento do cliente quando a RT vem com `client_id` e, quando a RT vem só com o CNPJ (formulário antigo), acha ou cria o cliente pelo documento. (O plano original previa remover as colunas.) |
-| `technical_actions` | `rt_id` opcional, + `client_id` (obrigatório), + `project_id`. **Não ganhou `stage_id`** (previsto no plano). O Diário técnico vira o **histórico do cliente e do projeto**. |
+| `technical_responsibilities` | + `client_id` (obrigatório), + `monthly_fee_cents` (e, em 10/12/2026, `service_id`, ver 4.4). **As colunas `company_*` foram MANTIDAS** como cópia do cadastro: o gatilho `link_rt_client` copia nome e documento do cliente quando a RT vem com `client_id` e, quando a RT vem só com o CNPJ (formulário antigo), acha ou cria o cliente pelo documento. (O plano original previa remover as colunas.) |
+| `technical_actions` | `rt_id` opcional, + `client_id` (obrigatório), + `project_id`. **Não ganhou `stage_id`** (previsto no plano). O Diário técnico vira o **histórico do cliente e do serviço**. |
 | `documents` | `rt_id` opcional, + `client_id` (obrigatório), + `project_id`, e também `storage_path`, `uploaded_by`, `size_bytes` (arquivo guardado no cliente). |
-| `financial_entries` | + `client_id`, + `project_id`. Receita ligada a RT = **fixa**; ligada a projeto = **variável**. Gatilho `fill_client_from_rt` completa o cliente pela RT ou pelo projeto e barra cliente de outro escritório. |
-| `alerts` | **Não mudou.** O plano previa `client_id` e `project_id` para alertas de etapa vencida e projeto travado; isso hoje é calculado na tela (Dashboard), sem gravar alerta. |
+| `financial_entries` | + `client_id`, + `project_id`. Receita ligada a RT ou a serviço; o Financeiro classifica em recorrente, não recorrente e avulsa. Gatilho `fill_client_from_rt` completa o cliente pela RT ou pelo serviço e barra cliente de outro escritório. |
+| `alerts` | **Não mudou.** O plano previa `client_id` e `project_id` para alertas de etapa vencida e serviço travado; isso hoje é calculado na tela (Dashboard), sem gravar alerta. |
 | `plan_limits` / `tenants` | Saíram `rts_per_chemist` e `limit_rts_per_chemist`. Ficam pedidos à IA por mês e químicos no escritório. |
 | `ai_operation_settings` | Aceita as operações `cliente_conversar` e `carteira_conversar` (aba IA da gestão). |
 
-**Migração dos dados atuais:** para cada escritório, um `client` por documento distinto das RTs (RT sem documento aproveitável ganha um cliente sem documento). Cada RT, diário, documento e receita recebe o `client_id` correspondente; diário e documentos sem RT correspondente são removidos (eram só dado de teste). O seed local (`mariana@`, `carla@`, `joao@`) foi refeito com clientes, projetos e etapas de exemplo (`supabase/seed.sql`).
+**Migração dos dados atuais:** para cada escritório, um `client` por documento distinto das RTs (RT sem documento aproveitável ganha um cliente sem documento). Cada RT, diário, documento e receita recebe o `client_id` correspondente; diário e documentos sem RT correspondente são removidos (eram só dado de teste). O seed local (`mariana@`, `carla@`, `joao@`) foi refeito com clientes, serviços e etapas de exemplo (`supabase/seed.sql`).
 
 ### 4.3 Regras
 
 | ID | Regra | Situação |
 |---|---|---|
 | PQ-R1 | **Limite do CRQ:** um químico pode ter RT em vigor (ativa ou pendente) em no máximo `crq_max_active_rts` **empresas distintas**. Vale em todos os planos. A mensagem diz que é regra do CRQ e cita o número configurado. Baixar o número não apaga nada: só barra RT nova ou troca de responsável/cliente. | Implementado (gatilho `rt_crq_limit`) |
-| PQ-R2 | **Limite do plano** é outra conta e nunca usa RT, clientes ou projetos: limita só químicos no escritório e pedidos à IA por mês. | Implementado (`meus_limites()`, `limites_do_escritorio()`) |
-| PQ-R3 | **% do projeto** = etapas concluídas ÷ total, arredondado. Projeto sem etapas = 0%. Todas as etapas pesam igual (a confirmar). | Implementado (`src/lib/portal.ts`, `progresso`) |
-| PQ-R4 | **Projeto travado** = tem etapa `blocked`. Travar uma etapa exige motivo. A tela mostra em que etapa parou, o motivo e desde quando. | Implementado (constraint `project_stages_travada_tem_motivo`) |
-| PQ-R5 | Projeto só pode ser concluído com todas as etapas `done`. Cancelar é sempre possível e guarda a data. | Implementado (gatilho `check_project`) |
-| PQ-R6 | **Renda fixa por mês** = soma de `monthly_fee_cents` das RTs **ativas**. **Renda variável** exibida no Dashboard = valor combinado (`price_cents`) dos projetos **em andamento**. O Financeiro mostra "Recebido no ano" separando fixa (lançamentos de RT), variável (lançamentos de projeto) e avulsa. | Implementado, com diferença: o plano previa "variável do mês" por lançamentos; o Dashboard mostra o valor combinado dos projetos em andamento |
-| PQ-R7 | A IA só responde com base nos dados do escritório (cliente, RTs, projetos, etapas, histórico, documentos, financeiro do cliente) e não inventa regra, prazo nem exigência de órgão. O contexto é montado **no servidor**: o navegador manda só o `client_id` e a pergunta. | Implementado (`supabase/functions/_shared/ia-cliente.ts`, `prepararConversa` em `supabase/functions/ia/index.ts`) |
+| PQ-R2 | **Limite do plano** é outra conta e nunca usa RT, clientes ou serviços: limita só químicos no escritório e pedidos à IA por mês. | Implementado (`meus_limites()`, `limites_do_escritorio()`) |
+| PQ-R3 | **% do serviço** = etapas concluídas ÷ total, arredondado. Serviço sem etapas = 0% (etapas são opcionais). Todas as etapas pesam igual (a confirmar). | Implementado (`src/lib/portal.ts`, `progresso`) |
+| PQ-R4 | **Serviço travado** = tem etapa `blocked`. Travar uma etapa exige motivo. A tela mostra em que etapa parou, o motivo e desde quando. | Implementado (constraint `service_stages_travada_tem_motivo`) |
+| PQ-R5 | Serviço **não recorrente** só pode ser concluído com todas as etapas `done`. Cancelar é sempre possível e guarda a data. Serviço **recorrente** é encerrado (e pode ser reativado) sem exigir etapas. | Implementado (gatilho `check_service`) |
+| PQ-R6 | **Recorrente por mês** (Dashboard) = valor por mês das RTs **ativas** mais o dos demais serviços recorrentes **ativos**. **Em andamento** = valor (`price_cents`) dos serviços não recorrentes ativos. O Financeiro mostra "Recebido no ano" separando recorrentes (RT inclusa), não recorrentes e avulsos. | Implementado, com diferença: o plano previa o "variável do mês" por lançamentos; o Dashboard mostra o valor combinado dos serviços em andamento |
+| PQ-R7 | A IA só responde com base nos dados do escritório (cliente, RTs, serviços, etapas, histórico, documentos, financeiro do cliente) e não inventa regra, prazo nem exigência de órgão. O contexto é montado **no servidor**: o navegador manda só o `client_id` e a pergunta. | Implementado (`supabase/functions/_shared/ia-cliente.ts`, `prepararConversa` em `supabase/functions/ia/index.ts`) |
+| PQ-R9 | **Todo serviço é recorrente ou não** (`services.recurring`). Recorrente: valor por mês; situação Ativo até Encerrado, pode reativar; fim do contrato opcional, só mostrado, sem alerta. Não recorrente: valor do serviço inteiro; Em andamento até Concluído (só com todas as etapas concluídas) ou Cancelado. O tipo do catálogo define o padrão (`service_types.recurring`) e o serviço pode mudar ao ser criado. | Implementado (migration `20261210100000_servicos.sql`) |
+| PQ-R10 | **A RT é um serviço.** Cada RT tem `service_id` 1:1 e o gatilho `sync_rt_service` cria e mantém o serviço (cliente, honorário → valor por mês, vigência, situação). Os dados da RT só mudam pelo formulário da RT (Editar RT / Encerrar RT); do serviço, só o nome é editável. Honorário da RT segue opcional. O limite do CRQ (PQ-R1) continua valendo só para a RT. | Implementado (`check_service`, `sync_rt_service`) |
 | PQ-R8 | Toda tabela nova tem RLS por escritório. A equipe vê os clientes do escritório e o superadmin não abre dados do químico. | Implementado nas migrations |
+
+### 4.4 Clientes e serviços (migration `20261210100000_servicos.sql`, 10/12/2026)
+
+Regra de produto definida em 10/12/2026: o químico cadastra o **cliente** e cria os **serviços** que vende a ele. A palavra "projeto" saiu do produto e do banco.
+
+| Tema | Como ficou |
+|---|---|
+| Renomeações | `projects` → `services`, `project_stages` → `service_stages`; coluna `project_id` → `service_id` em `service_stages`, `technical_actions`, `documents` e `financial_entries`. Políticas e índices seguiram as tabelas. |
+| Recorrente ou não | `services.recurring`. Recorrente = valor por mês, Ativo até Encerrado (pode reativar), fim do contrato opcional (só mostrado, sem alerta). Não recorrente = valor do serviço inteiro, Em andamento até Concluído (só com todas as etapas concluídas) ou Cancelado. Regras no gatilho `check_service` (substitui `check_project` e `check_project_stage`). |
+| Etapas | Opcionais em qualquer serviço, inclusive recorrente. |
+| Catálogo | `service_types` ganhou `recurring` (padrão do tipo) e `is_rt`. Tipos da plataforma: "Responsabilidade técnica" (fixo, recorrente, não se exclui nem desativa; só descrição e ordem mudam) e "Consultoria mensal" (recorrente). Só existe um tipo de RT (gatilho `check_service_type`). |
+| RT = um serviço | `technical_responsibilities.service_id` (1:1). O gatilho `sync_rt_service` cria e mantém o serviço da RT (cliente, honorário → valor por mês, vigência, situação). A RT é cadastrada só pelo formulário da RT; o serviço de RT não se cria nem se altera direto (só o nome). A RT continua com as regras do CRQ (documento, vigência, comunicação ao CRQ, limite de empresas). |
+| Menu e rotas | Menu do químico: Dashboard, Clientes, Serviços, Diário técnico, POPs, Financeiro. RT, Projetos e Conformidade saíram do menu, e o menu não mostra contador do limite do CRQ. Serviços é uma lista única, sem aba RT nem visões Lista/Quadro/Conformidade (a RT é só um tipo de serviço, sem destaque exclusivo). Rotas: `/servicos` (lista e ficha via `?id=`); `/projetos` abre Serviços e `/responsabilidades` e `/conformidade` abrem Serviços já filtrado pelo tipo Responsabilidade técnica. |
+| Painel e Financeiro | Dashboard por serviços: Clientes ativos, Serviços ativos, "Recorrente por mês" e "Em andamento" (sem cartões de RT). Financeiro: recebimentos classificados em recorrentes (RT inclusa), não recorrentes e avulsos. |
+| Ficha do cliente | Abas Resumo, Serviços, Histórico, Documentos e IA do cliente (a aba RT foi absorvida por Serviços). |
 
 ## 5. Telas (como ficaram)
 
 Seguem as regras do projeto: ações de linha no menu ⋮, conferência no celular, referência de ferramentas de mercado antes de codar e nada de "cara de IA".
 
-**Menu do químico:** Dashboard · Clientes · Projetos · RT · Diário técnico · Conformidade · Biblioteca de POPs · Financeiro · Radar · Ajuda (+ Equipe, Assinatura e Perfil). O rótulo continua **"Dashboard"** (o plano previa renomear para "Painel"; não foi feito).
+**Menu do químico:** Dashboard · Clientes · Serviços · Diário técnico · Biblioteca de POPs · Financeiro · Radar · Ajuda (+ Equipe, Assinatura e Perfil). A RT e a Conformidade vivem na ficha do serviço da RT (seção 4.4). O rótulo continua **"Dashboard"** (o plano previa renomear para "Painel"; não foi feito).
 
-1. **Dashboard** (`src/components/pages.tsx`): renda fixa por mês, renda variável em andamento, projetos travados (onde parou e por quê), etapas desta semana (prazos até 7 dias e os vencidos), "Empresas com RT x de N" (regra do CRQ) e comunicação ao CRQ pendente.
-2. **Clientes** (`src/components/clientes.tsx`): lista com busca. Na ficha, as abas **Resumo**, **RT**, **Projetos**, **Histórico**, **Documentos** e **IA do cliente**.
-3. **Projetos** (`src/components/projetos.tsx`): lista com filtro por situação (em andamento, travados, concluídos, cancelados, todos), filtro por serviço, busca por projeto, cliente ou serviço, e barra de % em cada linha. Ficha do projeto: etapas em lista ordenada (marcar, travar com motivo, renomear, mover para cima ou para baixo, adicionar), histórico do projeto, documentos do projeto e valor. Botão da **IA da carteira** na lista. (Não há filtro por responsável.)
-4. **RT:** continua como antes; o cadastro ganhou o campo honorário mensal e liga ao cliente (a partir da ficha ou pelo CNPJ).
-5. **Financeiro** (`src/components/financeiro.tsx`): o honorário é lançado para um cliente e, a escolher, a RT (fixa) ou um projeto (variável). Ganhou a linha "Recebido no ano" separando fixa × variável × avulsa.
-6. **Busca geral do topo** (`src/components/busca-geral.tsx`): acha clientes e projetos.
-7. **Gestão (superadmin):** Planos ganhou o painel **"Regra do CRQ"** (`src/components/gestao-planos.tsx`) e perdeu o limite de RT; a aba IA ganhou as duas operações novas. A aba **Serviços** (`src/components/gestao-servicos.tsx`) cuida do catálogo da plataforma e das etapas padrão de cada serviço, além de mostrar os serviços criados pelos escritórios. A regra do CRQ ficou em Planos, não em "Configurações".
+1. **Dashboard** (`src/components/pages.tsx`), por serviços: cartões Clientes ativos, Serviços ativos (X recorrentes · Y não recorrentes), "Recorrente por mês" e "Em andamento"; lista única "O que fazer agora" (serviços travados, comunicação pendente ao CRQ, etapas e prazos da semana, contratos e vigências que terminam em 30 dias); "Serviços por tipo", "Honorários" e "Diário técnico". Saíram os cartões de RT (Empresas com RT, Conformidade média, Vencem em 30 dias), o donut da carteira de RTs, o painel de vencimentos de RT e o painel "Serviços travados" separado; o limite do CRQ não aparece mais aqui.
+2. **Clientes** (`src/components/clientes.tsx`): lista com busca. Na ficha, as abas **Resumo**, **Serviços**, **Histórico**, **Documentos** e **IA do cliente**.
+3. **Serviços** (`src/components/servicos.tsx`): uma lista só (`/servicos`), sem aba RT nem visões Lista/Quadro/Conformidade. Filtros de situação (Ativos, Travados, Concluídos e encerrados, Cancelados, Todos), de tipo e de recorrência, busca por serviço, cliente ou tipo, e barra de % nos que têm etapas. A RT aparece como uma linha de serviço (tipo Responsabilidade técnica, recorrente, com documento e o chip "CRQ: comunicar início/encerramento/comunicado"). O menu ⋮ da linha mostra o cliente no rótulo ("Mais detalhes: Cliente · Título"). Ficha do serviço (`/servicos?id=`): etapas em lista ordenada (marcar, travar com motivo, renomear, mover para cima ou para baixo, adicionar), histórico, documentos e valor. Botão da **IA da carteira** na lista. (Não há filtro por responsável.)
+4. **RT** (ficha do serviço da RT, `/servicos?id=`, `src/components/servicos.tsx`): painel "Responsabilidade técnica" (documento, regional, vigência, honorário e a linha "Regra do CRQ: Você é RT de X de Y empresas que o CRQ permite"), painel "Comunicação ao CRQ" com Início e Encerramento e os botões "Comunicar início" e "Comunicar encerramento", e o bloco de Conformidade (sem seletor de empresa; some quando a RT está encerrada). O menu ⋮ (lista e ficha) mantém Comunicação ao CRQ, desfazer, Editar RT, Encerrar RT e Desfazer encerramento. O Quadro do CRQ (kanban de arrastar cartões) foi removido. O cadastro é por "Novo serviço" → Serviço "Responsabilidade técnica (RT)" → "Continuar no formulário da RT" (o campo Cliente oferece "Empresa nova (cadastrar pelo CNPJ)"); tem o honorário mensal (opcional) e a nota "Regra do CRQ: você é RT de X de Y empresas ao mesmo tempo.". Editar RT e Encerrar RT são o único caminho para mudar os dados que o serviço da RT espelha.
+5. **Financeiro** (`src/components/financeiro.tsx`): o honorário é lançado para um cliente e, a escolher, a RT, um serviço recorrente, um não recorrente ou "outro serviço deste cliente" (avulso). "Recebido no ano" separa recorrentes (RT inclusa), não recorrentes e avulsos.
+6. **Busca geral do topo** (`src/components/busca-geral.tsx`): acha clientes e serviços; a RT aparece no grupo "Serviços" e abre a ficha do serviço dela.
+7. **Gestão (superadmin):** Planos ganhou o painel **"Regra do CRQ"** (`src/components/gestao-planos.tsx`) e perdeu o limite de RT; a aba IA ganhou as duas operações novas. A aba **Serviços** (`src/components/gestao-servicos.tsx`) cuida do catálogo da plataforma (a RT é um tipo fixo, que não se exclui nem desativa) e das etapas padrão de cada serviço, além de mostrar os serviços criados pelos escritórios. A regra do CRQ ficou em Planos, não em "Configurações".
 
 ## 6. IA
 
-- **IA do cliente** (`cliente_conversar`): o servidor monta o contexto do cliente (dados, RTs, projetos com etapas e bloqueios, últimos registros do histórico, documentos, financeiro) e a conversa fica salva por químico e cliente (aba "IA do cliente"). Prompt e modelo configuráveis na aba IA da gestão, como as outras operações.
+- **IA do cliente** (`cliente_conversar`): o servidor monta o contexto do cliente (dados, RTs, serviços com etapas e bloqueios, últimos registros do histórico, documentos, financeiro) e a conversa fica salva por químico e cliente (aba "IA do cliente"). Prompt e modelo configuráveis na aba IA da gestão, como as outras operações.
   - Exemplos: "O que falta no parecer?", "Em que etapa está a AFE?", "Resume o que fiz neste cliente em novembro."
-- **IA da carteira** (`carteira_conversar`): a pergunta sem cliente usa um resumo dos projetos e RTs do químico. Aberta pela lista de Projetos.
+- **IA da carteira** (`carteira_conversar`): a pergunta sem cliente usa um resumo dos serviços (a RT inclusa) do químico. Aberta pela lista de Serviços.
 - **Depois:** ler o conteúdo dos PDFs anexados (hoje a IA vê só o nome do arquivo).
 
 ## 7. Fases de entrega
@@ -154,13 +175,14 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 |---|---|---|
 | 1 | **Clientes:** tabela, migração das RTs atuais, tela Clientes com a ficha, RT ligada ao cliente com honorário mensal. Diário e documentos ligados ao cliente. | Entregue |
 | 2 | **Regra do CRQ separada do plano:** `platform_settings`, gatilho por empresas distintas, sai o limite de RT dos planos, gestão e textos (Ajuda, site, RN-001 da visão de produto). | Entregue |
-| 3 | **Catálogo e projetos:** `service_types`, `projects`, `project_stages`, modelos de etapas; telas Projetos e ficha do projeto; aba Projetos no cliente. | Entregue (com a aba Serviços na gestão) |
-| 4 | **Dinheiro e painel:** financeiro com cliente e projeto, fixa × variável, Dashboard novo (projetos travados, etapas da semana). | Entregue, **exceto alertas gravados** (etapa vencida e projeto travado aparecem no Dashboard, mas não viram linha em `alerts`) |
+| 3 | **Catálogo e serviços:** `service_types`, `services` (criada como `projects`), `service_stages`, modelos de etapas; tela Serviços e ficha do serviço; aba Serviços no cliente. | Entregue (com a aba Serviços na gestão) |
+| 4 | **Dinheiro e painel:** financeiro com cliente e serviço, recorrente × não recorrente × avulso, Dashboard novo (serviços travados, etapas da semana). | Entregue, **exceto alertas gravados** (etapa vencida e serviço travado aparecem no Dashboard, mas não viram linha em `alerts`) |
 | 5 | **IA do cliente** (aba IA na ficha). | Entregue |
 | 6 | **IA da carteira** + posicionamento "portal do químico". | Entregue: IA da carteira e posicionamento da landing, do login e do SEO para o químico consultor (o nome RTQuímico fica até a troca de marca) |
+| 7 | **Clientes e serviços (10/12/2026):** renomeia projeto → serviço, todo serviço recorrente ou não, RT como serviço (`sync_rt_service`), menu e rotas novos, catálogo com `recurring` e `is_rt`. Seção 4.4. | Entregue no código; falta publicar |
 | depois | Convite somente leitura para o cliente, central de FDS (`PLANO_IMPLEMENTACAO_FISPQ.md`), IA lendo PDFs, nome definitivo. | Aberto |
 
-**Testes que cobrem a entrega:** `src/lib/portal.test.ts`, `src/lib/ia-cliente.test.ts`, `src/lib/planos.test.ts` (Vitest); `e2e/clientes-projetos.spec.ts`, `e2e/limite-rts.spec.ts`, `e2e/planos-limites.spec.ts`, `e2e/regressao-financeiro.spec.ts` (Playwright). **Ajuda:** `src/lib/ajuda/clientes-projetos.ts`.
+**Testes que cobrem a entrega:** `src/lib/portal.test.ts`, `src/lib/ia-cliente.test.ts`, `src/lib/planos.test.ts` (Vitest); `e2e/clientes-servicos.spec.ts`, `e2e/limite-rts.spec.ts`, `e2e/planos-limites.spec.ts`, `e2e/regressao-financeiro.spec.ts` (Playwright). **Ajuda:** `src/lib/ajuda/clientes-servicos.ts`.
 
 ## 8. Riscos
 
@@ -179,8 +201,8 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 2. Lista completa de serviços que um químico oferece.
 3. Etapas típicas de cada serviço (viram os modelos padrão).
 4. O limite de 6 empresas vale igual em todos os CRQs regionais? Uma empresa pode ter mais de um RT ao mesmo tempo? (Hoje o produto conta empresas distintas: duas RTs da mesma empresa contam uma vez.)
-5. Há serviço recorrente além da RT (ex.: piscina ou água de poço com análise mensal)?
-6. Como se cobra o projeto: valor fechado, por etapa, por hora? Há sinal na entrada?
+5. ~~Há serviço recorrente além da RT?~~ **Decidido em 10/12/2026:** todo serviço é declarado recorrente ou não (seção 4.4); "Consultoria mensal" nasce como tipo recorrente da plataforma.
+6. Como se cobra o serviço não recorrente: valor fechado, por etapa, por hora? Há sinal na entrada?
 7. Há prazos e renovações (licença sanitária, AFE) que a plataforma deve alertar? Com quanta antecedência?
 8. O cliente precisa acompanhar (login somente leitura) ou receber documentos pela plataforma?
 9. Quais documentos têm modelo e quais são sempre únicos?
@@ -190,10 +212,10 @@ Cada fase termina com testes unitários (Vitest) da regra, E2E (Playwright) **s�
 | Pendência | Detalhe |
 |---|---|
 | ~~Aba **Serviços** na Gestão~~ | ~~Catálogo da plataforma e modelos padrão de etapas editáveis pela tela.~~ Entregue em 10/12/2026 (`src/components/gestao-servicos.tsx`). |
-| Conferência visual no celular | As telas novas (Clientes, Projetos, Dashboard) ainda não foram conferidas no celular. |
+| Conferência visual no celular | As telas novas (Clientes, Serviços, Dashboard) ainda não foram conferidas no celular. |
 | Respostas do químico consultor | Seção 9, perguntas 2 a 9. |
 | ~~Posicionamento "portal do químico"~~ | Entregue em 10/12/2026. Fica a troca do nome do produto (RTQuímico), a decidir. |
-| Alertas de etapa vencida e projeto travado | Hoje só no Dashboard; não gravam em `alerts`. Decidir se vale gravar (notificações, Google Agenda). |
+| Alertas de etapa vencida e serviço travado | Hoje só no Dashboard; não gravam em `alerts`. Decidir se vale gravar (notificações, Google Agenda). |
 | Rótulo "Dashboard" | O plano previa "Painel"; decidir se renomeia. |
-| `stage_id` no diário | Previsto no plano, não implementado; o histórico liga ao projeto, não à etapa. |
+| `stage_id` no diário | Previsto no plano, não implementado; o histórico liga ao serviço, não à etapa. |
 | ~~Texto do plano Personalizado~~ | Corrigido na landing. |

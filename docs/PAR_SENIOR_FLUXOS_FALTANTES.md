@@ -75,7 +75,7 @@ Cada item abaixo traz: se vale agora, o comportamento recomendado e a alternativ
 | Responsável, status | Não se edita aqui | Não se edita aqui |
 
   - **RT encerrada:** só observações. O resto fica congelado. Para mexer, reativar primeiro (item 3).
-  - **Registro automático no diário**, só quando a RT já foi comunicada. Texto sugerido: "Dados da RT corrigidos em 08/12/2026 às 09:51 por Mariana Vieira: vigência de 10/03/2027 para 10/03/2028; número de (vazio) para TRT-2026-0182." Sempre com antes e depois, quem e quando. Para RT ainda não comunicada, **não registrar** (não há o que provar ainda, e vira ruído).
+  - **Registro automático no diário**, só quando a RT já foi comunicada. Texto sugerido: "Dados da RT corrigidos em 08/12/2026 às 09:51 por Mariana Tavares: vigência de 10/03/2027 para 10/03/2028; número de (vazio) para TRT-2026-0182." Sempre com antes e depois, quem e quando. Para RT ainda não comunicada, **não registrar** (não há o que provar ainda, e vira ruído).
   - **Datas:** valem as mesmas regras do cadastro (vigência não pode ser antes do início). Depois de salvar, atualizar a Agenda do Google, como o cadastro já faz.
   - **Alertas de vencimento:** hoje não existe geração de alerta de 30 e 7 dias (RN-003, correção de 22/07), então mudar a data não precisa "refazer" alerta nenhum. Quando o motor de vencimento existir, ele lê a data nova.
   - **Limite de 6:** editar não muda o status nem o responsável, então não afeta.

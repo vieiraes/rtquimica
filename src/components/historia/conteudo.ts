@@ -48,6 +48,6 @@ export const HISTORIA: readonly CartaoHistoria[] = [
     rotulo: "Fim do dia",
     titulo: "Quatro RTs em dia. O CRQ comunicado. O leão calculado.",
     texto:
-      "No Quadro do CRQ, a RT nova passou para \"Início comunicado\" com o protocolo. O honorário da Aqua Vale entrou e o carnê-leão do mês já está calculado. Amanhã começa com o painel dizendo o que precisa de você.",
+      "Na ficha da RT nova, o início ficou comunicado ao CRQ, com o protocolo guardado. O honorário da Aqua Vale entrou e o carnê-leão do mês já está calculado. Amanhã começa com o painel dizendo o que precisa de você.",
   },
 ];

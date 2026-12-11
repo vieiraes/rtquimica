@@ -1,5 +1,6 @@
-// Dados do portal do químico: clientes, catálogo de serviços, modelos de etapas e projetos com etapas.
-// Carrega uma vez (App) e serve Clientes, Projetos e o Painel. Sem Supabase (modo demonstração e testes), trabalha
+// Dados do portal do químico: clientes, catálogo de serviços, modelos de etapas e os serviços de cada cliente.
+// Carrega uma vez (App) e serve Clientes, Serviços e o Painel. Serviço mensal e com etapas vivem na mesma tabela
+// (projects); o que muda é o modo do tipo de serviço. A RT fica à parte (technical_responsibilities). Sem Supabase (modo demonstração e testes), trabalha
 // em memória com o cenário de src/data/portal-demo.ts. Quem protege os dados é o RLS; aqui só a tela.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
@@ -8,7 +9,7 @@ import { normalizarDocumento } from "./portal";
 import { clientesDemo, modelosDemo, projetosDemo, servicosDemo } from "../data/portal-demo";
 import type { Cliente, ClientePayload, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, ProjetoPayload, StatusProjeto, TipoServico } from "../types";
 
-const SELECT_PROJETO = "*, project_stages(*)";
+const SELECT_PROJETO = "*, service_stages(*)";
 
 /** Mensagem de erro do banco (raise exception do gatilho) ou uma genérica. */
 function falha(error: { message?: string; code?: string } | null, padrao: string): never {
@@ -46,7 +47,7 @@ export interface Portal {
   salvarCliente: (dados: ClientePayload, id?: string) => Promise<Cliente>;
   ativarCliente: (id: string, ativo: boolean) => Promise<void>;
   excluirCliente: (id: string) => Promise<void>;
-  criarServico: (nome: string) => Promise<TipoServico>;
+  criarServico: (nome: string, recorrente: boolean) => Promise<TipoServico>;
   salvarModelo: (servicoId: string, etapas: string[]) => Promise<void>;
   criarProjeto: (dados: ProjetoPayload) => Promise<Projeto>;
   editarProjeto: (id: string, dados: Omit<ProjetoPayload, "etapas" | "salvarModelo">) => Promise<void>;
@@ -74,7 +75,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
         supabase.from("clients").select("*").order("name"),
         supabase.from("service_types").select("*").order("sort_order").order("name"),
         supabase.from("service_stage_templates").select("*"),
-        supabase.from("projects").select(SELECT_PROJETO).order("created_at", { ascending: false }),
+        supabase.from("services").select(SELECT_PROJETO).order("created_at", { ascending: false }),
       ]);
       if (c.error) throw c.error;
       if (p.error) throw p.error;
@@ -92,8 +93,8 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
   const trocarProjeto = (p: Projeto) => setProjetos((atual) => atual.some((x) => x.id === p.id) ? atual.map((x) => (x.id === p.id ? p : x)) : [p, ...atual]);
 
   const lerProjeto = async (id: string) => {
-    const { data, error } = await supabase!.from("projects").select(SELECT_PROJETO).eq("id", id).single();
-    if (error) falha(error, "Não consegui atualizar o projeto.");
+    const { data, error } = await supabase!.from("services").select(SELECT_PROJETO).eq("id", id).single();
+    if (error) falha(error, "Não consegui atualizar o serviço.");
     trocarProjeto(mapProjeto(data));
   };
 
@@ -125,7 +126,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
   };
 
   const excluirCliente: Portal["excluirCliente"] = async (id) => {
-    if (projetos.some((p) => p.clienteId === id)) throw new Error("Este cliente tem projetos. Exclua os projetos ou desative o cliente.");
+    if (projetos.some((p) => p.clienteId === id)) throw new Error("Este cliente tem serviços. Exclua os serviços ou desative o cliente.");
     if (supabase) {
       const { error } = await supabase.from("clients").delete().eq("id", id);
       if (error) falha(error, "Não consegui excluir o cliente.");
@@ -133,16 +134,16 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     setClientes((atual) => atual.filter((c) => c.id !== id));
   };
 
-  const criarServico: Portal["criarServico"] = async (nome) => {
+  const criarServico: Portal["criarServico"] = async (nome, recorrente) => {
     const limpo = nome.trim();
     if (limpo.length < 2) throw new Error("Escreva o nome do serviço.");
     if (servicos.some((s) => s.nome.toLowerCase() === limpo.toLowerCase())) throw new Error("Esse serviço já está no catálogo.");
     if (!supabase) {
-      const s: TipoServico = { id: `s${Date.now()}`, nome: limpo, descricao: null, ativo: true, ordem: 500, daPlataforma: false };
+      const s: TipoServico = { id: `s${Date.now()}`, nome: limpo, descricao: null, ativo: true, ordem: 500, daPlataforma: false, recorrente, ehRt: false };
       setServicos((atual) => [...atual, s]);
       return s;
     }
-    const { data, error } = await supabase.from("service_types").insert({ tenant_id: tenantId, name: limpo, sort_order: 500 }).select().single();
+    const { data, error } = await supabase.from("service_types").insert({ tenant_id: tenantId, name: limpo, sort_order: 500, recurring: recorrente }).select().single();
     if (error) falha(error, "Não consegui criar o serviço.");
     const s = mapServico(data);
     setServicos((atual) => [...atual, s]);
@@ -166,7 +167,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
   };
 
   const camposProjeto = (d: Omit<ProjetoPayload, "etapas" | "salvarModelo">) => ({
-    client_id: d.clienteId, service_type_id: d.servicoId, title: d.titulo.trim(), price_cents: d.valor,
+    client_id: d.clienteId, service_type_id: d.servicoId, title: d.titulo.trim(), price_cents: d.valor, recurring: d.recorrente,
     billing_note: d.cobranca?.trim() || null, start_date: d.inicio, due_date: d.prazo || null, notes: d.observacoes?.trim() || null,
   });
 
@@ -175,7 +176,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     if (!supabase) {
       const id = `p${Date.now()}`;
       const p: Projeto = {
-        id, clienteId: dados.clienteId, servicoId: dados.servicoId, responsavelId: userId ?? null, titulo: dados.titulo.trim(), status: "active",
+        id, clienteId: dados.clienteId, servicoId: dados.servicoId, responsavelId: userId ?? null, titulo: dados.titulo.trim(), recorrente: dados.recorrente, status: "active",
         valor: dados.valor, cobranca: dados.cobranca, inicio: dados.inicio, prazo: dados.prazo, concluidoEm: null, canceladoEm: null,
         observacoes: dados.observacoes, criadoEm: new Date().toISOString(),
         etapas: nomes.map((nome, i) => ({ id: `${id}-e${i + 1}`, projetoId: id, posicao: i + 1, nome, status: "todo", prazo: null, motivoTrava: null, travadaEm: null, concluidaEm: null, observacoes: null })),
@@ -184,17 +185,17 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       if (dados.salvarModelo) await salvarModelo(dados.servicoId, nomes);
       return p;
     }
-    const { data, error } = await supabase.from("projects").insert({ ...camposProjeto(dados), tenant_id: tenantId, user_id: userId }).select().single();
-    if (error) falha(error, "Não consegui criar o projeto.");
+    const { data, error } = await supabase.from("services").insert({ ...camposProjeto(dados), tenant_id: tenantId, user_id: userId }).select().single();
+    if (error) falha(error, "Não consegui criar o serviço.");
     if (nomes.length) {
-      const { error: erroEtapas } = await supabase.from("project_stages").insert(nomes.map((nome, i) => ({ tenant_id: tenantId, project_id: data.id, position: i + 1, name: nome })));
+      const { error: erroEtapas } = await supabase.from("service_stages").insert(nomes.map((nome, i) => ({ tenant_id: tenantId, service_id: data.id, position: i + 1, name: nome })));
       if (erroEtapas) {
-        await supabase.from("projects").delete().eq("id", data.id);
-        falha(erroEtapas, "Não consegui criar as etapas do projeto.");
+        await supabase.from("services").delete().eq("id", data.id);
+        falha(erroEtapas, "Não consegui criar as etapas do serviço.");
       }
     }
     if (dados.salvarModelo) await salvarModelo(dados.servicoId, nomes).catch(() => undefined);
-    const { data: completo } = await supabase.from("projects").select(SELECT_PROJETO).eq("id", data.id).single();
+    const { data: completo } = await supabase.from("services").select(SELECT_PROJETO).eq("id", data.id).single();
     const p = mapProjeto(completo ?? data);
     trocarProjeto(p);
     return p;
@@ -205,27 +206,27 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       setProjetos((atual) => atual.map((p) => (p.id === id ? { ...p, ...dados, titulo: dados.titulo.trim() } : p)));
       return;
     }
-    const { error } = await supabase.from("projects").update(camposProjeto(dados)).eq("id", id);
-    if (error) falha(error, "Não consegui salvar o projeto.");
+    const { error } = await supabase.from("services").update(camposProjeto(dados)).eq("id", id);
+    if (error) falha(error, "Não consegui salvar o serviço.");
     await lerProjeto(id);
   };
 
   const mudarStatusProjeto: Portal["mudarStatusProjeto"] = async (id, status) => {
     if (!supabase) {
       const p = projetos.find((x) => x.id === id);
-      if (status === "done" && p?.etapas.some((e) => e.status !== "done")) throw new Error("Conclua todas as etapas antes de concluir o projeto.");
+      if (status === "done" && !p?.recorrente && p?.etapas.some((e) => e.status !== "done")) throw new Error("Conclua todas as etapas antes de concluir o serviço.");
       setProjetos((atual) => atual.map((x) => (x.id === id ? { ...x, status, concluidoEm: status === "done" ? new Date().toISOString() : null, canceladoEm: status === "canceled" ? new Date().toISOString() : null } : x)));
       return;
     }
-    const { error } = await supabase.from("projects").update({ status }).eq("id", id);
-    if (error) falha(error, "Não consegui mudar o projeto.");
+    const { error } = await supabase.from("services").update({ status }).eq("id", id);
+    if (error) falha(error, "Não consegui mudar o serviço.");
     await lerProjeto(id);
   };
 
   const excluirProjeto: Portal["excluirProjeto"] = async (id) => {
     if (supabase) {
-      const { error } = await supabase.from("projects").delete().eq("id", id);
-      if (error) falha(error, "Não consegui excluir o projeto.");
+      const { error } = await supabase.from("services").delete().eq("id", id);
+      if (error) falha(error, "Não consegui excluir o serviço.");
     }
     setProjetos((atual) => atual.filter((p) => p.id !== id));
   };
@@ -242,7 +243,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       mexerEtapas(projetoId, (es) => [...es, { id: `${projetoId}-e${Date.now()}`, projetoId, posicao, nome: limpo, status: "todo", prazo, motivoTrava: null, travadaEm: null, concluidaEm: null, observacoes: null }]);
       return;
     }
-    const { error } = await supabase.from("project_stages").insert({ tenant_id: tenantId, project_id: projetoId, position: posicao, name: limpo, due_date: prazo });
+    const { error } = await supabase.from("service_stages").insert({ tenant_id: tenantId, service_id: projetoId, position: posicao, name: limpo, due_date: prazo });
     if (error) falha(error, "Não consegui adicionar a etapa.");
     await lerProjeto(projetoId);
   };
@@ -269,14 +270,14 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     if (m.prazo !== undefined) linha.due_date = m.prazo || null;
     if (m.motivoTrava !== undefined) linha.blocked_reason = m.motivoTrava?.trim() || null;
     if (m.observacoes !== undefined) linha.notes = m.observacoes?.trim() || null;
-    const { error } = await supabase.from("project_stages").update(linha).eq("id", etapa.id);
+    const { error } = await supabase.from("service_stages").update(linha).eq("id", etapa.id);
     if (error) falha(error, "Não consegui salvar a etapa.");
     await lerProjeto(etapa.projetoId);
   };
 
   const removerEtapa: Portal["removerEtapa"] = async (etapa) => {
     if (supabase) {
-      const { error } = await supabase.from("project_stages").delete().eq("id", etapa.id);
+      const { error } = await supabase.from("service_stages").delete().eq("id", etapa.id);
       if (error) falha(error, "Não consegui remover a etapa.");
     }
     mexerEtapas(etapa.projetoId, (es) => es.filter((e) => e.id !== etapa.id));
@@ -290,8 +291,8 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     if (!vizinha) return;
     if (supabase) {
       const [a, b] = await Promise.all([
-        supabase.from("project_stages").update({ position: vizinha.posicao }).eq("id", etapa.id),
-        supabase.from("project_stages").update({ position: etapa.posicao }).eq("id", vizinha.id),
+        supabase.from("service_stages").update({ position: vizinha.posicao }).eq("id", etapa.id),
+        supabase.from("service_stages").update({ position: etapa.posicao }).eq("id", vizinha.id),
       ]);
       if (a.error || b.error) falha(a.error ?? b.error, "Não consegui mudar a ordem.");
     }
@@ -319,7 +320,7 @@ export async function enviarDocumento(p: { tenantId: string; userId: string | nu
   const { error: erroEnvio } = await supabase.storage.from("documentos").upload(caminho, p.arquivo);
   if (erroEnvio) throw new Error(`Não consegui enviar ${p.arquivo.name}.`);
   const { data, error } = await supabase.from("documents").insert({
-    tenant_id: p.tenantId, client_id: p.clienteId, project_id: p.projetoId ?? null, name: p.arquivo.name,
+    tenant_id: p.tenantId, client_id: p.clienteId, service_id: p.projetoId ?? null, name: p.arquivo.name,
     file_url: caminho, storage_path: caminho, uploaded_by: p.userId, size_bytes: p.arquivo.size,
   }).select().single();
   if (error) {

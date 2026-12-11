@@ -155,7 +155,7 @@ export function pinos(): Pino[] {
     { id: "fispq", texto: `${TOTAL_TAMBORES}/${TOTAL_TAMBORES} tambores rotulados`, capitulo: 4, pos: [PATIO_TAMBORES.x, 4.9, PATIO_TAMBORES.z], tom: "destaque" },
     { id: "checklist", texto: "Checklist de conformidade · 100%", capitulo: 4, pos: sobre(e.distrib, 0.2) },
     { id: "pop", texto: "POP com NBR 14725 e NR-20", capitulo: 4, pos: sobre(e.distrib, 1.1) },
-    { id: "crq", texto: "Quadro do CRQ · protocolo registrado", capitulo: 5, pos: [0, ESCRITORIO.topo + 1.2, ESCRITORIO.z], tom: "destaque" },
+    { id: "crq", texto: "Comunicação ao CRQ · protocolo registrado", capitulo: 5, pos: [0, ESCRITORIO.topo + 1.2, ESCRITORIO.z], tom: "destaque" },
     { id: "carne", texto: "Carnê-leão do mês calculado", capitulo: 5, pos: [-2.6, ESCRITORIO.topo + 0.6, ESCRITORIO.z] },
     ...EMPRESAS.map((x) => ({ id: `conforme-${x.id}`, texto: "Conforme", capitulo: 5, pos: sobre(x, 0.2) })),
   ];

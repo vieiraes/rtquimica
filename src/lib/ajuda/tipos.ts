@@ -6,8 +6,9 @@ import type { Papel } from "../papeis";
 /** Capturas de tela em public/ajuda/<id>.webp (geradas por `npm run ajuda:telas`, com os dados do seed local). */
 export const TELAS = [
   "painel",
-  "rts-lista",
-  "rts-quadro",
+  "servicos-lista",
+  "novo-servico",
+  "servico-rt-ficha",
   "rts-menu",
   "nova-rt",
   "comunicar-crq",
@@ -59,7 +60,7 @@ export type Grupo = "comece" | "carteira" | "rts" | "rotina" | "financeiro" | "c
 
 export const GRUPOS: Array<{ id: Grupo; titulo: string }> = [
   { id: "comece", titulo: "Comece por aqui" },
-  { id: "carteira", titulo: "Clientes e projetos" },
+  { id: "carteira", titulo: "Clientes e serviços" },
   { id: "rts", titulo: "Responsabilidades técnicas" },
   { id: "rotina", titulo: "Rotina técnica" },
   { id: "financeiro", titulo: "Financeiro" },

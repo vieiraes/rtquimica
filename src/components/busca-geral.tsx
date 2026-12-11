@@ -1,31 +1,29 @@
-// Busca geral do topo: procura em tudo o que a pessoa pode ver (clientes, projetos, RTs, diário, POPs, financeiro,
+// Busca geral do topo: procura em tudo o que a pessoa pode ver (clientes, serviços, RTs, diário, POPs, financeiro,
 // equipe, alertas e páginas) e mostra os resultados numa lista logo abaixo, enquanto digita. Clicar abre a página já
-// filtrada pelo termo (?q=); cliente e projeto abrem direto na ficha.
-import { Bell, BookOpen, Building2, FileText, FolderKanban, LayoutDashboard, Search, ShieldCheck, UsersRound, Wallet, X } from "lucide-react";
+// filtrada pelo termo (?q=); cliente e serviço abrem direto na ficha.
+import { Bell, BookOpen, Building2, FileText, Briefcase, LayoutDashboard, Search, UsersRound, Wallet, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { supabase } from "../lib/supabase";
 import { paginasDoPapel, ehQuimico, type Papel } from "../lib/papeis";
-import { formatarDocumento, nomeCliente, progresso, ROTULO_SITUACAO, situacao } from "../lib/portal";
+import { formatarDocumento, nomeCliente, progresso, ROTULO_RECORRENTE, ROTULO_SITUACAO, situacao } from "../lib/portal";
 import { abrirFicha } from "../lib/rotas";
 import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 
-type Grupo = "Páginas" | "Clientes" | "Projetos" | "RTs" | "Diário técnico" | "POPs" | "Financeiro" | "Pessoas" | "Escritórios" | "Alertas";
-/** `ficha`: cliente ou projeto, que abre direto na ficha em vez da lista filtrada */
-interface Resultado { grupo: Grupo; titulo: string; detalhe: string; busca: string; pagina: Page; termo?: string; ficha?: { pagina: "clientes" | "projetos"; id: string } }
+type Grupo = "Páginas" | "Clientes" | "Serviços" | "Diário técnico" | "POPs" | "Financeiro" | "Pessoas" | "Escritórios" | "Alertas";
+/** `ficha`: cliente ou serviço, que abre direto na ficha em vez da lista filtrada */
+interface Resultado { grupo: Grupo; titulo: string; detalhe: string; busca: string; pagina: Page; termo?: string; ficha?: { pagina: "clientes" | "servicos"; id: string } }
 
 const ICONE: Record<Grupo, typeof Search> = {
-  "Páginas": LayoutDashboard, "Clientes": Building2, "Projetos": FolderKanban, "RTs": ShieldCheck, "Diário técnico": BookOpen, "POPs": FileText,
+  "Páginas": LayoutDashboard, "Clientes": Building2, "Serviços": Briefcase, "Diário técnico": BookOpen, "POPs": FileText,
   "Financeiro": Wallet, "Pessoas": UsersRound, "Escritórios": Building2, "Alertas": Bell,
 };
-const ORDEM: Grupo[] = ["Clientes", "Projetos", "RTs", "Pessoas", "Escritórios", "Diário técnico", "POPs", "Financeiro", "Alertas", "Páginas"];
+const ORDEM: Grupo[] = ["Clientes", "Serviços", "Pessoas", "Escritórios", "Diário técnico", "POPs", "Financeiro", "Alertas", "Páginas"];
 
 const PAGINAS: Array<{ pagina: Page; titulo: string; detalhe: string; extra?: string }> = [
-  { pagina: "dashboard", titulo: "Dashboard", detalhe: "Renda fixa e variável, projetos travados, RTs e alertas", extra: "inicio painel visao geral renda" },
-  { pagina: "clientes", titulo: "Clientes", detalhe: "Ficha de cada empresa atendida: RT, projetos, histórico, documentos e IA", extra: "empresas carteira documentos ia" },
-  { pagina: "projetos", titulo: "Projetos", detalhe: "Licença, AFE, parecer, FDS e outros serviços com etapas", extra: "servicos etapas licenca sanitaria afe anvisa parecer fds poco piscina travados" },
-  { pagina: "rts", titulo: "RT", detalhe: "Responsabilidades técnicas e Quadro do CRQ", extra: "responsabilidades nova rt quadro crq comunicacao kanban" },
+  { pagina: "dashboard", titulo: "Dashboard", detalhe: "Clientes e serviços ativos, recorrente por mês, em andamento e o que fazer agora", extra: "inicio painel visao geral recorrente andamento fazer agora pendencias" },
+  { pagina: "clientes", titulo: "Clientes", detalhe: "Ficha de cada empresa atendida: serviços, histórico, documentos e IA", extra: "empresas carteira documentos ia" },
+  { pagina: "servicos", titulo: "Serviços", detalhe: "RT, consultoria, licença, AFE, parecer, FDS: recorrentes ou não", extra: "servicos projetos etapas recorrente consultoria licenca sanitaria afe anvisa parecer fds poco piscina travados" },
   { pagina: "acoes", titulo: "Diário técnico", detalhe: "Registros de visitas, orientações e evidências", extra: "registrar acao relatorio pdf" },
-  { pagina: "checklist", titulo: "Conformidade", detalhe: "Checklist por empresa", extra: "checklist" },
   { pagina: "pops", titulo: "Biblioteca de POPs", detalhe: "Modelos de procedimento com fontes oficiais", extra: "procedimento operacional padrao" },
   { pagina: "financeiro", titulo: "Financeiro", detalhe: "Honorários, despesas, carnê-leão e imposto de renda", extra: "honorarios despesas carne leao imposto de renda ir darf receita" },
   { pagina: "radar", titulo: "Radar regulatório", detalhe: "Novidades do CFQ, CRQ, CONAMA, MMA e Ibama", extra: "noticias normas" },
@@ -132,10 +130,11 @@ export function BuscaGeral({ papel, tenantId, rts, actions, alerts, clientes = [
         busca: `${c.nome} ${c.atividade ?? ""} ${c.contatoNome ?? ""} ${c.documento ?? ""}`, pagina: "clientes" as const, ficha: { pagina: "clientes" as const, id: c.id },
       })),
       ...projetos.map((p) => ({
-        grupo: "Projetos" as const, titulo: p.titulo, detalhe: `${nomeCliente(porId.get(p.clienteId))} · ${ROTULO_SITUACAO[situacao(p)]} · ${progresso(p.etapas)}%`,
-        busca: p.etapas.map((e) => `${e.nome} ${e.motivoTrava ?? ""}`).join(" "), pagina: "projetos" as const, ficha: { pagina: "projetos" as const, id: p.id },
+        grupo: "Serviços" as const, titulo: p.titulo, detalhe: `${nomeCliente(porId.get(p.clienteId))} · ${p.recorrente ? ROTULO_RECORRENTE[p.status] : ROTULO_SITUACAO[situacao(p)]}${p.etapas.length ? ` · ${progresso(p.etapas)}%` : ""}`,
+        busca: p.etapas.map((e) => `${e.nome} ${e.motivoTrava ?? ""}`).join(" "), pagina: "servicos" as const, ficha: { pagina: "servicos" as const, id: p.id },
       })),
-      ...rts.map((rt) => ({ grupo: "RTs" as const, titulo: rt.empresa, detalhe: `${rt.documento} ${rt.numero} · ${rt.status} · CNPJ ${rt.cnpj}`, busca: `${rt.razaoSocial ?? ""} ${rt.cidade ?? ""} ${rt.uf ?? ""} ${rt.regional}`, pagina: "rts" as const, termo: rt.empresa })),
+      // A RT é um serviço: abre a ficha do serviço dela (o tipo vem no detalhe)
+      ...rts.map((rt) => ({ grupo: "Serviços" as const, titulo: rt.empresa, detalhe: `Responsabilidade técnica · ${rt.documento} ${rt.numero} · ${rt.status} · CNPJ ${rt.cnpj}`, busca: `${rt.razaoSocial ?? ""} ${rt.cidade ?? ""} ${rt.uf ?? ""} ${rt.regional} responsabilidade tecnica rt`, pagina: "servicos" as const, ...(rt.servicoId ? { ficha: { pagina: "servicos" as const, id: rt.servicoId } } : { termo: rt.empresa }) })),
       ...actions.map((a) => ({ grupo: "Diário técnico" as const, titulo: `${a.company}: ${a.category}`, detalhe: a.description.length > 90 ? `${a.description.slice(0, 87)}...` : a.description, busca: a.description, pagina: "acoes" as const, termo: a.company })),
       ...alerts.map((a) => ({ grupo: "Alertas" as const, titulo: a.title, detalhe: a.text, busca: "", pagina: "alertas" as const })),
     ];
@@ -170,7 +169,7 @@ export function BuscaGeral({ papel, tenantId, rts, actions, alerts, clientes = [
     else if (e.key === "Escape") { setAberta(false); setNoCelular(false); campo.current?.blur(); }
   };
 
-  const placeholder = papel === "superadmin" ? "Buscar usuário, e-mail, CRQ ou escritório..." : "Buscar RT, CNPJ, pessoa, CRQ, POP, honorário...";
+  const placeholder = papel === "superadmin" ? "Buscar usuário, e-mail, CRQ ou escritório..." : "Buscar cliente, serviço, CNPJ, POP, honorário...";
   let indice = -1;
   return (
     <div className={`busca-geral ${noCelular ? "no-celular" : ""}`} ref={caixa}>

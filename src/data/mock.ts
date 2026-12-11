@@ -42,9 +42,9 @@ export const popTemplates = [
 ];
 
 // Modo demonstração: usuários de exemplo da tela Plataforma (superadmin) e Equipe (tenant "demo")
-const escritorioDemo = { name: "Assessoria Mariana Vieira", plan: "pro" };
+const escritorioDemo = { name: "Assessoria Mariana Tavares", plan: "pro" };
 export const usuariosDemo: UsuarioPlataforma[] = [
-  { id: "u1", name: "Mariana Vieira", email: "mariana@exemplo.com.br", role: "tenant_admin", crq_number: "04289123", crq_state: "SP", created_at: "2026-01-10T12:00:00Z", tenant_id: "demo", tenants: escritorioDemo },
+  { id: "u1", name: "Mariana Tavares", email: "mariana@exemplo.com.br", role: "tenant_admin", crq_number: "04289123", crq_state: "SP", created_at: "2026-01-10T12:00:00Z", tenant_id: "demo", tenants: escritorioDemo },
   { id: "u2", name: "Carla Souza", email: "carla@exemplo.com.br", role: "tenant_member", crq_number: "04311876", crq_state: "SP", created_at: "2026-02-03T12:00:00Z", tenant_id: "demo", tenants: escritorioDemo },
   { id: "u4", name: "João Química", email: "joao@exemplo.com.br", role: "tenant_admin", crq_number: "05120034", crq_state: "RJ", created_at: "2026-04-22T12:00:00Z", tenant_id: "demo2", tenants: { name: "João Química Ltda", plan: "basic" } },
 ];

@@ -311,8 +311,8 @@ test.describe("Isolamento entre escritórios", () => {
   test("o titular do A vê a própria RT; o titular do B não a vê na lista, no painel nem na busca", async ({ browser }) => {
     const paginaA = await pagina(browser);
     await entrar(paginaA, A.email);
-    await paginaA.goto("/responsabilidades");
-    await expect(paginaA.getByText(empresaA).first()).toBeVisible();
+    await paginaA.goto("/servicos");
+    await expect(paginaA.locator(".pq-linha", { hasText: empresaA })).toBeVisible();
     await paginaA.getByLabel("Buscar em tudo").fill(empresaA);
     await expect(paginaA.locator("#busca-geral-lista")).toContainText(empresaA);
     await paginaA.context().close();
@@ -321,8 +321,8 @@ test.describe("Isolamento entre escritórios", () => {
     await entrar(paginaB, B.email);
     await expect(paginaB.locator(".app-shell")).toBeVisible();
     await expect(paginaB.getByText(empresaA)).toHaveCount(0);
-    await paginaB.goto("/responsabilidades");
-    await expect(paginaB.getByRole("heading", { name: "Nenhuma RT encontrada" })).toBeVisible();
+    await paginaB.goto("/servicos");
+    await expect(paginaB.getByRole("heading", { name: "Nenhum serviço aqui" })).toBeVisible();
     await expect(paginaB.getByText(empresaA)).toHaveCount(0);
     // A busca geral não acha a empresa nem o titular do A (a lista mostra "Nada encontrado")
     await paginaB.getByLabel("Buscar em tudo").fill(empresaA);

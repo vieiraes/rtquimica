@@ -1,5 +1,5 @@
 // Gera as capturas da Central de ajuda (public/ajuda/<tela>.webp) com os dados do seed local.
-// Uso: npm run ajuda:telas   (app local em http://localhost:5308, pelo portal da infraestrutura-local)
+// Uso: npm run ajuda:telas   (app local em http://localhost:5308, pelo portal da infraestrutura-local; outro endereço: AJUDA_BASE_URL)
 // Só abre telas e janelas, sem salvar nada. Roda só contra o Supabase local. Depois de mudar uma tela, rode de novo.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -63,6 +63,16 @@ async function ir(page, caminho) {
   await page.waitForTimeout(700);
 }
 
+/** Rola até o elemento ficar logo abaixo da barra do topo (fixa), sem ficar escondido por ela */
+async function rolarAte(page, alvo) {
+  await alvo.waitFor();
+  await alvo.evaluate((el) => {
+    const topo = document.querySelector(".topbar")?.getBoundingClientRect().height ?? 0;
+    window.scrollTo({ top: window.scrollY + el.getBoundingClientRect().top - topo - 12, behavior: "instant" });
+  });
+  await page.waitForTimeout(400);
+}
+
 let feitas = 0;
 async function capturar(page, nome) {
   if (so.length && !so.includes(nome)) return;
@@ -83,18 +93,26 @@ try {
   await page.getByRole("combobox", { name: "Buscar em tudo" }).fill("bio");
   await page.waitForTimeout(900); await capturar(page, "busca");
 
-  await ir(page, "/responsabilidades"); await capturar(page, "rts-lista");
-  await page.getByRole("button", { name: /^Mais detalhes: / }).first().click(); await capturar(page, "rts-menu");
+  // Serviços: lista única; a RT é um serviço e o cadastro dela passa pelo "Novo serviço"
+  await ir(page, "/servicos"); await capturar(page, "servicos-lista");
+  await page.locator(".page-heading").getByRole("button", { name: "Novo serviço" }).click();
+  await page.getByRole("dialog").getByRole("combobox", { name: /^Serviço/ }).selectOption({ label: "Responsabilidade técnica (RT)" });
+  await capturar(page, "novo-servico");
+  await page.getByRole("dialog").getByRole("button", { name: "Continuar no formulário da RT" }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "Nova RT" }).waitFor(); await capturar(page, "nova-rt");
+  // /responsabilidades abre a lista já filtrada pela RT
   await ir(page, "/responsabilidades");
-  await page.getByRole("button", { name: "Nova RT" }).first().click(); await capturar(page, "nova-rt");
+  await page.locator(".pq-linha").first().getByRole("button", { name: /^Mais detalhes: / }).click(); await capturar(page, "rts-menu");
+  await page.getByRole("menuitem", { name: "Comunicação ao CRQ", exact: true }).click();
+  await page.getByRole("dialog").waitFor(); await capturar(page, "comunicar-crq");
   await ir(page, "/responsabilidades");
-  await page.getByRole("tab", { name: /Quadro do CRQ/ }).click(); await capturar(page, "rts-quadro");
-  await page.getByRole("button", { name: "Comunicar ao CRQ" }).first().click(); await capturar(page, "comunicar-crq");
+  await page.locator(".pq-linha").first().locator("button.pq-nome").click();
+  await page.getByRole("article", { name: "Comunicação ao CRQ" }).waitFor(); await capturar(page, "servico-rt-ficha");
+  await rolarAte(page, page.getByRole("region", { name: "Conformidade" })); await capturar(page, "conformidade");
 
   await ir(page, "/alertas"); await capturar(page, "alertas");
   await ir(page, "/diario"); await capturar(page, "diario");
   await page.getByRole("button", { name: "Registrar ação" }).first().click(); await capturar(page, "registrar-acao");
-  await ir(page, "/conformidade"); await capturar(page, "conformidade");
   await ir(page, "/pops"); await capturar(page, "pops");
   await ir(page, "/radar"); await capturar(page, "radar");
   await ir(page, "/financeiro"); await capturar(page, "financeiro");
@@ -129,7 +147,7 @@ try {
   await adm.locator(".plano-cartao").first().waitFor();
   await capturar(adm, "plataforma-planos");
   await ir(adm, "/plataforma?aba=clientes");
-  await adm.locator(".clientes-table > div", { hasText: "Assessoria Mariana Vieira" }).locator(".cliente-nome").click();
+  await adm.locator(".clientes-table > div", { hasText: "Assessoria Mariana Tavares" }).locator(".cliente-nome").click();
   const fichaPlano = adm.locator(".ficha-plano");
   await fichaPlano.scrollIntoViewIfNeeded();
   await capturar(adm, "plataforma-ficha-plano");

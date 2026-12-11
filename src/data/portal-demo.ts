@@ -21,9 +21,11 @@ export const clientesDemo: Cliente[] = [
   cliente("c8", "José Pereira", "Sítio Boa Água", "12345678909", { cidade: "Atibaia", contatoNome: "José Pereira" }),
 ];
 
-const servico = (id: string, nome: string, ordem: number, descricao: string): TipoServico => ({ id, nome, descricao, ativo: true, ordem, daPlataforma: true });
+const servico = (id: string, nome: string, ordem: number, descricao: string, recorrente = false, ehRt = false): TipoServico => ({ id, nome, descricao, ativo: true, ordem, daPlataforma: true, recorrente, ehRt });
 
 export const servicosDemo: TipoServico[] = [
+  servico("srt", "Responsabilidade técnica", 1, "O químico responde tecnicamente pela empresa perante o CRQ. Valor todo mês.", true, true),
+  servico("s0", "Consultoria mensal", 5, "Acompanhamento técnico com valor fixo por mês, sem responsabilidade técnica.", true),
   servico("s1", "Licença sanitária", 10, "Licença da vigilância sanitária para a empresa cliente."),
   servico("s2", "AFE Anvisa", 20, "Autorização de Funcionamento de Empresa, emitida pela Anvisa."),
   servico("s3", "Parecer técnico", 30, "Documento técnico elaborado para o cliente."),
@@ -45,7 +47,7 @@ const etapas = (projetoId: string, lista: Array<[string, StatusEtapa, number | n
   }));
 
 const projeto = (id: string, clienteId: string, servicoId: string, titulo: string, valor: number, inicio: number, prazo: number, lista: Parameters<typeof etapas>[1], extra: Partial<Projeto> = {}): Projeto => ({
-  id, clienteId, servicoId, responsavelId: null, titulo, status: "active", valor, cobranca: null, inicio: dia(inicio), prazo: dia(prazo),
+  id, clienteId, servicoId, responsavelId: null, titulo, recorrente: false, status: "active", valor, cobranca: null, inicio: dia(inicio), prazo: dia(prazo),
   concluidoEm: null, canceladoEm: null, observacoes: null, criadoEm: new Date().toISOString(), etapas: etapas(id, lista), ...extra,
 });
 
@@ -68,4 +70,5 @@ export const projetosDemo: Projeto[] = [
   projeto("p5", "c8", "s5", "Laudo de potabilidade do poço", 240000, -10, -3, [
     ["Coletar amostra", "done", null, null], ["Receber resultado do laboratório", "done", null, null], ["Emitir laudo", "done", null, null],
   ], { status: "done", concluidoEm: new Date().toISOString() }),
+  projeto("p6", "c7", "s0", "Consultoria mensal: Essenza", 120000, -90, 0, [], { prazo: null, cobranca: "Todo dia 10", recorrente: true }),
 ];

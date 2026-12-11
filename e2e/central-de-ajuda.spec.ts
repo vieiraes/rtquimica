@@ -41,9 +41,10 @@ test("menu lateral, botão ? do topo e \"Como usar esta tela\" levam ao assunto 
   await expect(page).toHaveURL(/\/ajuda\?topico=financeiro$/);
   await expect(page.getByRole("heading", { level: 2, name: /Financeiro/ })).toBeVisible();
 
+  // O endereço antigo da RT abre Serviços (filtrado pela RT); a ajuda da tela é a de Serviços
   await page.goto("/responsabilidades");
   await page.getByRole("button", { name: "Ajuda", exact: true }).click();
-  await expect(page).toHaveURL(/\/ajuda\?topico=cadastrar-rt$/);
+  await expect(page).toHaveURL(/\/ajuda\?topico=servicos$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/responsabilidades$/);
 
@@ -72,7 +73,7 @@ test("assunto: passo a passo, tabela, imagem que amplia, perguntas e \"Abrir a t
   await pergunta.locator("summary").click();
   await expect(pergunta.locator("p")).toBeVisible();
 
-  await artigo.getByRole("button", { name: /Abrir a tela RT/ }).click();
+  await artigo.getByRole("button", { name: /^Abrir a tela Serviços/ }).click();
   await expect(page).toHaveURL(/\/responsabilidades$/);
 });
 

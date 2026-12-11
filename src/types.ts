@@ -1,6 +1,7 @@
 export type Page =
   | "dashboard"
   | "clientes"
+  | "servicos"
   | "projetos"
   | "rts"
   | "alertas"
@@ -31,8 +32,10 @@ export interface RT {
   responsavelId?: string | null;
   /** Cliente (empresa atendida) a que a RT pertence */
   clienteId?: string | null;
-  /** Honorário mensal combinado, em centavos (renda fixa) */
+  /** Honorário mensal combinado, em centavos (vai para o serviço da RT) */
   honorarioMensal?: number | null;
+  /** O serviço desta RT (services): a RT é um dos serviços do cliente */
+  servicoId?: string | null;
   /** % do checklist de conformidade salvo; null = ainda sem revisão */
   progresso: number | null;
   /** Da consulta de CNPJ (quando houve) */
@@ -150,6 +153,10 @@ export interface TipoServico {
   ordem: number;
   /** true = do catálogo da plataforma (gestão); false = criado pelo escritório */
   daPlataforma: boolean;
+  /** Padrão do tipo: recorrente (valor todo mês) ou não (valor do serviço inteiro). O serviço pode mudar. */
+  recorrente: boolean;
+  /** O tipo "Responsabilidade técnica": o serviço dele nasce da RT, pelo formulário da RT */
+  ehRt: boolean;
 }
 
 /** Etapas sugeridas ao criar um projeto do serviço */
@@ -184,6 +191,8 @@ export interface Projeto {
   servicoId: string;
   responsavelId: string | null;
   titulo: string;
+  /** Recorrente: valor por mês, fica ativo até ser encerrado. Não recorrente: valor do serviço inteiro, conclui. */
+  recorrente: boolean;
   status: StatusProjeto;
   /** Valor combinado, em centavos */
   valor: number | null;
@@ -201,6 +210,7 @@ export interface Projeto {
 export interface ProjetoPayload {
   clienteId: string;
   servicoId: string;
+  recorrente: boolean;
   titulo: string;
   valor: number | null;
   cobranca: string | null;

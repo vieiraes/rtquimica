@@ -23,7 +23,8 @@ const CRQS: Array<[string, string]> = ["I", "II", "III", "IV", "V", "VI", "VII",
  */
 const centavosEmTexto = (c: number | null | undefined) => (c == null ? "" : (c / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2 }));
 
-export function NewRtModal({ rt, cliente, onClose, onSave }: { rt?: RT; cliente?: Cliente | null; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
+/** `aviso`: a conta da regra do CRQ, mostrada só no cadastro (o limite aparece aqui e na ficha da RT, não no painel). */
+export function NewRtModal({ rt, cliente, aviso, onClose, onSave }: { rt?: RT; cliente?: Cliente | null; aviso?: string | null; onClose: () => void; onSave: (rt: RtInsertPayload) => void | Promise<void> }) {
   const editando = Boolean(rt);
   const [company, setCompany] = useState(rt?.empresa ?? (cliente ? cliente.nomeFantasia || cliente.nome : ""));
   const [cnpj, setCnpj] = useState(rt ? formatarCnpj(rt.cnpj ?? "") : cliente?.tipoDocumento === "cnpj" && cliente.documento ? formatarCnpj(cliente.documento) : "");
@@ -106,6 +107,7 @@ export function NewRtModal({ rt, cliente, onClose, onSave }: { rt?: RT; cliente?
   return (
     <Modal title={titulo} subtitle={subtitulo} onClose={onClose}>
       <form onSubmit={submit}>
+        {!editando && aviso && <p className="pq-nota nova-rt-crq">{aviso}</p>}
         <div className="form-grid">
           <Field label="CNPJ"><input ref={campoCnpj} autoFocus={!editando} autoCapitalize="characters" value={cnpj} onChange={(event) => void mudarCnpj(event.target.value)} placeholder="00.000.000/0001-00" required disabled={bloqueado("cnpj")} /></Field>
           <Field label="Nome da empresa"><input value={company} onChange={(event) => setCompany(event.target.value)} placeholder="Preenchido pelo CNPJ" required disabled={bloqueado("empresa")} /></Field>
@@ -157,14 +159,14 @@ export function NewRtModal({ rt, cliente, onClose, onSave }: { rt?: RT; cliente?
 }
 
 /**
- * Registro no diário: é o histórico do cliente. Escolhe o cliente e a que ele se refere (uma RT, um projeto ou só o
+ * Registro no diário: é o histórico do cliente. Escolhe o cliente e a que ele se refere (a RT, outro serviço ou só o
  * cliente). Sem clientes carregados (modo antigo), escolhe direto a RT.
  */
 export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onClose, onSave }: {
   rts: RT[];
   clientes?: Cliente[];
   projetos?: Projeto[];
-  inicial?: { clienteId?: string | null; projetoId?: string | null };
+  inicial?: { clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null };
   onClose: () => void;
   onSave: (action: ActionInsertPayload) => void | Promise<void>;
 }) {
@@ -175,7 +177,7 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   const [clienteId, setClienteId] = useState<string>(inicial?.clienteId ?? clientesDaLista.find((c) => comRt(c.id))?.id ?? clientesDaLista[0]?.id ?? "");
   const rtsDoCliente = rts.filter((rt) => rt.clienteId === clienteId);
   const projetosDoCliente = projetos.filter((p) => p.clienteId === clienteId && (p.status === "active" || p.id === inicial?.projetoId));
-  const vinculoPadrao = (id: string) => inicial?.projetoId && id === inicial.clienteId ? `projeto:${inicial.projetoId}` : rts.find((rt) => rt.clienteId === id) ? `rt:${rts.find((rt) => rt.clienteId === id)!.id}` : "";
+  const vinculoPadrao = (id: string) => inicial?.projetoId && id === inicial.clienteId ? `projeto:${inicial.projetoId}` : inicial?.rtId != null && id === inicial.clienteId ? `rt:${inicial.rtId}` : rts.find((rt) => rt.clienteId === id) ? `rt:${rts.find((rt) => rt.clienteId === id)!.id}` : "";
   const [vinculo, setVinculo] = useState(() => vinculoPadrao(clienteId));
   const [rtId, setRtId] = useState<string | number>(rts[0]?.id ?? "");
   const [category, setCategory] = useState("Visita técnica");
@@ -234,13 +236,13 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
               <Field label="Sobre">
                 <select value={vinculo} onChange={(event) => setVinculo(event.target.value)}>
                   {rtsDoCliente.map((rt) => <option key={rt.id} value={`rt:${rt.id}`}>RT: {rt.documento} {rt.numeroDocumento ?? ""} ({rt.status})</option>)}
-                  {projetosDoCliente.map((p) => <option key={p.id} value={`projeto:${p.id}`}>Projeto: {p.titulo}</option>)}
-                  <option value="">Só o cliente (sem RT nem projeto)</option>
+                  {projetosDoCliente.map((p) => <option key={p.id} value={`projeto:${p.id}`}>Serviço: {p.titulo}</option>)}
+                  <option value="">Só o cliente (sem serviço)</option>
                 </select>
               </Field>
             </>
           ) : (
-            <Field label="Empresa"><select value={String(rtId)} onChange={(event) => setRtId(event.target.value)}>{rts.length ? rts.map((rt) => <option key={rt.id} value={String(rt.id)}>{rt.empresa}</option>) : <option value="">Cadastre uma RT primeiro (menu RT)</option>}</select></Field>
+            <Field label="Empresa"><select value={String(rtId)} onChange={(event) => setRtId(event.target.value)}>{rts.length ? rts.map((rt) => <option key={rt.id} value={String(rt.id)}>{rt.empresa}</option>) : <option value="">Cadastre uma RT primeiro (em Serviços)</option>}</select></Field>
           )}
           <Field label="Categoria"><select value={category} onChange={(event) => setCategory(event.target.value)}>{["Visita técnica", "Coleta", "Análise", "Laudo", "Orientação", "Outro"].map((name) => <option key={name}>{name}</option>)}</select></Field>
         </div>

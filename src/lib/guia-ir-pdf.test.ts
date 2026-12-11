@@ -5,7 +5,7 @@ import { gerarPdfGuiaIr } from "./guia-ir-pdf";
 describe("PDF do guia do IR", () => {
   it("gera um PDF de verdade, com o nome do arquivo pelo ano", async () => {
     const guia = montarGuiaIr({
-      ano: 2026, regime: "pf", quimico: { nome: "Mariana Vieira", crq: "04289123" },
+      ano: 2026, regime: "pf", quimico: { nome: "Mariana Tavares", crq: "04289123" },
       lancamentos: [{ kind: "receita", payerType: "pj", payerName: "BioLab", payerDocument: "12.345.678/0001-90", category: null, deductible: false, valor: 1800, retido: 27, pagoEm: "2026-03-10" }],
     });
     const pdf = await gerarPdfGuiaIr(guia);

@@ -1,8 +1,9 @@
-// Gestão › Serviços: o catálogo de serviços da plataforma (o que o químico escolhe em "Novo projeto") e as etapas
-// padrão de cada um, que aparecem no projeto novo quando o escritório não tem modelo próprio. Grava pelo RLS do
+// Gestão › Serviços: o catálogo de serviços da plataforma (o que o químico escolhe em "Novo serviço"), se cada tipo é
+// recorrente ou não, e as etapas padrão, que aparecem no serviço novo quando o escritório não tem modelo próprio. A
+// Responsabilidade técnica é um tipo fixo: só a descrição e a ordem mudam (o banco garante). Grava pelo RLS do
 // superadmin (service_types e service_stage_templates com tenant_id nulo); regras puras em src/lib/servicos.ts.
 // Mostra também, só como sugestão, os serviços que os escritórios criaram por conta própria.
-import { FolderKanban, ListChecks, Plus } from "lucide-react";
+import { Briefcase, ListChecks, Plus, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { Field, MenuAcoes, Modal, PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
@@ -14,16 +15,20 @@ interface ServicoGestao {
   descricao: string | null;
   ativo: boolean;
   ordem: number;
+  /** Padrão do tipo: recorrente (valor todo mês) ou não */
+  recorrente: boolean;
+  /** O tipo Responsabilidade técnica (fixo) */
+  ehRt: boolean;
   /** Etapas padrão da plataforma (vazio = sem modelo) */
   etapas: string[];
-  /** Projetos (de todos os escritórios) que usam o serviço */
+  /** Serviços vendidos (de todos os escritórios) deste tipo */
   projetos: number;
 }
 
 interface Sugestao { nome: string; escritorios: number }
 
 const erroDoBanco = (e: { code?: string; message?: string } | null, padrao: string) =>
-  e?.code === "23505" ? "Já existe um serviço com esse nome no catálogo." : e?.code === "23503" ? "Há projetos com este serviço: desative em vez de excluir." : padrao;
+  e?.code === "23505" ? "Já existe um serviço com esse nome no catálogo." : e?.code === "23503" ? "Há serviços vendidos deste tipo: desative em vez de excluir." : e?.message && /responsabilidade técnica/i.test(e.message) ? e.message : padrao;
 
 export function ConfiguracaoServicos({ showToast }: { showToast: (m: string) => void }) {
   const [servicos, setServicos] = useState<ServicoGestao[]>([]);
@@ -34,16 +39,16 @@ export function ConfiguracaoServicos({ showToast }: { showToast: (m: string) => 
   const carregar = useCallback(async () => {
     if (!supabase) return;
     const [tipos, modelos, projetos] = await Promise.all([
-      supabase.from("service_types").select("id, tenant_id, name, description, active, sort_order"),
+      supabase.from("service_types").select("id, tenant_id, name, description, active, sort_order, recurring, is_rt"),
       supabase.from("service_stage_templates").select("service_type_id, stages").is("tenant_id", null),
-      supabase.from("projects").select("service_type_id").limit(20000),
+      supabase.from("services").select("service_type_id").limit(20000),
     ]);
     if (tipos.error || modelos.error || projetos.error) { showToast("Não consegui carregar o catálogo de serviços."); setCarregando(false); return; }
     const uso = new Map<string, number>();
     for (const p of projetos.data ?? []) uso.set(p.service_type_id, (uso.get(p.service_type_id) ?? 0) + 1);
     const etapas = new Map((modelos.data ?? []).map((m) => [m.service_type_id as string, (m.stages as string[]) ?? []]));
     setServicos((tipos.data ?? []).filter((t) => t.tenant_id === null)
-      .map((t) => ({ id: t.id, nome: t.name, descricao: t.description, ativo: t.active, ordem: t.sort_order, etapas: etapas.get(t.id) ?? [], projetos: uso.get(t.id) ?? 0 }))
+      .map((t) => ({ id: t.id, nome: t.name, descricao: t.description, ativo: t.active, ordem: t.sort_order, recorrente: t.recurring === true, ehRt: t.is_rt === true, etapas: etapas.get(t.id) ?? [], projetos: uso.get(t.id) ?? 0 }))
       .sort((a, b) => a.ordem - b.ordem || a.nome.localeCompare(b.nome, "pt-BR")));
     // Criados pelos escritórios: agrupados pelo nome, só com a contagem (sem dizer de quem)
     const porNome = new Map<string, { nome: string; escritorios: Set<string> }>();
@@ -76,7 +81,7 @@ export function ConfiguracaoServicos({ showToast }: { showToast: (m: string) => 
     if (!supabase) return;
     const { error } = await supabase.from("service_types").update({ active: ativo }).eq("id", s.id);
     if (error) { showToast("Não consegui salvar."); return; }
-    showToast(ativo ? `${s.nome} voltou para o catálogo.` : `${s.nome} desativado: some do "Novo projeto"; os projetos que já existem continuam.`);
+    showToast(ativo ? `${s.nome} voltou para o catálogo.` : `${s.nome} desativado: some do "Novo serviço"; os serviços já vendidos continuam.`);
     await carregar();
   };
 
@@ -94,34 +99,34 @@ export function ConfiguracaoServicos({ showToast }: { showToast: (m: string) => 
     <div className="config-servicos">
       <article className="panel">
         <header className="panel-header pq-header-acao">
-          <div><h2>Catálogo de serviços</h2><p>O que o químico escolhe em "Novo projeto", nesta ordem. {ativos} de {servicos.length} ativos.</p></div>
+          <div><h2>Catálogo de serviços</h2><p>O que o químico escolhe em "Novo serviço", nesta ordem. {ativos} de {servicos.length} ativos.</p></div>
           <button type="button" className="button primary" onClick={() => setEditando("novo")}><Plus size={16} /> Novo serviço</button>
         </header>
         {carregando ? <p className="table-empty">Carregando o catálogo...</p> : servicos.length === 0 ? <p className="table-empty">Nenhum serviço no catálogo. Clique em "Novo serviço".</p> : (
           <ol className="servicos-lista">
             {servicos.map((s, i) => (
               <li key={s.id} className={s.ativo ? "" : "desativado"}>
-                <span className="pq-icone-servico"><FolderKanban size={18} /></span>
+                <span className={`pq-icone-servico ${s.ehRt ? "rt" : ""}`}>{s.ehRt ? <ShieldCheck size={18} /> : <Briefcase size={18} />}</span>
                 <div className="servico-corpo">
-                  <b>{s.nome}{!s.ativo && <span className="status neutro pq-mini">Desativado</span>}</b>
+                  <b>{s.nome}<span className="status neutro pq-mini">{s.recorrente ? "Recorrente" : "Não recorrente"}</span>{s.ehRt && <span className="status neutro pq-mini">Fixo: regras do CRQ</span>}{!s.ativo && <span className="status neutro pq-mini">Desativado</span>}</b>
                   {s.descricao && <small>{s.descricao}</small>}
                   <small className="servico-etapas"><ListChecks size={14} /> {s.etapas.length ? `${s.etapas.length} ${s.etapas.length === 1 ? "etapa padrão" : "etapas padrão"}: ${s.etapas.slice(0, 3).join(" › ")}${s.etapas.length > 3 ? " › ..." : ""}` : "Sem etapas padrão: o químico escreve as dele"}</small>
                 </div>
-                <span className="servico-uso">{s.projetos} {s.projetos === 1 ? "projeto" : "projetos"}</span>
+                <span className="servico-uso">{s.projetos} {s.projetos === 1 ? "vendido" : "vendidos"}</span>
                 <MenuAcoes rotulo={s.nome} acoes={[
-                  { texto: "Editar serviço e etapas", fazer: () => setEditando(s) },
+                  { texto: s.ehRt ? "Editar descrição e etapas" : "Editar serviço e etapas", fazer: () => setEditando(s) },
                   ...(i > 0 ? [{ texto: "Mover para cima", fazer: () => void mover(s, -1) }] : []),
                   ...(i < servicos.length - 1 ? [{ texto: "Mover para baixo", fazer: () => void mover(s, 1) }] : []),
-                  s.ativo ? { texto: "Desativar", fazer: () => void ativar(s, false) } : { texto: "Reativar", fazer: () => void ativar(s, true) },
-                  ...(s.projetos === 0 ? [{ texto: "Excluir", perigo: true, fazer: () => void excluir(s) }] : []),
+                  ...(s.ehRt ? [] : [s.ativo ? { texto: "Desativar", fazer: () => void ativar(s, false) } : { texto: "Reativar", fazer: () => void ativar(s, true) }]),
+                  ...(s.projetos === 0 && !s.ehRt ? [{ texto: "Excluir", perigo: true, fazer: () => void excluir(s) }] : []),
                 ]} />
               </li>
             ))}
           </ol>
         )}
         <p className="form-hint planos-nota">
-          As etapas padrão aparecem quando o químico cria um projeto do serviço e o escritório dele não tem modelo próprio; ele pode mudar tudo antes de salvar.
-          Ponha só etapas que valem em qualquer cidade e órgão. Desativar tira o serviço do "Novo projeto" sem mexer nos projetos que já existem; só dá para excluir serviço sem nenhum projeto.
+          Recorrente ou não é só o padrão: o químico pode mudar em cada serviço que vende. As etapas padrão aparecem quando ele cria um serviço do tipo e o escritório dele não tem modelo próprio; ele pode mudar tudo antes de salvar.
+          Ponha só etapas que valem em qualquer cidade e órgão. Desativar tira o tipo do "Novo serviço" sem mexer nos serviços já vendidos; só dá para excluir tipo que nunca foi vendido. A Responsabilidade técnica é fixa.
         </p>
       </article>
 
@@ -152,6 +157,8 @@ function ServicoModal({ servico, outros, ordemNova, onClose, onSalvo }: {
 }) {
   const [nome, setNome] = useState(servico?.nome ?? "");
   const [descricao, setDescricao] = useState(servico?.descricao ?? "");
+  const [recorrente, setRecorrente] = useState(servico?.recorrente ?? false);
+  const ehRt = Boolean(servico?.ehRt);
   const [etapas, setEtapas] = useState(servico?.etapas.join("\n") ?? "");
   const [erro, setErro] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -164,7 +171,7 @@ function ServicoModal({ servico, outros, ordemNova, onClose, onSalvo }: {
     setSalvando(true);
     setErro("");
     try {
-      const dados = { name: v.valor.nome, description: v.valor.descricao };
+      const dados = ehRt ? { description: v.valor.descricao } : { name: v.valor.nome, description: v.valor.descricao, recurring: recorrente };
       const r = servico
         ? await supabase.from("service_types").update(dados).eq("id", servico.id).select("id").single()
         : await supabase.from("service_types").insert({ ...dados, tenant_id: null, sort_order: ordemNova }).select("id").single();
@@ -184,11 +191,15 @@ function ServicoModal({ servico, outros, ordemNova, onClose, onSalvo }: {
   };
 
   return (
-    <Modal title={servico ? "Editar serviço" : "Novo serviço"} subtitle="Vale para todos os escritórios: aparece no &quot;Novo projeto&quot; de cada químico." onClose={onClose}>
+    <Modal title={servico ? "Editar serviço" : "Novo serviço"} subtitle="Vale para todos os escritórios: aparece no &quot;Novo serviço&quot; de cada químico." onClose={onClose}>
       <form className="servico-form" onSubmit={salvar}>
         <div className="form-grid">
-          <Field label="Nome do serviço"><input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Laudo de potabilidade" maxLength={80} required /></Field>
+          <Field label="Nome do serviço"><input autoFocus={!ehRt} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Laudo de potabilidade" maxLength={80} required disabled={ehRt} /></Field>
           <Field label="Descrição (opcional)"><input value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="Uma frase: o que é o serviço" maxLength={300} /></Field>
+          <label className="caixa-marcar">
+            <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} disabled={ehRt} />
+            <span><b>Recorrente</b>{ehRt ? "A RT é sempre recorrente." : "Marcado: o serviço cobra todo mês e fica ativo até ser encerrado. O químico pode mudar em cada serviço."}</span>
+          </label>
           <Field label="Etapas padrão, uma por linha (opcional)">
             <textarea rows={7} value={etapas} onChange={(e) => setEtapas(e.target.value)} placeholder={"Ex.:\nColetar a amostra\nEnviar ao laboratório\nEmitir o laudo"} />
           </Field>

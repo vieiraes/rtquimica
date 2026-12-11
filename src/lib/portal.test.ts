@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Etapa, Projeto, RT, StatusEtapa } from "../types";
 import {
   diasEntre, empresasComRt, etapaAtual, etapasComPrazo, etapasDoTexto, etapaTravada, formatarDocumento, nomeCliente,
-  normalizarDocumento, podeConcluir, progresso, resumoRenda, situacao,
+  normalizarDocumento, pendencias, podeConcluir, progresso, resumoServicos, semRt, situacao,
 } from "./portal";
 
 const etapa = (posicao: number, status: StatusEtapa, extra: Partial<Etapa> = {}): Etapa => ({
@@ -11,7 +11,7 @@ const etapa = (posicao: number, status: StatusEtapa, extra: Partial<Etapa> = {})
 });
 
 const projeto = (etapas: Etapa[], extra: Partial<Projeto> = {}): Projeto => ({
-  id: "p1", clienteId: "c1", servicoId: "s1", responsavelId: "u1", titulo: "Licença sanitária", status: "active",
+  id: "p1", clienteId: "c1", servicoId: "s1", responsavelId: "u1", titulo: "Licença sanitária", recorrente: false, status: "active",
   valor: null, cobranca: null, inicio: "2026-11-01", prazo: null, concluidoEm: null, canceladoEm: null,
   observacoes: null, criadoEm: "2026-11-01T10:00:00Z", etapas, ...extra,
 });
@@ -84,10 +84,10 @@ describe("Regra do CRQ: empresas com RT em vigor", () => {
   });
 });
 
-describe("Renda fixa × variável", () => {
-  it("soma os honorários das RTs ativas e o valor dos projetos em andamento", () => {
+describe("Recorrente por mês × em andamento", () => {
+  it("soma os honorários das RTs ativas e o valor dos serviços em andamento", () => {
     const hoje = "2026-12-10";
-    const r = resumoRenda(
+    const r = resumoServicos(
       [rt({ id: "a", honorarioMensal: 180000 }), rt({ id: "b", honorarioMensal: null }), rt({ id: "c", status: "Pendente", honorarioMensal: 99900 })],
       [
         projeto([etapa(1, "blocked")], { id: "p1", valor: 300000 }),
@@ -97,7 +97,28 @@ describe("Renda fixa × variável", () => {
       ],
       hoje,
     );
-    expect(r).toEqual({ fixaMensal: 180000, rtsSemHonorario: 1, variavelEmAndamento: 450000, projetosAtivos: 3, travados: 1, atrasados: 1 });
+    expect(r).toEqual({ recorrenteMensal: 180000, recorrentesAtivos: 0, rtsSemHonorario: 1, emAndamento: 450000, andamentoAtivos: 3, travados: 1, atrasados: 1 });
+  });
+
+  it("serviço recorrente ativo soma no mês; encerrado não; e sai do em andamento", () => {
+    const r = resumoServicos(
+      [rt({ id: "a", honorarioMensal: 180000 })],
+      [
+        projeto([], { id: "m1", recorrente: true, valor: 120000 }),
+        projeto([], { id: "m2", recorrente: true, status: "done", valor: 90000 }),
+        projeto([etapa(1, "todo")], { id: "p1", valor: 300000 }),
+      ],
+      "2026-12-10",
+    );
+    expect(r.recorrenteMensal).toBe(300000);
+    expect(r.recorrentesAtivos).toBe(1);
+    expect(r.emAndamento).toBe(300000);
+    expect(r.andamentoAtivos).toBe(1);
+  });
+
+  it("semRt tira o serviço da RT da lista", () => {
+    const lista = [projeto([], { id: "x", servicoId: "rt" }), projeto([], { id: "y", servicoId: "s1" })];
+    expect(semRt(lista, [{ id: "rt", ehRt: true }, { id: "s1", ehRt: false }]).map((p) => p.id)).toEqual(["y"]);
   });
 });
 
@@ -115,5 +136,47 @@ describe("Clientes: nome e documento", () => {
     expect(formatarDocumento(null)).toBe("");
     expect(normalizarDocumento("31.204.587/0001-62")).toBe("31204587000162");
     expect(normalizarDocumento(" -./ ")).toBeNull();
+  });
+});
+
+describe("Painel: o que fazer agora", () => {
+  const hoje = "2026-12-10";
+  const agora = Date.parse("2026-12-10T12:00:00Z");
+  const clientes = [{ id: "c1", nome: "Rota Sul Transportes", nomeFantasia: "Rota Sul" }];
+
+  it("junta travados, CRQ, prazos e términos de todos os serviços, nesta ordem, e aponta para a ficha do serviço", () => {
+    const travado = projeto([etapa(1, "blocked", { nome: "Protocolar", motivoTrava: "Falta o alvará" })], { id: "pt", titulo: "Licença: Rota Sul" });
+    const comPrazo = projeto([etapa(1, "todo", { id: "ep", nome: "Redigir o parecer", prazo: "2026-12-14" })], { id: "pp", titulo: "Parecer: Rota Sul" });
+    const atrasado = projeto([], { id: "pa", titulo: "AFE: Rota Sul", prazo: "2026-12-08" });
+    const contrato = projeto([], { id: "pc", titulo: "Consultoria: Rota Sul", recorrente: true, prazo: "2026-12-30" });
+    const longe = projeto([], { id: "pl", titulo: "Consultoria longa", recorrente: true, prazo: "2027-06-30" });
+    const encerrado = projeto([etapa(1, "blocked")], { id: "pe", status: "done" });
+    const semComunicar = rt({ id: "r1", empresa: "Aqua Pura", servicoId: "srt1", status: "Pendente", criadoEm: "2026-12-07T12:00:00Z", crqInicioEm: null, vigenciaIso: "2027-12-01" });
+    const vencendo = rt({ id: "r2", empresa: "BioLab", servicoId: "srt2", status: "Ativa", crqInicioEm: "2026-01-10", documento: "TRT", numero: "TRT-1", vigenciaIso: "2026-12-28" });
+    const encerrada = rt({ id: "r3", empresa: "QuimNova", servicoId: "srt3", status: "Cancelada", crqInicioEm: "2026-01-10", crqFimEm: null, vigenciaIso: "2026-12-20" });
+
+    const itens = pendencias({ rts: [semComunicar, vencendo, encerrada], projetos: [travado, comPrazo, atrasado, contrato, longe, encerrado], clientes, hoje, agora });
+    expect(itens.map((i) => [i.tipo, i.servicoId])).toEqual([
+      ["travado", "pt"],
+      ["crq", "srt1"],
+      ["crq", "srt3"],
+      ["prazo", "pa"],
+      ["etapa", "pp"],
+      ["termino", "srt2"],
+      ["termino", "pc"],
+    ]);
+    expect(itens[0].detalhe).toBe('Travado em "Protocolar": Falta o alvará');
+    expect(itens[1]).toMatchObject({ titulo: "Responsabilidade técnica: Aqua Pura", detalhe: "Comunicar o início ao CRQ: atrasada há 3 dias", urgente: true });
+    expect(itens[2].detalhe).toBe("Comunicar o encerramento ao CRQ");
+    expect(itens[3]).toMatchObject({ detalhe: "Rota Sul · prazo do serviço venceu há 2 dias", urgente: true });
+    expect(itens[4]).toMatchObject({ titulo: "Redigir o parecer", detalhe: "Parecer: Rota Sul · etapa vence em 4 dias", urgente: false });
+    expect(itens[5].detalhe).toBe("TRT TRT-1 · vigência termina em 18 dias");
+    expect(itens[6].detalhe).toBe("Rota Sul · contrato termina em 20 dias");
+  });
+
+  it("não tem nada a fazer sem travado, prazo, término nem CRQ pendente", () => {
+    const tranquilo = projeto([etapa(1, "todo")], { prazo: "2027-03-01" });
+    const emDia = rt({ status: "Ativa", crqInicioEm: "2026-01-10", vigenciaIso: "2027-10-01" });
+    expect(pendencias({ rts: [emDia], projetos: [tranquilo], hoje, agora })).toEqual([]);
   });
 });

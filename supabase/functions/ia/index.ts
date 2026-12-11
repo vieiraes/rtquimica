@@ -78,12 +78,15 @@ async function prepararPop(db: Db, tenantId: string, dados: unknown, instrucoes:
 
 const hojeIso = () => new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
 
-/** Projetos do escritório com o nome do serviço e as etapas, no formato do contexto da IA. */
+/** Serviços do escritório com o tipo, se é recorrente, se é a RT e as etapas, no formato do contexto da IA. */
 async function lerProjetos(db: Db, tenantId: string, clienteId?: string): Promise<LinhaProjeto[]> {
-  let consulta = db.from("projects").select("id, client_id, title, status, price_cents, billing_note, start_date, due_date, done_at, notes, service_types(name), project_stages(position, name, status, due_date, blocked_reason, blocked_at, done_at, notes)").eq("tenant_id", tenantId);
+  let consulta = db.from("services").select("id, client_id, title, status, recurring, price_cents, billing_note, start_date, due_date, done_at, notes, service_types(name, is_rt), service_stages(position, name, status, due_date, blocked_reason, blocked_at, done_at, notes)").eq("tenant_id", tenantId);
   if (clienteId) consulta = consulta.eq("client_id", clienteId);
   const { data } = await consulta.order("created_at", { ascending: false }).limit(200);
-  return (data ?? []).map((p) => ({ ...p, servico: (p.service_types as unknown as { name: string } | null)?.name ?? "Serviço" })) as LinhaProjeto[];
+  return (data ?? []).map((p) => {
+    const tipo = p.service_types as unknown as { name: string; is_rt?: boolean } | null;
+    return { ...p, servico: tipo?.name ?? "Serviço", ehRt: tipo?.is_rt === true };
+  }) as LinhaProjeto[];
 }
 
 async function prepararConversa(db: Db, userId: string, tenantId: string, operacao: "cliente_conversar" | "carteira_conversar", dados: unknown, instrucoes: string | null): Promise<Preparo> {
@@ -99,10 +102,10 @@ async function prepararConversa(db: Db, userId: string, tenantId: string, operac
     const [rts, projetos, acoes, documentos, financeiro] = await Promise.all([
       db.from("technical_responsibilities").select("company_name, document_type, document_number, status, start_date, end_date, crq_region, monthly_fee_cents, crq_start_communicated_at, client_id").eq("client_id", clienteId),
       lerProjetos(db, tenantId, clienteId),
-      db.from("technical_actions").select("action_date, category, description, project_id, rt_id").eq("client_id", clienteId).order("action_date", { ascending: false }).limit(40),
-      db.from("documents").select("name, uploaded_at, project_id").eq("client_id", clienteId).order("uploaded_at", { ascending: false }).limit(60),
+      db.from("technical_actions").select("action_date, category, description, service_id, rt_id").eq("client_id", clienteId).order("action_date", { ascending: false }).limit(40),
+      db.from("documents").select("name, uploaded_at, service_id").eq("client_id", clienteId).order("uploaded_at", { ascending: false }).limit(60),
       // Financeiro é pessoal: só os lançamentos de quem pergunta
-      db.from("financial_entries").select("description, amount_cents, due_date, paid_on, project_id").eq("client_id", clienteId).eq("user_id", userId).eq("kind", "receita").order("due_date", { ascending: false }).limit(30),
+      db.from("financial_entries").select("description, amount_cents, due_date, paid_on, service_id").eq("client_id", clienteId).eq("user_id", userId).eq("kind", "receita").order("due_date", { ascending: false }).limit(30),
     ]);
     contexto = contextoDoCliente({ cliente, rts: rts.data ?? [], projetos, acoes: acoes.data ?? [], documentos: documentos.data ?? [], financeiro: financeiro.data ?? [], hoje });
   } else {
@@ -181,7 +184,10 @@ Deno.serve(async (req) => {
     if (!r.ok) throw new Error(`DeepSeek HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
     const json = await r.json();
     const uso = json?.usage ?? {};
-    let resultado = preparo.ler(String(json?.choices?.[0]?.message?.content ?? ""));
+    const conteudo = String(json?.choices?.[0]?.message?.content ?? "");
+    let resultado = preparo.ler(conteudo);
+    // Só o começo, para achar a causa nos logs da função sem guardar a resposta inteira
+    if (!resultado) console.error(`ia ${operacao}: fora do formato (${conteudo.length} caracteres, fim: ${json?.choices?.[0]?.finish_reason}): ${conteudo.slice(0, 120)}`);
     await db.from("ai_usage_log").update({
       status: resultado ? "ok" : "erro", prompt_tokens: Number(uso.prompt_tokens ?? 0), completion_tokens: Number(uso.completion_tokens ?? 0),
       total_tokens: Number(uso.total_tokens ?? 0), error: resultado ? null : "resposta fora do formato",

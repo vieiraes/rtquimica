@@ -35,7 +35,7 @@ describe("celular (WhatsApp)", () => {
 
   it("monta o link do WhatsApp, com ou sem mensagem escrita", () => {
     expect(linkWhatsapp("5511987654321")).toBe("https://wa.me/5511987654321");
-    expect(linkWhatsapp("5511987654321", saudacao("Mariana Vieira"))).toBe("https://wa.me/5511987654321?text=Ol%C3%A1%2C%20Mariana!");
+    expect(linkWhatsapp("5511987654321", saudacao("Mariana Tavares"))).toBe("https://wa.me/5511987654321?text=Ol%C3%A1%2C%20Mariana!");
   });
 
   it("saudação com o primeiro nome e a mensagem de acesso do onboarding", () => {

@@ -7,8 +7,8 @@ import { lerConversa, limparConversa } from "../lib/portal-dados";
 import { isSupabaseConfigured } from "../lib/supabase";
 import type { MensagemIa } from "../types";
 
-const SUGESTOES_CLIENTE = ["Em que pé está cada projeto deste cliente?", "O que falta para concluir e o que está travado?", "Resuma o que foi feito neste cliente no último mês."];
-const SUGESTOES_CARTEIRA = ["Quais projetos estão travados e por quê?", "O que vence nesta semana?", "Em que pé estão as licenças sanitárias?"];
+const SUGESTOES_CLIENTE = ["Em que pé está cada serviço deste cliente?", "O que falta para concluir e o que está travado?", "Resuma o que foi feito neste cliente no último mês."];
+const SUGESTOES_CARTEIRA = ["Quais serviços estão travados e por quê?", "O que vence nesta semana?", "Em que pé estão as licenças sanitárias?"];
 
 export function ConversaIa({ clienteId, nome, showToast }: { clienteId: string | null; nome: string; showToast: (m: string) => void }) {
   const [mensagens, setMensagens] = useState<MensagemIa[]>([]);
@@ -67,7 +67,7 @@ export function ConversaIa({ clienteId, nome, showToast }: { clienteId: string |
         <span className="pq-conversa-icone"><Sparkles size={18} /></span>
         <div>
           <h3>{clienteId ? `IA de ${nome}` : "IA da carteira"}</h3>
-          <p>{clienteId ? "Conhece os dados, as RTs, os projetos, as etapas, o histórico e os documentos deste cliente." : "Conhece todos os seus clientes, RTs e projetos."} Responde só com o que está na plataforma: confira antes de usar.</p>
+          <p>{clienteId ? "Conhece os dados, os serviços (a RT inclusa), as etapas, o histórico e os documentos deste cliente." : "Conhece todos os seus clientes e os serviços de cada um, a RT inclusa."} Responde só com o que está na plataforma: confira antes de usar.</p>
         </div>
         {mensagens.length > 0 && <button type="button" className="button ghost" onClick={() => void apagar()}><Trash2 size={15} /> Apagar conversa</button>}
       </header>

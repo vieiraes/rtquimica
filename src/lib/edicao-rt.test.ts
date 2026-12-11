@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RT, RtInsertPayload } from "../types";
 import { camposEditaveis, mudancasRt, regrasEdicao, textoDiarioEdicao } from "./edicao-rt";
-import { transicaoCrq } from "./comunicacao-crq";
 
 const rt: RT = {
   id: "1", empresa: "Laboratório Alfa", cnpj: "11.222.333/0001-81", documento: "TRT", numero: "Sem número", numeroDocumento: null,
@@ -47,19 +46,5 @@ describe("editar RT", () => {
     const encerrada = { ...rt, status: "Cancelada" as const };
     expect(camposEditaveis(encerrada)).toEqual(["observacoes"]);
     expect(mudancasRt(encerrada, form({ empresa: "Outra", observacoes: "encerrada a pedido" })).map((x) => x.campo)).toEqual(["observacoes"]);
-  });
-});
-
-describe("quadro do CRQ: desfazer encerramento", () => {
-  it("volta para a coluna que segue a comunicação do início", () => {
-    expect(transicaoCrq("comunicar-encerramento", "comunicar-inicio")).toEqual({ tipo: "reabrir" });
-    expect(transicaoCrq("comunicar-encerramento", "inicio-comunicado", true)).toEqual({ tipo: "reabrir" });
-    expect(transicaoCrq("comunicar-encerramento", "inicio-comunicado", false)?.tipo).toBe("bloqueada");
-  });
-
-  it("encerramento já comunicado ao CRQ não volta", () => {
-    const t = transicaoCrq("encerramento-comunicado", "inicio-comunicado", true);
-    expect(t).toMatchObject({ tipo: "bloqueada" });
-    expect(t && "motivo" in t ? t.motivo : "").toContain("cadastre uma nova RT");
   });
 });

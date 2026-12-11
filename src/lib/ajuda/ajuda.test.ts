@@ -59,6 +59,30 @@ describe("conteúdo da Central de ajuda", () => {
     }
   });
 
+  it("não usa os termos que saíram do produto (no lugar: serviço, recorrente por mês, em andamento)", () => {
+    for (const t of TOPICOS) expect(normalizar(JSON.stringify(t)), t.id).not.toMatch(/projeto|renda (fixa|variavel)/);
+  });
+
+  it("Serviços (e o endereço antigo) abre o assunto dos serviços", () => {
+    expect(topicoDaPagina(TOPICOS, "servicos", "tenant_member")).toBe("servicos");
+    expect(topicoDaPagina(TOPICOS, "projetos", "tenant_member")).toBe("servicos");
+    // /responsabilidades e /conformidade abrem a mesma lista de Serviços, filtrada pelo tipo RT
+    expect(topicoDaPagina(TOPICOS, "rts", "tenant_member")).toBe("servicos");
+    expect(topicoDaPagina(TOPICOS, "checklist", "tenant_member")).toBe("servicos");
+  });
+
+  it("não descreve telas que saíram (abas de Serviços, Quadro do CRQ para arrastar, contador no menu, cartões de RT do Dashboard)", () => {
+    for (const t of TOPICOS) {
+      expect(normalizar(JSON.stringify(t)), t.id).not.toMatch(/aba \*\*(responsabilidade tecnica|todos os servicos)|botao \*\*nova rt\*\* no alto|contador ao lado de|ao lado de \*\*servicos\*\*, no menu|arraste o cartao|cartao \*\*(vencem em|alertas pendentes|conformidade media|empresas com rt)/);
+    }
+  });
+
+  it("a conformidade e a comunicação ao CRQ ficam na ficha do serviço da RT", () => {
+    const texto = (id: string) => normalizar(JSON.stringify(TOPICOS.find((t) => t.id === id)));
+    expect(texto("conformidade")).toContain("ficha do servico");
+    expect(texto("comunicar-crq")).toContain("painel **comunicacao ao crq**");
+  });
+
   it("o primeiro assunto do químico é \"Primeiros passos\"", () => {
     expect(porGrupo(topicosDoPapel(TOPICOS, "tenant_member"))[0].topicos[0].id).toBe("primeiros-passos");
   });

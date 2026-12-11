@@ -2,8 +2,7 @@ import {
   Bell,
   BookOpen,
   Building2,
-  FolderKanban,
-  ClipboardCheck,
+  Briefcase,
   CreditCard,
   FileText,
   Home,
@@ -13,7 +12,6 @@ import {
   Plus,
   Radar,
   Settings,
-  ShieldCheck,
   UsersRound,
   Wallet,
   X,
@@ -21,10 +19,9 @@ import {
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, LifeBuoy, MessageSquareText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Brand, VersaoSistema } from "./primitives";
-import { ehQuimico, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
+import { ehQuimico, PAGINAS_DE_SERVICOS, paginaInicial, paginasDoPapel, type Papel } from "../lib/papeis";
 import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
-import { contador } from "../../supabase/functions/_shared/planos";
 import { topicoDaPagina } from "../lib/ajuda/busca";
 import { TOPICOS } from "../lib/ajuda";
 
@@ -32,10 +29,8 @@ const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "plataforma", label: "Clientes e contas", icon: UsersRound },
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "clientes", label: "Clientes", icon: Building2 },
-  { id: "projetos", label: "Projetos", icon: FolderKanban },
-  { id: "rts", label: "RT", icon: ShieldCheck },
+  { id: "servicos", label: "Serviços", icon: Briefcase },
   { id: "acoes", label: "Diário técnico", icon: BookOpen },
-  { id: "checklist", label: "Conformidade", icon: ClipboardCheck },
   { id: "pops", label: "Biblioteca de POPs", icon: FileText },
   { id: "financeiro", label: "Financeiro", icon: Wallet },
 ];
@@ -49,13 +44,14 @@ const navConta: Array<{ id: Page; label: string; icon: typeof Bell }> = [
 const GRUPO: Record<Papel, string> = { superadmin: "PLATAFORMA", tenant_admin: "GESTÃO", tenant_member: "GESTÃO", tenant_external_client: "CONTA" };
 
 const pageTitles: Record<Page, { eyebrow: string; title: string; description: string }> = {
-  dashboard: { eyebrow: "", title: "", description: "Aqui está o panorama do seu trabalho: RTs, projetos e o dinheiro de cada frente." },
-  clientes: { eyebrow: "", title: "Clientes", description: "Empresas e pessoas que você atende, com as RTs, os projetos, os documentos e a IA de cada uma." },
-  projetos: { eyebrow: "", title: "Projetos", description: "Serviços avulsos (licença, AFE, parecer, FDS...), com etapas, % concluído e o que está travado." },
-  rts: { eyebrow: "", title: "RT", description: "Acompanhe vínculos, documentos, vigências e conformidade." },
+  dashboard: { eyebrow: "", title: "", description: "Aqui está o panorama do seu trabalho: os serviços de cada cliente e o dinheiro de cada frente." },
+  clientes: { eyebrow: "", title: "Clientes", description: "Empresas e pessoas que você atende, com os serviços, os documentos e a IA de cada uma." },
+  servicos: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
+  projetos: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
+  rts: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
   alertas: { eyebrow: "", title: "Alertas e notificações", description: "Priorize prazos críticos e mantenha as empresas regulares." },
   acoes: { eyebrow: "", title: "Diário técnico", description: "Documente orientações, visitas, análises e evidências." },
-  checklist: { eyebrow: "", title: "Conformidade", description: "Revise as exigências e acompanhe a evolução de cada empresa." },
+  checklist: { eyebrow: "", title: "Serviços", description: "Tudo o que você vende aos clientes: RT, consultoria, licença, AFE, parecer... Recorrentes ou não, com etapas quando tiver." },
   pops: { eyebrow: "", title: "Biblioteca de POPs", description: "Parta de procedimentos estruturados e adapte à sua operação." },
   radar: { eyebrow: "", title: "Radar regulatório", description: "Novidades do CFQ, do CRQ, do CONAMA, do MMA e do Ibama num lugar só." },
   assinatura: { eyebrow: "", title: "Assinatura", description: "Situação do plano do escritório e pagamento." },
@@ -82,8 +78,6 @@ export function Sidebar({
   open,
   onNavigate,
   onClose,
-  rtsAtivas,
-  limiteRts = null,
   atrasados,
   radarNovas,
   papel,
@@ -93,10 +87,6 @@ export function Sidebar({
   open: boolean;
   onNavigate: (page: Page) => void;
   onClose: () => void;
-  /** Empresas com RT em vigor: "3/6" ao lado de RT (regra do CRQ) */
-  rtsAtivas: number;
-  /** Máximo de empresas com RT pela regra do CRQ; null = sem número (o contador mostra só o que usa) */
-  limiteRts?: number | null;
   atrasados: number;
   radarNovas: number;
   papel: Papel | null;
@@ -105,10 +95,9 @@ export function Sidebar({
 }) {
   const permitidas = paginasDoPapel(papel).filter((p) => !restringir || restringir.includes(p));
   const item = ({ id, label, icon: Icon }: (typeof nav)[number]) => (
-    <button key={id} className={page === id ? "active" : ""} onClick={() => onNavigate(id)}>
+    <button key={id} className={page === id || (id === "servicos" && PAGINAS_DE_SERVICOS.includes(page)) ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
       <span>{label}</span>
-      {id === "rts" && <b className="nav-uso" title={limiteRts === null ? `Empresas com RT em vigor: ${rtsAtivas}` : `Empresas com RT em vigor: ${rtsAtivas} de ${limiteRts} (regra do CRQ)`}>{contador(rtsAtivas, limiteRts)}</b>}
       {id === "financeiro" && atrasados > 0 && <b className="nav-badge" title="Honorários em atraso">{atrasados}</b>}
     </button>
   );
@@ -202,7 +191,7 @@ export function Header({
   );
 }
 
-const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório", ajuda: "Central de ajuda" };
+const ROTULO: Partial<Record<Page, string>> = { alertas: "Alertas", radar: "Radar regulatório", ajuda: "Central de ajuda", rts: "Serviços", projetos: "Serviços", checklist: "Serviços" };
 const rotuloDa = (page: Page) => [...nav, ...navConta].find((n) => n.id === page)?.label ?? ROTULO[page] ?? pageTitles[page].title;
 
 /** Início › seção › página. "Início" leva à página inicial do papel (Dashboard ou Clientes e contas). */
@@ -224,12 +213,12 @@ export function PageHeading({ page, name, papel, onNavigate, onPrimary, onAjuda 
   const meta = page === "dashboard"
     ? { ...pageTitles.dashboard, eyebrow: hoje(), title: saudacao(name) }
     : pageTitles[page];
-  const hasPrimary = page === "rts" || page === "acoes";
+  const hasPrimary = page === "acoes" || page === "servicos" || page === "projetos" || page === "rts" || page === "checklist";
   const topicoAjuda = paginasDoPapel(papel).includes("ajuda") ? topicoDaPagina(TOPICOS, page, papel) : null;
   return (
     <div className="page-heading">
       <div><Breadcrumb page={page} papel={papel} onNavigate={onNavigate} />{page === "dashboard" && <span className="eyebrow">{meta.eyebrow}</span>}<h1>{meta.title}</h1><p>{meta.description}</p>{onAjuda && topicoAjuda && <button className="como-usar-tela" onClick={() => onAjuda(topicoAjuda)}><CircleHelp size={16} /> Como usar esta tela</button>}</div>
-      {hasPrimary && <button className="button primary" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Nova RT"}</button>}
+      {hasPrimary && <button className="button primary" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Novo serviço"}</button>}
     </div>
   );
 }

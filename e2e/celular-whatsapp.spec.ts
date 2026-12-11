@@ -10,7 +10,7 @@ test.describe.configure({ mode: "serial" });
 const marca = Date.now().toString(36);
 const emailTitular = `e2e-celular-${marca}@rtquimico.local`;
 const nomeTitular = `E2E Celular ${marca}`;
-const MARIANA_ESCRITORIO = "Assessoria Mariana Vieira";
+const MARIANA_ESCRITORIO = "Assessoria Mariana Tavares";
 const linkDe = (page: Page, nome: string) => page.getByRole("link", { name: new RegExp(`^Conversar com ${nome}.* no WhatsApp`) });
 
 async function bancoComo(email: string) {
@@ -50,7 +50,7 @@ test.describe("gestão do produto", () => {
 
   test("aba Contas: quem tem celular mostra o link do WhatsApp com \"Olá, Fulano!\"; quem não tem, não mostra", async () => {
     await abaDaGestao(gestao, "Contas");
-    const link = linkDe(gestao, "Mariana Vieira");
+    const link = linkDe(gestao, "Mariana Tavares");
     await expect(link).toHaveText("(11) 90000-0001");
     await expect(link).toHaveAttribute("href", "https://wa.me/5511900000001?text=Ol%C3%A1%2C%20Mariana!");
     await expect(link).toHaveAttribute("target", "_blank");
@@ -62,7 +62,7 @@ test.describe("gestão do produto", () => {
     await abaDaGestao(gestao, "Clientes");
     await gestao.locator(".clientes-table > div", { hasText: MARIANA_ESCRITORIO }).locator(".cliente-nome").click();
     const ficha = gestao.getByRole("dialog");
-    await expect(linkDe(gestao, "Mariana Vieira")).toBeVisible();
+    await expect(linkDe(gestao, "Mariana Tavares")).toBeVisible();
     await expect(linkDe(gestao, "Carla").first()).toHaveAttribute("href", /^https:\/\/wa\.me\/5511900000004\?text=Ol%C3%A1%2C%20Carla!$/);
     await ficha.getByRole("button", { name: "Fechar" }).click();
   });
