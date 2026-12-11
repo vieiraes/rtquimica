@@ -2,6 +2,9 @@
 // Regras do owner (26/10/2026): só no celular, só depois do login; "Agora não" esconde por 30 dias; instalado, nunca mais.
 // Android (Chrome, Edge, Samsung) dá o evento beforeinstallprompt e o banner abre o pedido de instalação de verdade;
 // iPhone não tem esse evento, então o banner mostra o caminho no Safari (Compartilhar → Adicionar à Tela de Início).
+// Também segue o toque nas notificações push (public/sw.js manda { tipo: "rtq-abrir", link } para o app já aberto).
+import { navegar } from "./rotas";
+import { destinoDoAviso } from "./notificacoes";
 
 export const CHAVE_INSTALAR_APP = "rtq-instalar-app";
 export const DIAS_ADIAR = 30;
@@ -14,6 +17,12 @@ interface PedidoInstalacao extends Event {
 }
 
 let pedido: PedidoInstalacao | null = null;
+
+/** Rota que o service worker pede para abrir ao tocar numa notificação; null se a mensagem for de outro assunto. */
+export function rotaDaMensagemDoSw(dados: unknown): string | null {
+  if (!dados || typeof dados !== "object" || (dados as { tipo?: unknown }).tipo !== "rtq-abrir") return null;
+  return destinoDoAviso((dados as { link?: unknown }).link);
+}
 
 /** Liga o service worker e guarda o pedido de instalação. Chamar uma vez, no main.tsx, antes de montar o app. */
 export function iniciarApp() {
@@ -28,7 +37,15 @@ export function iniciarApp() {
     pedido = null;
     window.dispatchEvent(new Event(EVENTO_MUDOU));
   });
-  // Só no build: no `npm run dev` o service worker guardaria arquivos que o Vite troca a cada edição
+  // Toque numa notificação com o app aberto: vai para a rota do item sem recarregar
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (evento) => {
+      const rota = rotaDaMensagemDoSw(evento.data);
+      if (rota) navegar(rota);
+    });
+  }
+  // Só no build: no `npm run dev` o service worker guardaria arquivos que o Vite troca a cada edição (em desenvolvimento ele
+  // só entra, sem cache, quando alguém ativa as notificações: src/lib/notificacoes.ts)
   if (import.meta.env.PROD && "serviceWorker" in navigator) {
     window.addEventListener("load", () => void navigator.serviceWorker.register("/sw.js").catch(() => {}));
   }

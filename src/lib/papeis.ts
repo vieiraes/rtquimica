@@ -16,8 +16,11 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
 /** Páginas que são partes de Serviços: o item "Serviços" do menu fica aceso em todas. */
 export const PAGINAS_DE_SERVICOS: Page[] = ["servicos", "rts", "projetos", "checklist"];
 
+/** Diário e agenda: o calendário (/agenda) e o Diário técnico (/diario) acendem o mesmo item do menu. */
+export const PAGINAS_DA_AGENDA: Page[] = ["agenda", "acoes"];
+
 // Serviços reúne todos os serviços, a RT inclusa (CRQ e conformidade ficam na ficha dela): um item no menu, várias rotas
-const PAGINAS_DO_QUIMICO: Page[] = ["dashboard", "clientes", "servicos", "projetos", "rts", "alertas", "radar", "acoes", "checklist", "pops", "financeiro"];
+const PAGINAS_DO_QUIMICO: Page[] = ["dashboard", "clientes", "servicos", "projetos", "rts", "alertas", "radar", "agenda", "acoes", "checklist", "pops", "financeiro"];
 
 const PAGINAS: Record<Papel, Page[]> = {
   // Gestor do RTQuímico: não é químico, não abre o painel de RTs; cuida de quem usa a plataforma

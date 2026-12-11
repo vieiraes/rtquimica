@@ -423,13 +423,22 @@ h1, h2, h3, .brand { font-family: "Manrope", sans-serif; }
 
 /* Google Agenda (Configurações) */
 .google-agenda { margin-top: 18px; }
-.google-agenda-corpo { padding: 18px 20px 22px; display: grid; gap: 12px; justify-items: start; }
+.google-agenda-corpo { padding: 18px 20px 22px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: start; }
 .google-agenda-texto { margin: 0; max-width: 680px; color: var(--muted); font-size: 16px; line-height: 1.6; }
 .google-agenda-texto b { color: var(--text); }
 .google-agenda-status { margin: 0; display: flex; align-items: center; gap: 8px; color: var(--green-strong); font-size: 17px; font-weight: 700; }
-.google-agenda-status b { color: var(--text); }
+.google-agenda-status { flex-wrap: wrap; column-gap: 6px; row-gap: 2px; max-width: 100%; }
+.google-agenda-status b { color: var(--text); min-width: 0; overflow-wrap: anywhere; }
 .google-agenda-erro { margin: 0; padding: 10px 12px; color: var(--red); background: var(--red-soft); border-radius: 10px; font-size: 15px; }
 .google-agenda-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Notificações push (Perfil e janela da Agenda) */
+.notificacoes .google-agenda-erro svg { vertical-align: -3px; }
+.notif-janela { padding: 4px 2px 6px; display: grid; gap: 12px; justify-items: start; }
+.notif-antecedencia { margin: 0; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; min-width: 0; }
+.notif-antecedencia legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 700; color: var(--heading); }
+.notif-antecedencia label { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; cursor: pointer; }
+.notif-antecedencia input { width: 18px; height: 18px; accent-color: var(--primary); }
+.notif-dica { margin: 0; max-width: 680px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 
 /* IA no diário técnico */
 .ia-diario { padding: 0 20px; margin: -6px 0 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

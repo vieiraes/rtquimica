@@ -5,6 +5,176 @@ import type { Topico } from "./tipos";
 export const TOPICOS_ROTINA_CONTA: Topico[] = [
   // ------------------------------------------------------------------------------------------------------------------
   {
+    id: "agenda",
+    grupo: "rotina",
+    titulo: "Diário e agenda: compromissos e prazos no calendário",
+    resumo:
+      "O calendário do escritório: as suas visitas, reuniões e treinamentos, os prazos dos serviços e das RTs, os honorários a receber e o que já foi registrado no diário. Use para planejar a semana e não perder prazo.",
+    pagina: "agenda",
+    palavras: [
+      "agenda",
+      "calendário",
+      "compromisso",
+      "visita",
+      "reunião",
+      "treinamento",
+      "lembrete",
+      "prazo",
+      "vencimento",
+      "semana",
+      "mês",
+      "lista",
+      "dia",
+      "arrastar",
+      "mudar prazo",
+      "marcar como feito",
+      "cancelar compromisso",
+      "registrar no diário",
+      "programação",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "Em **Diário e agenda** ficam, num só lugar, o que você marcou para fazer e o que já fez. Logo abaixo do título há duas abas: **Agenda** e **Diário técnico**. A aba **Agenda** mostra o calendário (o endereço é /agenda), com as visões **Semana**, **Mês** e **Lista** à direita, acima do calendário; ela volta à última visão que você usou. A aba **Diário técnico** mostra a linha do tempo dos registros (o endereço é /diario). No celular aparece também a visão **Dia**, que é a que abre primeiro.",
+      },
+      { tipo: "tela", imagem: "agenda-semana", legenda: "Visão Semana: no alto, as setas e o botão Hoje para andar no calendário, o período mostrado e, à direita, as visões Semana, Mês e Lista; acima, as abas Agenda e Diário técnico. Os prazos ficam na faixa Dia todo; os compromissos, no horário. Abaixo do calendário, a legenda das cores." },
+      {
+        tipo: "dica",
+        texto:
+          "Quer ser avisado perto da hora? Clique no sino ao lado de **Novo compromisso** (ou vá em **Perfil e configurações**, painel **Notificações**) para ativar os avisos no celular e no computador. Veja o assunto **Notificações**.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Como abrir e andar no calendário",
+        passos: [
+          "No menu lateral, clique em **Diário e agenda**. Abre a visão **Semana** (no celular, **Dia**).",
+          "No alto da página, clique em **Semana**, **Mês** ou **Lista** para trocar a forma de ver. A escolha fica no endereço (por exemplo, /agenda?visao=mes), então dá para salvar nos favoritos.",
+          "Use a seta para a esquerda (**Período anterior**) e a seta para a direita (**Próximo período**) para andar uma semana, um mês ou um dia, conforme a visão. Clique em **Hoje** para voltar ao dia atual.",
+          "Clique em qualquer item do calendário para abrir os detalhes dele, com as ações (por exemplo, **Abrir o serviço** ou **Marcar como feito**).",
+          "Para ver os registros do diário em linha do tempo, clique em **Diário técnico**.",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "O que aparece no calendário (legenda)",
+        colunas: ["Cor da legenda", "O que é", "Exemplo"],
+        linhas: [
+          ["Compromisso", "Visita, reunião, treinamento ou outro compromisso marcado em **Novo compromisso**. Fica no horário marcado (ou na faixa **Dia todo**).", "Visita técnica mensal à BioLab, 09:00 – 11:00"],
+          ["Prazo de etapa", "O prazo de uma etapa ainda não concluída de um serviço ativo.", "Redigir o parecer (Parecer técnico: linha de perfumes Essenza)"],
+          ["Prazo do serviço", "O prazo de entrega de um serviço não recorrente ativo.", "Licença sanitária: Transportadora Rota Sul"],
+          ["Fim de contrato", "O dia em que termina um serviço recorrente que tem data de término.", "Consultoria ambiental mensal"],
+          ["Vigência da RT", "O dia em que vence o documento de uma RT ativa ou pendente.", "Vence a ART da BioLab Análises"],
+          ["Comunicação ao CRQ", "A comunicação de início ou de encerramento da RT que ainda não foi feita. Se o prazo de 24 horas já passou, aparece no dia de hoje, marcada como vencida.", "Comunicar o início da RT ao CRQ"],
+          ["Validade de proposta", "O último dia de validade de uma proposta comercial ainda em aberto.", "AFE Anvisa: Limpa Bem"],
+          ["Honorário a receber", "O vencimento de um honorário que você lançou no Financeiro e ainda não recebeu.", "BioLab Análises, R$ 1.800,00"],
+          ["Carnê-leão", "O último dia útil do mês, prazo do DARF. Só para quem escolheu “No meu CPF” em **Perfil e configurações**.", "31/12/2026"],
+          ["Registro do diário", "Cada ação registrada no Diário técnico, no dia em que foi feita.", "Visita técnica na BioLab Análises"],
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Como marcar um compromisso",
+        passos: [
+          "Em **Diário e agenda**, à direita do título da página, clique em **Novo compromisso** (no celular, **Novo**). Abre a janela **Novo compromisso**. Atalho: na visão **Semana** ou **Dia**, clique num horário vazio do calendário e a janela já abre com o dia e a hora.",
+          "Preencha os campos (veja a tabela abaixo). Só **Título**, **Dia** e o horário são obrigatórios.",
+          "Em **Lembretes**, marque quando quer ser avisado. Os lembretes chegam pela sua Google Agenda, se ela estiver conectada.",
+          "Clique em **Salvar compromisso**. Aparece o aviso “Compromisso criado.” e o calendário vai para o dia do compromisso.",
+        ],
+      },
+      { tipo: "tela", imagem: "novo-compromisso", legenda: "Janela Novo compromisso: título, tipo, cliente, serviço do cliente, dia, a caixa Dia inteiro, início e fim, local, observações e os lembretes." },
+      {
+        tipo: "tabela",
+        titulo: "Campos da janela Novo compromisso",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Título", "O que vai acontecer, em poucas palavras. De 2 a 160 letras.", "Visita técnica mensal à BioLab"],
+          ["Tipo", "Visita técnica, Reunião, Treinamento ou Outro.", "Visita técnica"],
+          ["Cliente", "O cliente do compromisso, ou **Sem cliente** (por exemplo, um curso que você vai fazer).", "BioLab Análises"],
+          ["Serviço do cliente", "Um serviço ativo ou uma proposta do cliente escolhido, ou **Nenhum serviço**. Só abre depois de escolher o cliente.", "Licença sanitária"],
+          ["Dia", "O dia do compromisso.", "14/12/2026"],
+          ["Dia inteiro", "Marque quando não há horário (por exemplo, uma inspeção que pode ser a qualquer hora). Os campos **Início** e **Fim** somem.", "Desmarcado"],
+          ["Início e Fim", "O horário, no fuso de Brasília. O fim precisa ser depois do início; ao mudar o início, o fim vai para uma hora depois se ficar antes.", "09:00 e 11:00"],
+          ["Local", "Endereço, sala ou Online. Até 200 letras.", "Rua das Acácias, 120, Campinas"],
+          ["Observações", "O que levar, com quem falar. Até 2.000 letras. Vai para o texto do diário se você registrar o compromisso depois.", "Levar o checklist de reagentes e falar com a gerente do laboratório"],
+          ["Lembretes", "**Na hora**, **15 min antes**, **1 hora antes** e **1 dia antes**. Pode marcar mais de um ou nenhum. Já vêm marcados 1 dia e 1 hora antes.", "1 dia antes e 1 hora antes"],
+        ],
+      },
+      { tipo: "tela", imagem: "agenda-detalhes", legenda: "Detalhes de um compromisso: quando, cliente, local, status e lembretes, com os botões Registrar no diário, Marcar como feito, Editar e Cancelar compromisso." },
+      {
+        tipo: "tabela",
+        titulo: "O que fazer com um compromisso (clique nele no calendário)",
+        colunas: ["Botão", "O que acontece", "Aviso que aparece"],
+        linhas: [
+          ["Registrar no diário", "Abre a janela **Registrar ação técnica** já preenchida com o cliente, o serviço, a categoria (visita técnica vira **Visita técnica**, treinamento vira **Orientação**) e o texto do compromisso. Complete com o que aconteceu e clique em **Salvar no diário**. O compromisso fica ligado ao registro e marcado como feito.", "“Ação registrada no diário e compromisso marcado como feito.”"],
+          ["Marcar como feito", "Muda o status para **Feito**, sem registro no diário. O compromisso continua no calendário, riscado.", "“Compromisso marcado como feito.”"],
+          ["Editar", "Abre a janela **Editar compromisso**. Mude o que precisar e clique em **Salvar alterações**.", "“Compromisso atualizado.”"],
+          ["Abrir o serviço ou Abrir o cliente", "Abre a ficha do serviço (ou do cliente) do compromisso.", ""],
+          ["Cancelar compromisso", "Pede confirmação (**Cancelar o compromisso?**). Ao confirmar, ele sai do calendário e da sua Google Agenda.", "“Compromisso cancelado.”"],
+        ],
+      },
+      { tipo: "tela", imagem: "agenda-lista", legenda: "Visão Lista: os próximos 30 dias, agrupados por dia, com o horário, a cor do tipo e o menu ⋮ em cada linha." },
+      {
+        tipo: "texto",
+        texto:
+          "Na visão **Lista**, cada linha tem o menu ⋮ (**Mais detalhes**) com as mesmas ações do painel de detalhes. A lista mostra 30 dias a partir do dia escolhido; use as setas para ver os 30 seguintes.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Mudar a data arrastando (no computador)",
+        passos: [
+          "Na visão **Semana** ou **Mês**, clique no compromisso ou no prazo e, sem soltar, arraste até o novo dia (na Semana, também até o novo horário).",
+          "**Compromisso:** muda na hora. Embaixo, no centro da tela, aparece “Compromisso movido para …” com o botão **Desfazer**, por alguns segundos.",
+          "**Prazo de etapa** ou **Prazo do serviço:** abre a confirmação (por exemplo, **Mudar o prazo da etapa para 16/12/2026?**). Clique em **Mudar prazo**. A mudança é registrada no histórico do serviço, com a data antiga e a nova.",
+        ],
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Os outros itens (vigência da RT, comunicação ao CRQ, fim de contrato, validade de proposta, honorário, carnê-leão e registros do diário) não podem ser arrastados: mude na ficha do serviço, da RT ou no Financeiro. No celular não há arraste: toque no item e use **Editar** ou **Abrir o serviço**.",
+      },
+      {
+        tipo: "exemplo",
+        titulo: "A semana da Mariana",
+        texto:
+          "Na sexta-feira, Mariana abre **Diário e agenda** e vê na Semana a visita à BioLab no sábado de manhã. Ela clica na seta **Próximo período** e, na faixa Dia todo da segunda, vê o prazo da etapa “Redigir o parecer”, do parecer da linha de perfumes Essenza. Como precisa de mais dois dias, arrasta o prazo para quarta e confirma em **Mudar prazo**. Depois da visita de sábado, clica no compromisso, em **Registrar no diário**, completa o texto com o que viu e salva: a visita fica no diário e o compromisso, como feito.",
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Com a **Google Agenda** conectada (em **Perfil e configurações**), os compromissos e os prazos vão para a agenda RTQuímico do seu Google, com os lembretes, e o que você muda lá volta para cá: compromissos (criar, mudar e apagar, que aqui vira **Cancelado**) e a data do **Prazo da etapa** e do **Prazo do serviço** (com registro no histórico do serviço). Os demais prazos só mudam aqui. Ao abrir esta página, o RTQuímico confere o Google; se algo mudou, aparece o aviso “Agenda atualizada com o Google: 2 mudanças.”",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Quem vê os meus compromissos?",
+        resposta:
+          "Toda a equipe do escritório vê os compromissos de todos no calendário. Só quem criou o compromisso ou o titular do escritório podem editar, marcar como feito, cancelar ou arrastar. Para os outros, o painel de detalhes mostra o **Responsável**.",
+      },
+      {
+        pergunta: "Cancelei um compromisso sem querer. Dá para voltar?",
+        resposta:
+          "Não. O compromisso cancelado sai do calendário. Clique em **Novo compromisso** e marque de novo.",
+      },
+      {
+        pergunta: "Arrastei um prazo para o dia errado. Como desfaço?",
+        resposta:
+          "Arraste de novo para o dia certo e confirme. As duas mudanças ficam registradas no histórico do serviço.",
+      },
+      {
+        pergunta: "Mudei um compromisso no Google Agenda. Quando aparece aqui?",
+        resposta:
+          "Em poucos instantes, ou ao abrir **Diário e agenda**, ou ao clicar em **Atualizar agora** no painel **Google Agenda** de **Perfil e configurações**. Sem isso, o RTQuímico confere o Google sozinho a cada 10 minutos. Vale só para a agenda **RTQuímico** do seu Google; as suas outras agendas não entram.",
+      },
+      {
+        pergunta: "Apaguei um prazo no Google e ele voltou. Por quê?",
+        resposta:
+          "Prazos não se apagam pelo Google. No **Prazo da etapa** e no **Prazo do serviço** você pode mudar a data lá; os demais (vencimento de RT, comunicação ao CRQ, honorários, validade de proposta, carnê-leão e fim de contrato) só mudam aqui no RTQuímico, e o Google volta a mostrar como está aqui.",
+      },
+    ],
+  },
+  // ------------------------------------------------------------------------------------------------------------------
+  {
     id: "diario",
     grupo: "rotina",
     titulo: "Diário técnico: registrar o que você fez",
@@ -41,8 +211,8 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         tipo: "passos",
         titulo: "Como registrar uma ação",
         passos: [
-          "No menu lateral, clique em **Diário técnico**.",
-          "À direita do título da página, clique em **Registrar ação** (no celular, há também um botão largo logo abaixo da busca). Abre a janela **Registrar ação técnica**.",
+          "No menu lateral, clique em **Diário e agenda** e, no alto da página, em **Diário técnico** (o endereço muda para /diario).",
+          "À direita do título da página, clique em **Registrar ação** (no celular, **Registrar**; há também um botão largo logo abaixo da busca). Abre a janela **Registrar ação técnica**. Se a ação veio de um compromisso marcado no calendário, prefira clicar no compromisso e em **Registrar no diário**: a janela já vem preenchida.",
           "Em **Cliente**, escolha o cliente atendido. A lista mostra os seus clientes ativos (cadastre em **Clientes** ou, para uma RT, em **Serviços › Novo serviço › Responsabilidade técnica (RT)**).",
           "Em **Sobre**, diga a que o registro se refere: a RT do cliente (“RT: <documento>”), um serviço dele (“Serviço: <nome>”) ou **Só o cliente (sem serviço)**.",
           "Em **Categoria**, escolha o tipo da ação (veja a tabela abaixo).",
@@ -621,7 +791,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O que mais há nesta tela.** Abaixo dos dados profissionais, para quem é químico, fica o cartão **Google Agenda**, que leva os vencimentos para a sua agenda do Google (veja o tópico da Agenda na Central de Ajuda). No fim da página fica **Privacidade e dados**, com o download dos seus dados, o pedido de exclusão da conta e o aceite dos termos (veja o tópico **Privacidade e seus dados**). Para sair, use **Sair da conta** no mesmo menu do seu nome.",
+          "**O que mais há nesta tela.** Abaixo dos dados profissionais, para quem é químico, fica o cartão **Google Agenda**, que mantém os prazos e os compromissos na sua agenda do Google, nos dois sentidos (veja o tópico **Google Agenda: prazos no seu celular** na Central de Ajuda). No fim da página fica **Privacidade e dados**, com o download dos seus dados, o pedido de exclusão da conta e o aceite dos termos (veja o tópico **Privacidade e seus dados**). Para sair, use **Sair da conta** no mesmo menu do seu nome.",
       },
       {
         tipo: "exemplo",
@@ -655,6 +825,124 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
   },
 
   // ------------------------------------------------------------------------------------------------------------------
+  {
+    id: "notificacoes",
+    grupo: "conta",
+    titulo: "Notificações: avisos de compromissos e prazos no celular",
+    resumo:
+      "Ative uma vez em cada aparelho e o RTQuímico avisa, perto da hora, os seus compromissos e os prazos da agenda, mesmo com o sistema fechado. Funciona no celular e no computador.",
+    pagina: "perfil",
+    palavras: [
+      "notificação",
+      "notificações",
+      "notificacao",
+      "push",
+      "aviso",
+      "lembrete",
+      "celular",
+      "computador",
+      "antecedência",
+      "ativar",
+      "desativar",
+      "bloqueado",
+      "iPhone",
+      "instalar",
+      "tela inicial",
+      "aviso de teste",
+      "sino",
+    ],
+    blocos: [
+      {
+        tipo: "texto",
+        texto:
+          "As **Notificações** chegam no aparelho como qualquer aviso do celular ou do computador: aparece o título do compromisso ou do prazo e a hora, e ao tocar o RTQuímico abre direto no item. Cada aparelho se ativa sozinho: ative no celular e no computador se quiser nos dois. Quem conecta a **Google Agenda** continua recebendo também os lembretes do Google; as duas coisas são independentes.",
+      },
+      {
+        tipo: "passos",
+        titulo: "Ativar neste aparelho",
+        passos: [
+          "Clique no seu nome, no canto superior direito, e depois em **Perfil e configurações**. Role até o painel **Notificações**. (Na **Agenda**, o mesmo painel abre pelo sino, ao lado dos botões da página.)",
+          "Clique em **Ativar notificações neste aparelho**.",
+          "O navegador pergunta se o RTQuímico pode enviar notificações. Escolha **Permitir**.",
+          "Aparece o aviso “Notificações ativadas neste aparelho.” e o painel passa a mostrar **Status: ativas neste aparelho**.",
+          "Clique em **Enviar aviso de teste**: em alguns segundos chega uma notificação “RTQuímico: aviso de teste”. Se chegou, está tudo certo.",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "O que avisa e quando",
+        colunas: ["Item", "Quando avisa", "Exemplo do aviso"],
+        linhas: [
+          ["Compromisso", "Pelos lembretes marcados no próprio compromisso (**Na hora**, **15 min antes**, **1 hora antes**, **1 dia antes**). Só quem é o responsável pelo compromisso recebe. Compromisso feito ou cancelado não avisa.", "Visita técnica na Empresa X em 1 hora · 14:00"],
+          ["Compromisso de dia inteiro", "Às 8h (horário de Brasília): um lembrete de 1 dia antes avisa às 8h da véspera; os demais viram um aviso às 8h do próprio dia.", "Reunião de equipe hoje"],
+          ["Prazo de etapa, prazo do serviço, fim de contrato, validade de proposta, fim da vigência da RT, comunicação ao CRQ, honorário a receber e carnê-leão", "Às 8h (horário de Brasília), com a antecedência que você escolher no painel: **No dia, às 8h**, **1 dia antes**, **3 dias antes** e **7 dias antes**. Sem escolher, avisa **1 dia antes**. Vale para todos os seus aparelhos.", "Protocolar pedido · Vence amanhã (15/12) · Rota Sul"],
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Escolher a antecedência dos prazos",
+        passos: [
+          "Em **Perfil e configurações**, no painel **Notificações** (com as notificações ativas), olhe o bloco **Avisar os prazos**.",
+          "Marque ou desmarque **No dia, às 8h**, **1 dia antes**, **3 dias antes** e **7 dias antes**. Pode marcar mais de uma.",
+          "Cada clique salva na hora, com o aviso “Antecedência salva.” Desmarcar todas desliga só os avisos de prazo; os compromissos continuam avisando.",
+        ],
+      },
+      {
+        tipo: "dica",
+        texto:
+          "Se vários itens vencem de uma vez (por exemplo, quatro prazos na mesma manhã), o RTQuímico manda uma notificação só: “5 lembretes da agenda”, que abre a **Lista** no dia.",
+      },
+      {
+        tipo: "passos",
+        titulo: "iPhone e iPad",
+        passos: [
+          "No iPhone, as notificações só funcionam com o RTQuímico instalado na tela inicial (iOS 16.4 ou mais novo). No **Safari**, toque em **Compartilhar** e depois em **Adicionar à Tela de Início**.",
+          "Abra o RTQuímico pelo ícone novo da tela inicial e entre na sua conta.",
+          "Vá em **Perfil e configurações**, no painel **Notificações**, e toque em **Ativar notificações neste aparelho**.",
+        ],
+      },
+      {
+        tipo: "passos",
+        titulo: "Desativar neste aparelho",
+        passos: [
+          "Em **Perfil e configurações**, no painel **Notificações**, clique em **Desativar neste aparelho**.",
+          "Abre a confirmação **Desativar as notificações neste aparelho?**. Clique em **Desativar**, ou em **Voltar** para desistir.",
+          "Aparece “Notificações desativadas neste aparelho.” Os outros aparelhos continuam como estavam.",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Mensagens do painel",
+        colunas: ["Status ou mensagem", "O que significa", "O que fazer"],
+        linhas: [
+          ["Status: ativas neste aparelho", "Este aparelho recebe os avisos.", "Nada. Use **Enviar aviso de teste** se quiser conferir."],
+          ["Status: bloqueadas pelo navegador", "Você negou a permissão (ou o navegador bloqueou).", "Clique no cadeado ao lado do endereço do site, libere **Notificações** e volte ao painel."],
+          ["No iPhone e no iPad, as notificações só funcionam com o RTQuímico instalado na tela inicial…", "O Safari comum não recebe notificação.", "Instale na tela inicial, como no passo a passo acima."],
+          ["Este navegador não aceita notificações…", "O navegador é antigo ou não tem esse recurso.", "Use o Chrome, o Edge ou o Firefox atualizado."],
+          ["As notificações ainda não foram configuradas neste ambiente.", "O sistema ainda não tem as chaves de envio.", "Avise o suporte."],
+          ["O navegador cancelou a inscrição deste aparelho. Ative as notificações de novo.", "O aparelho foi reinstalado, ou o navegador limpou a permissão.", "Clique em **Desativar neste aparelho** (se aparecer) e depois em **Ativar notificações neste aparelho**."],
+        ],
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Ao clicar em **Sair**, o aparelho para de receber os seus avisos até alguém entrar de novo nele; então ele passa a receber os avisos de quem entrou. Num computador que não é seu, clique em **Desativar neste aparelho** antes de sair e feche a aba só depois de sair.",
+      },
+    ],
+    perguntas: [
+      {
+        pergunta: "Preciso das notificações se já conectei a Google Agenda?",
+        resposta:
+          "Não precisa, mas elas se completam: o Google avisa pelo aplicativo de agenda dele, e as notificações do RTQuímico abrem direto no item. Dá para usar as duas, uma ou nenhuma.",
+      },
+      {
+        pergunta: "A notificação não chegou na hora do compromisso. E agora?",
+        resposta:
+          "Confira em **Perfil e configurações** se o painel mostra **Status: ativas neste aparelho** e clique em **Enviar aviso de teste**. Depois veja se o lembrete foi marcado no compromisso (abra o compromisso na agenda e olhe a linha **Lembretes**). Compromisso criado menos de uma hora antes não gera o aviso de 1 hora, porque a hora do aviso já passou.",
+      },
+    ],
+  },
+
   {
     id: "equipe",
     grupo: "conta",
@@ -719,7 +1007,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         titulo: "O que cada um vê",
         colunas: ["Tela ou dado", "Titular", "Químico da equipe"],
         linhas: [
-          ["Dashboard, Clientes, Serviços (a RT inclusa, com a comunicação ao CRQ e a Conformidade), Alertas, Diário técnico, Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
+          ["Dashboard, Clientes, Serviços (a RT inclusa, com a comunicação ao CRQ e a Conformidade), Alertas, Diário e agenda (com o Diário técnico), Biblioteca de POPs, Radar", "Vê e usa", "Vê e usa (as empresas e os registros do escritório)"],
           ["Financeiro (honorários, carnê-leão)", "Só o dele", "Só o dele: o financeiro de cada um é pessoal"],
           ["Perfil e configurações, Google Agenda", "Os próprios", "Os próprios"],
           ["Assinatura", "Vê o status e paga", "Só vê o status; para pagar, fala com o titular"],

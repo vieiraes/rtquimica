@@ -29,7 +29,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
           "**1. Complete o seu perfil.** Clique no seu nome, no canto superior direito, e depois em **Perfil e configurações**. Em **Número CRQ**, digite o número do seu registro; em **Estado do registro**, a sigla do estado (por exemplo, SP). Em **Como você recebe pela RT**, escolha pessoa física ou empresa. Clique em **Salvar alterações**. O número do CRQ vai no texto da comunicação ao conselho: sem ele, o texto sai com “[informar]” no lugar.",
           "**2. Cadastre o seu primeiro serviço de RT.** No menu lateral, clique em **Serviços** e, à direita do título da página, em **Novo serviço**. Deixe marcado **Contratado**; em **Serviço**, escolha **Responsabilidade técnica (RT)**; em **Cliente**, escolha o cliente ou deixe **Empresa nova (cadastrar pelo CNPJ)**. Clique em **Continuar no formulário da RT**. Na janela **Nova RT**, digite o **CNPJ** da empresa (o nome aparece sozinho), confira a **Regional** e as datas e clique em **Cadastrar RT**. Com a empresa nova, o cliente é criado sozinho pelo CNPJ. Veja o passo a passo completo em “Cadastrar uma RT”.",
           "**3. Comunique o início ao CRQ.** Em **Serviços**, clique na linha da RT para abrir a ficha do serviço. No painel **Comunicação ao CRQ**, na linha **Início**, clique em **Comunicar início**. Na janela, copie o texto, envie pelo canal do seu CRQ, digite o **Número do protocolo** e clique em **Marcar como comunicada**. Veja “Comunicar início e encerramento ao CRQ”.",
-          "**4. Registre a primeira ação no diário.** No menu lateral, clique em **Diário técnico** e, à direita do título da página, em **Registrar ação**. Escolha o **Cliente**, em **Sobre** a RT dele, e a **Categoria** (por exemplo, Visita técnica), escreva a **Descrição da ação** e clique em **Salvar no diário**. Depois de salvo, o registro não pode ser alterado nem apagado.",
+          "**4. Registre a primeira ação no diário.** No menu lateral, clique em **Diário e agenda** e, à direita do título da página, em **Registrar ação**. Escolha o **Cliente**, em **Sobre** a RT dele, e a **Categoria** (por exemplo, Visita técnica), escreva a **Descrição da ação** e clique em **Salvar no diário**. Depois de salvo, o registro não pode ser alterado nem apagado.",
           "**5. Lance o primeiro honorário.** No menu lateral, clique em **Financeiro**. Na aba **Honorários**, clique em **Novo honorário**, à direita do título. Escolha o **Cliente** e, em **Referente a**, a RT dele, digite o **Valor (R$)** e o **Vencimento** e clique em **Salvar**. Se você já recebeu, marque **Já recebi este valor**.",
         ],
       },
@@ -99,7 +99,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
           ["**Dashboard**", "Panorama dos seus serviços: quantos clientes e serviços estão ativos, o que entra por mês, os não recorrentes ativos e o que pede ação agora.", "A faixa de resumo e os painéis descritos mais abaixo."],
           ["**Clientes**", "A ficha de cada empresa ou pessoa que você atende, com os serviços, o histórico, os documentos e a IA do cliente.", "Duas visões: **Lista** (com a coluna **Status**) e **Funil**, o funil de prospecção."],
           ["**Serviços**", "Todos os serviços que você vendeu, a responsabilidade técnica (RT) inclusa. Clique numa linha para abrir a ficha do serviço.", "Duas visões: **Lista** (filtros por status e por tipo) e **Quadro**, com colunas para acompanhar a execução. Para ver só as RTs, escolha **Responsabilidade técnica** em **Todos os tipos**."],
-          ["**Diário técnico**", "Registrar visitas, coletas, análises, laudos e orientações, com anexos.", ""],
+          ["**Diário e agenda**", "O calendário com os seus compromissos (visitas, reuniões, treinamentos), os prazos dos serviços e das RTs e os registros do diário; e o **Diário técnico**, onde você registra visitas, coletas, análises, laudos e orientações, com anexos.", "Logo abaixo do título, duas abas: **Agenda** (o calendário, com as visões **Semana**, **Mês** e **Lista**; no celular, também **Dia**) e **Diário técnico**."],
           ["**Financeiro**", "Honorários, despesas, carnê-leão e o resumo do imposto de renda.", "Um número vermelho indica quantos honorários estão em atraso."],
           ["**Consulta** (grupo no fim do menu)", "Material de consulta: o **Radar regulatório** (“Leitura do dia”, com as novidades do CFQ, dos CRQs, do CONAMA, do MMA e do Ibama) e a **Biblioteca de POPs** (“Modelos prontos”).", "Fica recolhido: clique em **Consulta** para abrir os dois cartões. Fechado, mostra ao lado o número de novidades do Radar para ler. Quando você está no Radar ou nos POPs, ele já aparece aberto."],
         ],
@@ -143,7 +143,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         titulo: "Detalhes que se repetem em todas as telas",
         colunas: ["O que você vê", "Como funciona"],
         linhas: [
-          ["**Linha do título**", "Cada página tem só o título e, à direita, os botões da página (por exemplo, **Novo serviço** em **Serviços** e **Registrar ação** no **Diário técnico**). A ajuda da tela fica no menu do seu nome, em **Central de ajuda**."],
+          ["**Linha do título**", "Cada página tem só o título e, à direita, os botões da página (por exemplo, **Novo serviço** em **Serviços** e **Novo compromisso** e **Registrar ação** em **Diário e agenda**). A ajuda da tela fica no menu do seu nome, em **Central de ajuda**."],
           ["**Status** colorido", "Clientes, serviços e cobranças mostram o status numa etiqueta, sempre com a mesma cor para o mesmo significado: azul para ativo ou a receber, verde para concluído ou recebido, âmbar para travado ou vence hoje, vermelho para atrasado ou em atraso, cinza para encerrado, cancelado ou desativado. A proposta tem a borda tracejada."],
           ["Menu **⋮** (“Mais detalhes”)", "Os três pontos em pé, no fim de cada linha ou cartão, reúnem as ações daquela linha: abrir, editar, desativar, excluir. As que apagam ou cancelam aparecem em vermelho."],
           ["**Confirmação na tela**", "Antes de cancelar, excluir, encerrar ou desfazer algo, abre uma janela do próprio RTQuímico com a pergunta, o que vai acontecer e dois botões: **Voltar** (desiste) e o da ação (por exemplo, **Excluir cliente**). Quando a ação apaga ou cancela, o botão é vermelho."],
@@ -236,8 +236,9 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
         linhas: [
           ["Menu lateral sempre aberto.", "Escondido: toque no ícone de três linhas, no canto superior esquerdo, para abrir e no **X** para fechar. O grupo **Consulta** fica no fim do menu."],
           ["Campo de busca aberto no topo.", "Só a lupa: toque nela para abrir o campo."],
-          ["Botões da página à direita do título (por exemplo, **Novo serviço** e **Perguntar à IA**, em **Serviços**).", "Continuam na linha do título. **Perguntar à IA** aparece só com o ícone de brilho e, no **Financeiro**, o botão diz só **Novo**. No **Diário técnico** há também um botão **Registrar ação** largo, abaixo da busca."],
+          ["Botões da página à direita do título (por exemplo, **Novo serviço** e **Perguntar à IA**, em **Serviços**).", "Continuam na linha do título. **Perguntar à IA** aparece só com o ícone de brilho e, no **Financeiro**, o botão diz só **Novo**. Em **Diário e agenda**, os botões viram **Novo** e **Registrar**, e na visão **Diário técnico** há também um botão **Registrar ação** largo, abaixo da busca."],
           ["No **Funil** (em **Clientes**) e no **Quadro** (em **Serviços**), você arrasta o cartão de uma coluna para outra.", "Não dá para arrastar. As colunas rolam para o lado e, no alto, um índice com o nome e o número de cartões de cada coluna leva direto a ela. Para mudar um cartão de coluna, toque no menu ⋮ do cartão e escolha **Mover para** a coluna."],
+          ["**Diário e agenda** abre o calendário na visão **Semana**, e você arrasta um compromisso ou um prazo para outro dia.", "Abre na visão **Dia**, com as setas para ir ao dia anterior e ao seguinte. Não dá para arrastar: toque no item e use **Editar** (compromisso) ou **Abrir o serviço** (prazo)."],
         ],
       },
       {
@@ -841,7 +842,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Vou receber e-mail dos alertas?",
-        resposta: "O painel mostra os alertas no sino e na página Alertas. Para lembretes fora do painel, conecte a Google Agenda em **Perfil e configurações**: os vencimentos de RT e os honorários viram eventos na sua agenda.",
+        resposta: "O painel mostra os alertas no sino e na página Alertas. Para lembretes fora do painel, ative as **Notificações** neste aparelho (avisos de compromissos e prazos no celular ou no computador) ou conecte a Google Agenda, os dois em **Perfil e configurações**: os vencimentos de RT e os honorários viram eventos na sua agenda.",
       },
       {
         pergunta: "Meu colega marcou como lido e eu não vi. Como acompanho?",

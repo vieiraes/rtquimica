@@ -4,10 +4,11 @@
 // em memória com o cenário de src/data/portal-demo.ts. Quem protege os dados é o RLS; aqui só a tela.
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import { mapCliente, mapDocumento, mapMensagem, mapModelo, mapProjeto, mapServico } from "./mappers";
+import { mapCliente, mapCompromisso, mapDocumento, mapMensagem, mapModelo, mapProjeto, mapServico } from "./mappers";
 import { normalizarDocumento } from "./portal";
-import { clientesDemo, modelosDemo, projetosDemo, servicosDemo } from "../data/portal-demo";
-import type { Cliente, ClientePayload, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, ProjetoPayload, StatusProjeto, TipoServico } from "../types";
+import { atualizarAgendaEmSegundoPlano } from "./agenda";
+import { clientesDemo, compromissosDemo, modelosDemo, projetosDemo, servicosDemo } from "../data/portal-demo";
+import type { Cliente, ClientePayload, Compromisso, CompromissoPayload, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, ProjetoPayload, StatusProjeto, TipoServico } from "../types";
 
 const SELECT_PROJETO = "*, service_stages(*)";
 
@@ -63,6 +64,11 @@ export interface Portal {
   editarEtapa: (etapa: Etapa, mudancas: Partial<Pick<Etapa, "nome" | "status" | "prazo" | "motivoTrava" | "observacoes">>) => Promise<void>;
   removerEtapa: (etapa: Etapa) => Promise<void>;
   moverEtapa: (etapa: Etapa, direcao: -1 | 1) => Promise<void>;
+  /** Compromissos da Agenda (de todo o escritório; só o dono e o titular alteram) */
+  compromissos: Compromisso[];
+  salvarCompromisso: (dados: CompromissoPayload, id?: string) => Promise<Compromisso>;
+  /** Mudar data (arrastar), status (feito, cancelado) ou ligar o registro do diário */
+  mudarCompromisso: (id: string, mudancas: Partial<Pick<Compromisso, "inicio" | "fim" | "diaInteiro" | "status" | "acaoId">>) => Promise<void>;
 }
 
 export function usePortal(ativo: boolean, tenantId: string | null | undefined, userId: string | null | undefined): Portal {
@@ -72,16 +78,18 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
   const [servicos, setServicos] = useState<TipoServico[]>(demo ? servicosDemo : []);
   const [modelos, setModelos] = useState<ModeloEtapas[]>(demo ? modelosDemo : []);
   const [projetos, setProjetos] = useState<Projeto[]>(demo ? projetosDemo : []);
+  const [compromissos, setCompromissos] = useState<Compromisso[]>(demo ? compromissosDemo : []);
 
   const recarregar = useCallback(async () => {
     if (!supabase || !ativo || !tenantId) return;
     setCarregando(true);
     try {
-      const [c, s, m, p] = await Promise.all([
+      const [c, s, m, p, a] = await Promise.all([
         supabase.from("clients").select("*").order("name"),
         supabase.from("service_types").select("*").order("sort_order").order("name"),
         supabase.from("service_stage_templates").select("*"),
         supabase.from("services").select(SELECT_PROJETO).order("created_at", { ascending: false }),
+        supabase.from("appointments").select("*").neq("status", "canceled").order("starts_at"),
       ]);
       if (c.error) throw c.error;
       if (p.error) throw p.error;
@@ -89,6 +97,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
       setServicos((s.data ?? []).map(mapServico));
       setModelos((m.data ?? []).map(mapModelo));
       setProjetos((p.data ?? []).map(mapProjeto));
+      if (!a.error) setCompromissos((a.data ?? []).map(mapCompromisso));
     } finally {
       setCarregando(false);
     }
@@ -215,6 +224,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     const { data: completo } = await supabase.from("services").select(SELECT_PROJETO).eq("id", data.id).single();
     const p = mapProjeto(completo ?? data);
     trocarProjeto(p);
+    if (p.prazo || p.validade) atualizarAgendaEmSegundoPlano();
     // Serviço ativo tira a empresa da prospecção (gatilho no banco)
     if (!dados.proposta) setClientes((atual) => atual.map((c) => (c.id === dados.clienteId ? { ...c, prospeccao: false } : c)));
     return p;
@@ -227,6 +237,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     }
     const { error } = await supabase.from("services").update(camposProjeto(dados)).eq("id", id);
     if (error) falha(error, "Não consegui salvar o serviço.");
+    atualizarAgendaEmSegundoPlano(); // prazo, fim do contrato ou validade podem ter mudado
     await lerProjeto(id);
   };
 
@@ -247,6 +258,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     }
     const { error } = await supabase.from("services").update({ status, decline_reason: motivoRecusa }).eq("id", id);
     if (error) falha(error, "Não consegui mudar o serviço.");
+    atualizarAgendaEmSegundoPlano();
     await lerProjeto(id);
     // Proposta aceita: a empresa sai da prospecção (gatilho no banco)
     if (status === "active") {
@@ -277,6 +289,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     }
     const { error } = await supabase.from("service_stages").insert({ tenant_id: tenantId, service_id: projetoId, position: posicao, name: limpo, due_date: prazo });
     if (error) falha(error, "Não consegui adicionar a etapa.");
+    if (prazo) atualizarAgendaEmSegundoPlano();
     await lerProjeto(projetoId);
   };
 
@@ -304,6 +317,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     if (m.observacoes !== undefined) linha.notes = m.observacoes?.trim() || null;
     const { error } = await supabase.from("service_stages").update(linha).eq("id", etapa.id);
     if (error) falha(error, "Não consegui salvar a etapa.");
+    if (m.prazo !== undefined || m.status !== undefined) atualizarAgendaEmSegundoPlano();
     await lerProjeto(etapa.projetoId);
   };
 
@@ -331,7 +345,61 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     mexerEtapas(etapa.projetoId, (es) => es.map((e) => (e.id === etapa.id ? { ...e, posicao: vizinha.posicao } : e.id === vizinha.id ? { ...e, posicao: etapa.posicao } : e)));
   };
 
+  const compromissoParaBanco = (d: CompromissoPayload) => ({
+    title: d.titulo.trim(), kind: d.tipo, client_id: d.clienteId || null, service_id: d.projetoId || null, notes: d.observacoes?.trim() || null,
+    location: d.local?.trim() || null, starts_at: d.inicio, ends_at: d.fim, all_day: d.diaInteiro, reminders: d.lembretes,
+  });
+  const trocarCompromisso = (c: Compromisso) => setCompromissos((atual) => (atual.some((x) => x.id === c.id) ? atual.map((x) => (x.id === c.id ? c : x)) : [...atual, c])
+    .filter((x) => x.status !== "canceled").sort((a, b) => a.inicio.localeCompare(b.inicio)));
+
+  const salvarCompromisso: Portal["salvarCompromisso"] = async (dados, id) => {
+    if (dados.titulo.trim().length < 2) throw new Error("Escreva o título do compromisso.");
+    if (dados.fim < dados.inicio) throw new Error("O fim precisa ser depois do início.");
+    if (!supabase) {
+      const atual = compromissos.find((c) => c.id === id);
+      const c: Compromisso = {
+        id: id ?? `cp${Date.now()}`, responsavelId: atual?.responsavelId ?? userId ?? "demo", ...dados, titulo: dados.titulo.trim(),
+        status: atual?.status ?? "scheduled", acaoId: atual?.acaoId ?? null, googleEventId: null, origem: "rtquimico",
+      };
+      trocarCompromisso(c);
+      return c;
+    }
+    const linha = compromissoParaBanco(dados);
+    const { data, error } = id
+      ? await supabase.from("appointments").update(linha).eq("id", id).select().single()
+      : await supabase.from("appointments").insert({ ...linha, tenant_id: tenantId, user_id: userId }).select().single();
+    if (error) falha(error, "Não consegui salvar o compromisso.");
+    const c = mapCompromisso(data);
+    trocarCompromisso(c);
+    atualizarAgendaEmSegundoPlano();
+    return c;
+  };
+
+  const mudarCompromisso: Portal["mudarCompromisso"] = async (id, m) => {
+    const atual = compromissos.find((c) => c.id === id);
+    if (!supabase) {
+      if (atual) trocarCompromisso({ ...atual, ...m });
+      else if (m.status === "canceled") setCompromissos((lista) => lista.filter((c) => c.id !== id));
+      return;
+    }
+    const linha: Record<string, unknown> = {};
+    if (m.inicio !== undefined) linha.starts_at = m.inicio;
+    if (m.fim !== undefined) linha.ends_at = m.fim;
+    if (m.diaInteiro !== undefined) linha.all_day = m.diaInteiro;
+    if (m.status !== undefined) linha.status = m.status;
+    if (m.acaoId !== undefined) linha.action_id = m.acaoId;
+    const { data, error } = await supabase.from("appointments").update(linha).eq("id", id).select().maybeSingle();
+    if (error) falha(error, "Não consegui mudar o compromisso.");
+    // Sem linha de volta: o RLS não deixou (o compromisso é de outra pessoa da equipe)
+    if (!data) throw new Error("Só quem criou o compromisso ou o titular do escritório podem mudá-lo.");
+    const c = mapCompromisso(data);
+    if (c.status === "canceled") setCompromissos((lista) => lista.filter((x) => x.id !== id));
+    else trocarCompromisso(c);
+    atualizarAgendaEmSegundoPlano();
+  };
+
   return {
+    compromissos, salvarCompromisso, mudarCompromisso,
     carregando, clientes, servicos, modelos, projetos, recarregar, salvarCliente, ativarCliente, virarCliente, excluirCliente, criarServico, salvarModelo,
     criarProjeto, editarProjeto, mudarStatusProjeto, excluirProjeto, adicionarEtapa, editarEtapa, removerEtapa, moverEtapa,
   };

@@ -35,8 +35,8 @@ describe("App em modo demonstração", () => {
     render(<App />);
     abrirDemo();
     expect(window.location.pathname).toBe("/painel");
-    fireEvent.click(screen.getByRole("button", { name: /Diário técnico/ }));
-    expect(window.location.pathname).toBe("/diario");
+    fireEvent.click(screen.getByRole("button", { name: /Diário e agenda/ }));
+    expect(window.location.pathname).toBe("/agenda");
   });
 
   it("página do painel sem login pede login e, depois de entrar, abre a página pedida", () => {

@@ -1,6 +1,7 @@
 // Volta do login do Google (redirect_uri). Pública (verify_jwt = false): quem prova o usuário é o "state" gravado
-// por google-agenda no clique em Conectar. Guarda o refresh token, cria a agenda "RTQuímico", sincroniza e volta ao app.
-import { admin, agendaExiste, criarAgenda, emailDaConta, ESCOPO_AGENDA, google, revogar, sincronizar, trocarCodigo } from "../_shared/google.ts";
+// por google-agenda no clique em Conectar. Guarda o refresh token, cria a agenda "RTQuímico", sincroniza, abre o canal
+// de avisos do Google (events.watch; no local não abre, o Google não alcança o localhost) e volta ao app.
+import { abrirCanal, admin, agendaExiste, atualizarComGoogle, criarAgenda, emailDaConta, ESCOPO_AGENDA, google, revogar, trocarCodigo } from "../_shared/google.ts";
 
 const voltar = (resultado: string) => Response.redirect(`${google.appUrl()}/configuracoes?google=${resultado}`, 302);
 
@@ -31,9 +32,11 @@ Deno.serve(async (req) => {
     const calendarId = anterior?.calendar_id && await agendaExiste(tokens.access_token, anterior.calendar_id)
       ? anterior.calendar_id
       : await criarAgenda(tokens.access_token);
-    const { error } = await db.from("google_calendar_links").upsert({ user_id: estado.user_id, google_email: email, calendar_id: calendarId, refresh_token: refreshToken, last_error: null });
+    // Leitura do zero (sync_token nulo): a agenda pode ser outra ou ter ficado tempo sem ligação
+    const { error } = await db.from("google_calendar_links").upsert({ user_id: estado.user_id, google_email: email, calendar_id: calendarId, refresh_token: refreshToken, last_error: null, sync_token: null });
     if (error) throw error;
-    await sincronizar(estado.user_id).catch((e) => console.error("primeira sincronização", e));
+    await atualizarComGoogle(estado.user_id).catch((e) => console.error("primeira sincronização", e));
+    await abrirCanal(estado.user_id).catch((e) => console.error("canal de avisos", e));
     return voltar("conectado");
   } catch (erro) {
     console.error(erro);

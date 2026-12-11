@@ -181,7 +181,7 @@ export function Alerts({ alerts, onMarkRead, onNavigate }: { alerts: Alert[]; on
         <PanelHeader title="Como você é avisado" subtitle="Onde os prazos aparecem" />
         <ul className="canais-aviso">
           <li><b>Aqui no painel</b><small>Comunicação ao CRQ pendente, vencimentos e o número no menu.</small></li>
-          <li><b>Na sua Google Agenda</b><small>Vencimentos com lembrete 28 e 7 dias antes, honorários e carnê-leão.</small><button className="button secondary" onClick={() => onNavigate("perfil")}>Conectar ou ver a agenda</button></li>
+          <li><b>Na sua Google Agenda</b><small>Compromissos, prazos dos serviços, vencimentos das RTs, honorários e carnê-leão, com lembrete.</small><button className="button secondary" onClick={() => onNavigate("perfil")}>Conectar ou ver a agenda</button></li>
           <li><b>Radar regulatório</b><small>Novidades do CFQ, CRQ, CONAMA, MMA e Ibama.</small><button className="button ghost" onClick={() => onNavigate("radar")}>Abrir o radar</button></li>
         </ul>
       </aside>
@@ -191,7 +191,8 @@ export function Alerts({ alerts, onMarkRead, onNavigate }: { alerts: Alert[]; on
 
 const PERIODOS: Array<[string, string, number | null]> = [["30", "Últimos 30 dias", 30], ["90", "Últimos 90 dias", 90], ["365", "Últimos 12 meses", 365], ["tudo", "Todo o histórico", null]];
 
-export function TechnicalDiary({ actions, onNew, quimico }: { actions: TechnicalAction[]; onNew: () => void; quimico: { nome: string; crq: string | null } }) {
+/** O "Registrar ação" fica no título da página Diário e agenda */
+export function TechnicalDiary({ actions, quimico }: { actions: TechnicalAction[]; quimico: { nome: string; crq: string | null } }) {
   const [busca, setBusca] = useState(termoDaUrl);
   const [periodo, setPeriodo] = useState("tudo");
   const dias = PERIODOS.find(([id]) => id === periodo)?.[2] ?? null;
@@ -241,7 +242,6 @@ export function TechnicalDiary({ actions, onNew, quimico }: { actions: Technical
           <select className="diario-periodo" value={periodo} onChange={(e) => setPeriodo(e.target.value)} aria-label="Período">
             {PERIODOS.map(([id, rotulo]) => <option key={id} value={id}>{rotulo}</option>)}
           </select>
-          <button className="button primary so-celular" onClick={onNew}><Plus size={17} /> Registrar ação</button>
         </div>
         {visiveis.length === 0 && <p className="table-empty">{actions.length ? "Nenhum registro com esse filtro." : "Nenhuma ação registrada ainda."}</p>}
         <div className="timeline">

@@ -1,7 +1,7 @@
 import {
   Bell,
-  BookOpen,
   Building2,
+  CalendarDays,
   Briefcase,
   CreditCard,
   FileText,
@@ -18,7 +18,7 @@ import {
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, LifeBuoy, MessageSquareText } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Avatar, Brand, VersaoSistema } from "./primitives";
-import { ehQuimico, PAGINAS_DE_SERVICOS, paginasDoPapel, type Papel } from "../lib/papeis";
+import { ehQuimico, PAGINAS_DA_AGENDA, PAGINAS_DE_SERVICOS, paginasDoPapel, type Papel } from "../lib/papeis";
 import type { Alert, Cliente, Page, Projeto, RT, TechnicalAction } from "../types";
 import { BuscaGeral } from "./busca-geral";
 
@@ -27,7 +27,7 @@ const nav: Array<{ id: Page; label: string; icon: typeof Bell }> = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "clientes", label: "Clientes", icon: Building2 },
   { id: "servicos", label: "Serviços", icon: Briefcase },
-  { id: "acoes", label: "Diário técnico", icon: BookOpen },
+  { id: "agenda", label: "Diário e agenda", icon: CalendarDays },
   { id: "financeiro", label: "Financeiro", icon: Wallet },
 ];
 // Ficam no menu do nome (canto superior direito), não no menu lateral
@@ -45,7 +45,8 @@ const TITULO: Record<Page, string> = {
   projetos: "Serviços",
   rts: "Serviços",
   alertas: "Alertas e notificações",
-  acoes: "Diário técnico",
+  acoes: "Diário e agenda",
+  agenda: "Diário e agenda",
   checklist: "Serviços",
   pops: "Biblioteca de POPs",
   radar: "Radar regulatório",
@@ -89,7 +90,7 @@ export function Sidebar({
   const [consultaAberta, setConsultaAberta] = useState(page === "radar" || page === "pops");
   useEffect(() => { if (page === "radar" || page === "pops") setConsultaAberta(true); }, [page]);
   const item = ({ id, label, icon: Icon }: (typeof nav)[number]) => (
-    <button key={id} className={page === id || (id === "servicos" && PAGINAS_DE_SERVICOS.includes(page)) ? "active" : ""} onClick={() => onNavigate(id)}>
+    <button key={id} className={page === id || (id === "servicos" && PAGINAS_DE_SERVICOS.includes(page)) || (id === "agenda" && PAGINAS_DA_AGENDA.includes(page)) ? "active" : ""} onClick={() => onNavigate(id)}>
       <Icon size={19} />
       <span>{label}</span>
       {id === "financeiro" && atrasados > 0 && <b className="nav-badge" title="Honorários em atraso">{atrasados}</b>}
@@ -204,12 +205,13 @@ export function Header({
 
 export function PageHeading({ page, name, onPrimary }: { page: Page; name: string; onPrimary: () => void }) {
   const titulo = page === "dashboard" ? saudacao(name) : TITULO[page];
-  const hasPrimary = page === "acoes" || page === "servicos" || page === "projetos" || page === "rts" || page === "checklist";
+  // Diário e agenda põe os botões dela pelo AcoesDaPagina (Novo compromisso e Registrar ação)
+  const hasPrimary = page === "servicos" || page === "projetos" || page === "rts" || page === "checklist";
   return (
     <div className="page-heading">
       <h1>{titulo}</h1>
       <div className="page-heading-acoes" id="acoes-da-pagina">
-        {hasPrimary && <button className="button primary heading-primaria" onClick={onPrimary}><Plus size={18} /> {page === "acoes" ? "Registrar ação" : "Novo serviço"}</button>}
+        {hasPrimary && <button className="button primary heading-primaria" onClick={onPrimary}><Plus size={18} /> Novo serviço</button>}
       </div>
     </div>
   );

@@ -44,7 +44,7 @@ export const OPERACOES_IA: DefinicaoOperacao[] = [
   {
     id: "diario_redigir",
     rotulo: "Redigir o diário",
-    onde: "Diário técnico › Registrar ação › botão \"Redigir com IA\"",
+    onde: "Diário e agenda › Registrar ação › botão \"Redigir com IA\"",
     dica: "Tarefa de redação: sem raciocínio já resolve, mais rápido e barato.",
     padrao: PROMPT_PADRAO_DIARIO,
     fixo: PROMPT_FIXO_DIARIO,

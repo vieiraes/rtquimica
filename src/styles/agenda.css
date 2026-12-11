@@ -1,0 +1,178 @@
+/* Diário e agenda (/agenda e /diario): calendário no visual do produto (docs/UIUX.md), limpo como o Google Agenda.
+   Cores só dos tokens do :root. Cada tipo de item tem uma cor discreta (barra à esquerda), o compromisso é o único
+   preenchido; vencido ganha a barra vermelha. */
+
+.agenda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.agenda > * { min-width: 0; }
+
+/* Linha do título: "Novo" curto no celular */
+.page-heading-acoes .ag-rotulo-curto { display: none; }
+
+/* Barra: ‹ Hoje › período · alternância de visão */
+.ag-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ag-periodo { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.ag-periodo .icon-button { width: 40px; height: 40px; }
+.ag-hoje { height: 40px; padding: 0 14px; }
+.ag-rotulo { margin: 0 0 0 8px; font-size: 18px; font-weight: 700; color: var(--heading); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda .alternancia-visao { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.agenda .alternancia-visao button { white-space: nowrap; }
+
+.ag-painel { padding: 0; overflow: hidden; border-radius: 10px; box-shadow: none; border: 1px solid var(--border); }
+.ag-carregando { padding: 40px; text-align: center; color: var(--muted); margin: 0; }
+
+/* ---------------- FullCalendar ---------------- */
+.ag-calendario {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--surface);
+  --fc-neutral-bg-color: var(--surface-2);
+  --fc-today-bg-color: transparent;
+  --fc-now-indicator-color: var(--red);
+  --fc-event-border-color: transparent;
+  --fc-highlight-color: rgba(20, 80, 137, .08);
+  --fc-small-font-size: 12px;
+  font-size: 13px;
+}
+.ag-calendario .fc { font-family: inherit; }
+.ag-calendario .fc-scrollgrid { border-left: 0; border-top: 0; }
+.ag-calendario .fc-theme-standard td:first-child, .ag-calendario .fc-theme-standard th:first-child { border-left: 0; }
+.ag-calendario .fc-col-header-cell { padding: 8px 0; background: var(--surface); }
+.ag-calendario .fc-col-header-cell-cushion { color: var(--muted); font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; text-decoration: none; }
+.ag-calendario .fc-day-today .fc-col-header-cell-cushion { color: var(--primary); }
+.ag-calendario .fc-timegrid-slot { height: 28px; }
+.ag-calendario .fc-timegrid-slot-minor { border-top-style: none; }
+.ag-calendario .fc-timegrid-slot-label-cushion, .ag-calendario .fc-timegrid-axis-cushion { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ag-calendario .fc-timegrid-axis-cushion { font-size: 11px; }
+.ag-calendario .fc-daygrid-day-number { color: var(--text); font-weight: 600; font-size: 13px; text-decoration: none; padding: 6px 8px; }
+.ag-calendario .fc-day-other .fc-daygrid-day-number { color: var(--muted); opacity: .7; }
+/* Hoje: o número num círculo azul, como no Google Agenda (sem pintar o dia inteiro) */
+.ag-calendario .fc-day-today .fc-daygrid-day-number { background: var(--primary); color: #fff; border-radius: 999px; min-width: 26px; height: 26px; padding: 0 6px; margin: 4px; display: inline-grid; place-items: center; }
+.ag-calendario .fc-timegrid-col.fc-day-today { background: rgba(230, 238, 247, .45); }
+.ag-calendario .fc-daygrid-more-link { color: var(--primary); font-weight: 700; font-size: 12px; }
+.ag-calendario .fc-popover { border-radius: 10px; box-shadow: var(--shadow); border-color: var(--border); }
+.ag-calendario .fc-popover-header { background: var(--surface-2); font-weight: 700; padding: 6px 10px; }
+.ag-calendario .fc-highlight { background: var(--fc-highlight-color); }
+.ag-calendario a { color: inherit; }
+
+/* Eventos: barra colorida à esquerda e fundo claro; o compromisso é preenchido */
+.ag-calendario .fc-event.ag-ev { border: 0; border-left: 3px solid var(--ag-barra, var(--field-border)); border-radius: 5px; background: var(--ag-fundo, var(--surface-2)); color: var(--ag-texto, var(--text)); cursor: pointer; margin-bottom: 2px; box-shadow: none; }
+.ag-calendario .fc-daygrid-dot-event { padding: 1px 4px; }
+.ag-calendario .fc-event.ag-ev .fc-event-main, .ag-calendario .fc-event.ag-ev .fc-event-main-frame { color: var(--ag-texto, var(--text)); }
+.ag-calendario .fc-daygrid-dot-event.ag-ev { color: var(--ag-texto, var(--text)); }
+.ag-calendario .fc-daygrid-event-dot { display: none; }
+.ag-calendario .fc-event.ag-ev:hover { filter: brightness(.97); }
+.ag-calendario .fc-timegrid-event.ag-ev { box-shadow: 0 0 0 1px var(--surface); }
+.ag-ev-conteudo { display: flex; align-items: baseline; gap: 4px; min-width: 0; padding: 1px 4px; line-height: 1.3; overflow: hidden; }
+.fc-timegrid-event .ag-ev-conteudo { flex-direction: column; align-items: stretch; gap: 0; padding: 2px 5px; }
+.ag-ev-titulo { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fc-timegrid-event .ag-ev-titulo { white-space: normal; }
+.ag-ev-hora { font-variant-numeric: tabular-nums; font-size: 12px; opacity: .85; white-space: nowrap; }
+.ag-ev-detalhe { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Cor de cada tipo (também na legenda e na Lista) */
+.ag-compromisso { --ag-barra: var(--primary); --ag-fundo: var(--primary-2); --ag-texto: #fff; }
+.ag-etapa { --ag-barra: var(--amber); --ag-fundo: var(--amber-soft); --ag-texto: var(--text); }
+.ag-prazo { --ag-barra: var(--amber); --ag-fundo: var(--surface); --ag-texto: var(--amber); }
+.ag-contrato { --ag-barra: var(--field-border); --ag-fundo: var(--surface-2); --ag-texto: var(--text); }
+.ag-vigencia { --ag-barra: var(--primary-2); --ag-fundo: var(--blue-soft); --ag-texto: var(--primary); }
+.ag-crq { --ag-barra: var(--red); --ag-fundo: var(--red-soft); --ag-texto: var(--text); }
+.ag-proposta { --ag-barra: var(--primary-2); --ag-fundo: var(--surface); --ag-texto: var(--primary-2); }
+.ag-honorario { --ag-barra: var(--green); --ag-fundo: var(--green-soft); --ag-texto: var(--text); }
+.ag-carne-leao { --ag-barra: var(--green-strong); --ag-fundo: var(--surface); --ag-texto: var(--green-strong); }
+.ag-registro { --ag-barra: var(--border); --ag-fundo: var(--surface); --ag-texto: var(--muted); }
+.ag-calendario .fc-event.ag-carne-leao, .ag-calendario .fc-event.ag-registro, .ag-calendario .fc-event.ag-prazo { box-shadow: inset 0 0 0 1px var(--border); }
+.ag-calendario .fc-event.ag-proposta { outline: 1px dashed var(--primary-2); outline-offset: -1px; }
+.ag-cor.ag-proposta { box-shadow: inset 0 0 0 1px var(--primary-2); }
+.ag-calendario .fc-event.ag-vencido { --ag-barra: var(--red); }
+.ag-calendario .fc-event.ag-vencido .ag-ev-titulo { color: var(--red); }
+.ag-calendario .fc-event.ag-feito { opacity: .6; }
+.ag-calendario .fc-event.ag-feito .ag-ev-titulo { text-decoration: line-through; }
+.ag-calendario .fc-event-dragging, .ag-calendario .fc-event-mirror { opacity: .75; }
+
+/* Legenda */
+.ag-legenda { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0 2px; color: var(--muted); font-size: 13px; }
+.ag-legenda li { display: inline-flex; align-items: center; gap: 6px; }
+.ag-cor { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 3px; background: var(--ag-fundo); border-left: 3px solid var(--ag-barra); box-shadow: inset 0 0 0 1px rgba(15, 31, 46, .08); }
+
+/* ---------------- Lista (o que vem pela frente) ---------------- */
+.ag-lista { padding: 0; border-radius: 10px; box-shadow: none; border: 1px solid var(--border); overflow: visible; }
+.ag-vazio { padding: 32px; margin: 0; text-align: center; color: var(--muted); }
+.ag-lista-dia + .ag-lista-dia { border-top: 1px solid var(--border); }
+.ag-lista-cab { position: sticky; top: 68px; z-index: 1; margin: 0; height: 36px; display: flex; align-items: center; padding: 0 16px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 700; }
+.ag-lista-dia:first-child .ag-lista-cab { border-radius: 10px 10px 0 0; }
+.ag-lista-cab.hoje { color: var(--primary); }
+.ag-lista-cab span { font-weight: 600; margin-left: 4px; }
+.ag-lista ul { list-style: none; margin: 0; padding: 0; }
+.ag-lista-linha { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: 0 8px 0 0; border-top: 1px solid var(--border); }
+.ag-lista-linha:hover { background: var(--surface-2); }
+.ag-lista-abrir { flex: 1; min-width: 0; display: grid; grid-template-columns: 110px 14px minmax(0, 1fr); align-items: center; gap: 10px; padding: 9px 0 9px 16px; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ag-lista-hora { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ag-lista-texto { display: grid; gap: 2px; min-width: 0; }
+.ag-lista-texto b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-lista-texto small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ag-lista-linha.vencido .ag-lista-texto b { color: var(--red); }
+.ag-lista-linha.feito .ag-lista-texto b { text-decoration: line-through; color: var(--muted); }
+
+/* ---------------- Detalhes e formulário ---------------- */
+.ag-detalhes dl { margin: 0; padding: 6px 24px 12px; display: grid; gap: 0; }
+.ag-detalhes dl > div:last-child { border-bottom: 0; }
+.ag-detalhes dl > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.ag-detalhes dt { color: var(--muted); font-size: 14px; }
+.ag-detalhes dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ag-detalhes dl > div.vencido dd { color: var(--red); font-weight: 700; }
+.ag-dica { color: var(--muted); font-size: 13px; margin: 0 24px 14px; }
+.ag-detalhes footer { flex-wrap: wrap; }
+
+.ag-form-quando { align-items: end; }
+.ag-dia-inteiro { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; font-weight: 600; cursor: pointer; }
+.ag-dia-inteiro input, .ag-lembretes input { width: 18px; height: 18px; accent-color: var(--primary); }
+.ag-lembretes { border: 0; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.ag-lembretes legend { font-size: 14px; font-weight: 700; color: var(--heading); margin-bottom: 8px; padding: 0; }
+.ag-lembretes label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; }
+.ag-erro { color: var(--red); font-weight: 600; margin: 4px 0 0; }
+
+.ag-desfazer { position: fixed; left: 50%; bottom: 24px; z-index: 60; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 10px 14px; display: flex; align-items: center; gap: 14px; background: var(--heading); color: #fff; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .22); font-size: 14px; }
+.ag-desfazer button { padding: 4px 6px; background: none; border: 0; color: #fff; font: inherit; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+/* ---------------- Celular ---------------- */
+@media (max-width: 600px) {
+  .page-heading-acoes .ag-rotulo-longo { display: none; }
+  .page-heading-acoes .ag-rotulo-curto { display: inline; }
+  .ag-barra { flex-direction: column; align-items: stretch; gap: 10px; }
+  .ag-barra .alternancia-visao { order: -1; }
+  .ag-barra .alternancia-visao { width: 100%; }
+  .ag-barra .alternancia-visao button { flex: 1 0 auto; padding: 0 9px; font-size: 14px; }
+  .page-heading-acoes .button { padding-left: 12px; padding-right: 12px; }
+  .ag-periodo .icon-button { width: 44px; height: 44px; }
+  .ag-hoje { height: 44px; }
+  .ag-rotulo { font-size: 15px; flex: 1; min-width: 0; text-align: right; white-space: normal; line-height: 1.25; }
+  .ag-calendario { font-size: 12px; }
+  .ag-calendario .fc-col-header-cell-cushion { font-size: 11px; letter-spacing: 0; padding: 2px; }
+  .ag-calendario .fc-timegrid-slot { height: 34px; }
+  .ag-calendario .fc-timegrid-slot-label-cushion { font-size: 11px; padding: 0 3px; }
+  .ag-visao-semana .ag-ev-hora, .ag-visao-semana .ag-ev-detalhe { display: none; }
+  .ag-visao-semana .fc-timegrid-event .ag-ev-conteudo { padding: 1px 2px; }
+  .ag-visao-semana .ag-ev-titulo { font-size: 11px; font-weight: 600; text-overflow: clip; overflow-wrap: anywhere; }
+  .ag-visao-mes .ag-ev-titulo { font-size: 11px; }
+  .ag-visao-mes .fc-daygrid-day-number { font-size: 12px; padding: 4px; }
+  .ag-calendario .fc-daygrid-day-frame { min-height: 64px; }
+  .ag-lista-cab { top: 56px; }
+  .ag-lista-abrir { grid-template-columns: 12px minmax(0, 1fr); padding-left: 12px; gap: 10px; }
+  .ag-lista-hora { grid-column: 2; grid-row: 2; font-size: 12px; }
+  .ag-lista-hora.dia-inteiro { display: none; }
+  .ag-lista-abrir .ag-cor { grid-row: 1 / span 2; align-self: start; margin-top: 4px; }
+  .ag-lista-texto { grid-column: 2; grid-row: 1; }
+  .ag-lista-texto small { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ag-lista-linha { min-height: 64px; }
+  .ag-detalhes dl { padding: 4px 18px 10px; }
+  .ag-detalhes dl > div { grid-template-columns: 96px minmax(0, 1fr); }
+  .ag-dica { margin: 0 18px 12px; }
+  .ag-legenda { font-size: 12px; gap: 6px 12px; }
+}
+
+/* Abas grandes da página: Agenda | Diário técnico (mesmo desenho das abas do Financeiro) */
+.ag-abas { display: flex; gap: 2px; margin-bottom: 16px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ag-abas::-webkit-scrollbar { display: none; }
+.ag-abas button { flex: none; height: 46px; padding: 0 18px; display: inline-flex; align-items: center; gap: 8px; background: none; border: 0; border-bottom: 3px solid transparent; margin-bottom: -1px; color: var(--muted); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.ag-abas button:hover { color: var(--heading); }
+.ag-abas button.ativa { color: var(--primary); border-bottom-color: var(--primary); }
+@media (max-width: 720px) { .ag-abas button { flex: 1 1 50%; justify-content: center; padding: 0 10px; font-size: 15px; } }

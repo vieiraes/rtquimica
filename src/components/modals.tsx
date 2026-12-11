@@ -172,11 +172,12 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   rts: RT[];
   clientes?: Cliente[];
   projetos?: Projeto[];
-  inicial?: { clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null };
+  /** Já preenchido (ficha do cliente ou do serviço, ou "Registrar no diário" de um compromisso da Agenda) */
+  inicial?: { clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string };
   onClose: () => void;
   onSave: (action: ActionInsertPayload) => void | Promise<void>;
 }) {
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(inicial?.descricao ?? "");
   const porCliente = clientes.length > 0;
   const comRt = (id: string) => rts.some((rt) => rt.clienteId === id);
   const clientesDaLista = clientes.filter((c) => c.ativo || c.id === inicial?.clienteId || comRt(c.id));
@@ -186,7 +187,7 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   const vinculoPadrao = (id: string) => inicial?.projetoId && id === inicial.clienteId ? `projeto:${inicial.projetoId}` : inicial?.rtId != null && id === inicial.clienteId ? `rt:${inicial.rtId}` : rts.find((rt) => rt.clienteId === id) ? `rt:${rts.find((rt) => rt.clienteId === id)!.id}` : "";
   const [vinculo, setVinculo] = useState(() => vinculoPadrao(clienteId));
   const [rtId, setRtId] = useState<string | number>(rts[0]?.id ?? "");
-  const [category, setCategory] = useState("Visita técnica");
+  const [category, setCategory] = useState(inicial?.categoria ?? "Visita técnica");
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [erroArquivo, setErroArquivo] = useState("");
   const adicionar = (lista: FileList | null) => {

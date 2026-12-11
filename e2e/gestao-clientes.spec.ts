@@ -129,7 +129,7 @@ test("pausar a assinatura deixa o titular só com Assinatura e Configurações; 
   await entrar(titular, emailTitular);
   await expect(titular).toHaveURL(/\/assinatura$/);
   await expect(titular.locator(".assinatura-status")).toContainText("Pausada");
-  await expect(titular.locator(".sidebar").getByText("Diário técnico")).toHaveCount(0);
+  await expect(titular.locator(".sidebar").getByText("Diário e agenda")).toHaveCount(0);
 
   await acaoDoMenu(gestao, nomeEscritorio, "Reativar assinatura");
   await expect(aviso(gestao)).toContainText(`Assinatura de ${nomeEscritorio} reativada.`);

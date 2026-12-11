@@ -27,20 +27,23 @@ import { aplicarCabecalho } from "./lib/seo";
 import { registrarVisita } from "./lib/analytics";
 import { AuthPage, DefinirSenha } from "./components/auth-page";
 import { traduzirErroAuth } from "./lib/auth-erros";
-import { Alerts, Dashboard, Profile, TechnicalDiary, type AcoesRt, type PerfilEditavel } from "./components/pages";
+import { Alerts, Dashboard, Profile, type AcoesRt, type PerfilEditavel } from "./components/pages";
 import { Financeiro } from "./components/financeiro";
 import { Clientes } from "./components/clientes";
 import { RecusaDeProposta } from "./components/recusar-proposta";
 import { ServicoModal, Servicos } from "./components/servicos";
 import { usePortal } from "./lib/portal-dados";
-import { empresasComRt, idsDeRt, semRt } from "./lib/portal";
+import { empresasComRt, idsDeRt, nomeCliente, semRt } from "./lib/portal";
 import { abrirFicha } from "./lib/rotas";
 import { GoogleAgenda } from "./components/google-agenda";
+import { NotificacoesAgenda } from "./components/notificacoes";
+import { esquecerInscricaoDesteAparelho, sincronizarInscricao } from "./lib/notificacoes";
 import { Radar } from "./components/radar";
 import { Assinatura } from "./components/assinatura";
 import { LIMITES_INICIAIS, lerMeusLimites, type MeusLimites } from "./lib/limites";
 import { acessoBloqueado, cobrancaAtiva, situacao, type Assinatura as DadosAssinatura } from "./lib/assinatura";
-import { atualizarAgendaEmSegundoPlano } from "./lib/agenda";
+import { atualizarAgendaEmSegundoPlano, categoriaDoDiario, textoDoDiario } from "./lib/agenda";
+import { Agenda } from "./components/agenda";
 import { Equipe } from "./components/gestao";
 import { Plataforma } from "./components/plataforma";
 import { acessoDesligado, ehQuimico, PAGINAS_SEM_ASSINATURA, papelDe, paginaInicial, paginasDoPapel, ROTULO_PAPEL } from "./lib/papeis";
@@ -92,7 +95,8 @@ function App() {
   const [modal, setModal] = useState<"rt" | "action" | "projeto" | null>(null);
   // Modais abertos a partir da ficha do cliente ou do projeto: já vêm com o cliente (e o projeto) escolhidos
   const [rtDoCliente, setRtDoCliente] = useState<Cliente | null>(null);
-  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null } | undefined>(undefined);
+  // "Registrar no diário" de um compromisso: já vem com cliente, serviço, categoria e texto, e o registro fica ligado a ele
+  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string; compromissoId?: string } | undefined>(undefined);
   const [projetoDoCliente, setProjetoDoCliente] = useState<string | null>(null);
   // Novo serviço já como proposta (e com o tipo escolhido, quando vem de uma sugestão do segmento)
   const [opcoesServico, setOpcoesServico] = useState<{ proposta?: boolean; servicoId?: string }>({});
@@ -138,6 +142,11 @@ function App() {
 
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  // Aparelho com notificações ativas: liga a inscrição a quem entrou (e refaz se o navegador a trocou)
+  useEffect(() => {
+    if (session?.user.id) void sincronizarInscricao().catch(() => {});
+  }, [session?.user.id]);
 
   useEffect(() => {
     if (!supabase || !session?.user) return;
@@ -379,6 +388,7 @@ function App() {
 
   const handleLogout = async () => {
     if (supabase) {
+      await esquecerInscricaoDesteAparelho();
       await supabase.auth.signOut();
       setSession(null);
       setProfile(null);
@@ -462,9 +472,9 @@ function App() {
     atualizarAgendaEmSegundoPlano();
   };
 
-  const saveAction = async (payload: ActionInsertPayload) => {
+  const saveAction = async (payload: ActionInsertPayload): Promise<TechnicalAction> => {
     if (!supabase || !session?.user) {
-      setActions((current) => [{
+      const nova: TechnicalAction = {
         id: Date.now(),
         rtId: payload.rtId ?? null,
         clienteId: payload.clienteId ?? rts.find((rt) => rt.id === payload.rtId)?.clienteId ?? null,
@@ -475,8 +485,9 @@ function App() {
         date: "agora",
         dataIso: new Date().toISOString(),
         evidence: payload.arquivos?.length ?? 0,
-      }, ...current]);
-      return;
+      };
+      setActions((current) => [nova, ...current]);
+      return nova;
     }
 
     // Evidências primeiro: vão para a pasta do escritório no bucket documentos (o RLS do Storage exige o tenant na pasta)
@@ -506,7 +517,26 @@ function App() {
       .single();
 
     if (error) throw error;
-    setActions((current) => [mapAction(data), ...current]);
+    const nova = mapAction(data);
+    setActions((current) => [nova, ...current]);
+    return nova;
+  };
+
+  // Registro automático no histórico do serviço (o prazo mudou arrastando na Agenda): categoria Outro, sem anexos
+  // A leitura do Google Agenda mudou compromissos, prazos ou o histórico dos serviços: recarrega o que a Agenda mostra
+  const recarregarDepoisDoGoogle = async () => {
+    await portal.recarregar();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from("technical_actions")
+      .select("*, technical_responsibilities(company_name), clients(name, trade_name)")
+      .order("action_date", { ascending: false });
+    if (data) setActions(data.map((row) => mapAction(row)));
+  };
+
+  const registrarNoHistorico = async ({ clienteId, projetoId, descricao }: { clienteId: string; projetoId: string; descricao: string }) => {
+    const empresa = nomeCliente(portal.clientes.find((c) => c.id === clienteId));
+    await saveAction({ clienteId, projetoId, category: "Outro", company: empresa, description: descricao });
   };
 
   const saveProfile = async (dados: PerfilEditavel) => {
@@ -801,7 +831,7 @@ function App() {
             <button className="faixa-assinatura faixa-crq" onClick={() => goTo("perfil")}>Falta o seu número do CRQ: ele vai na comunicação ao CRQ, no diário e nos relatórios. Informar agora</button>
           )}
           <InstalarApp />
-          <PageHeading page={page} name={displayName} onPrimary={() => { if (page === "acoes") setModal("action"); else { setProjetoDoCliente(null); setModal("projeto"); } }} />
+          <PageHeading page={page} name={displayName} onPrimary={() => { setProjetoDoCliente(null); setModal("projeto"); }} />
           {page === "dashboard" && quimico && mostrarPrimeiraVez && (
             <div className="primeira-vez" role="note">
               <LifeBuoy size={26} aria-hidden />
@@ -830,7 +860,16 @@ function App() {
               onAceitarRt={(p) => { setPropostaRt(p); setRtDoCliente(portal.clientes.find((c) => c.id === p.clienteId) ?? null); setModal("rt"); }} />
           )}
           {page === "alertas" && <Alerts alerts={alerts} onMarkRead={markAlertsRead} onNavigate={goTo} />}
-          {page === "acoes" && <TechnicalDiary actions={actions} onNew={() => setModal("action")} quimico={{ nome: displayName, crq }} />}
+          {(page === "acoes" || page === "agenda") && (
+            <Agenda page={page} portal={portal} rts={rts} actions={actions} projetos={servicosSemRt} userId={session?.user.id} tenantId={profile?.tenant_id}
+              titular={papel === "tenant_admin"} carneLeao={isSupabaseConfigured ? profile?.tax_regime === "pf" : true} quimico={{ nome: displayName, crq }} showToast={showToast}
+              onHistorico={registrarNoHistorico}
+              onAtualizadoPeloGoogle={recarregarDepoisDoGoogle}
+              onRegistrar={(c) => {
+                setRegistroInicial(c ? { clienteId: c.clienteId, projetoId: c.projetoId, descricao: textoDoDiario(c), categoria: categoriaDoDiario(c.tipo), compromissoId: c.id } : undefined);
+                setModal("action");
+              }} />
+          )}
           {page === "pops" && <Pops rts={rts} tenantId={profile?.tenant_id} showToast={showToast} />}
           {page === "financeiro" && <Financeiro rts={rts} clientes={portal.clientes} projetos={servicosSemRt} perfil={perfilFinanceiro} quimico={{ nome: displayName, crq }} showToast={showToast} onMudou={() => { void contarAtrasados(); atualizarAgendaEmSegundoPlano(); }} />}
           {page === "radar" && <Radar userId={session?.user.id} showToast={showToast} onMudou={() => session && void contarRadar(session.user.id)} />}
@@ -845,7 +884,8 @@ function App() {
               onFoto={trocarFoto}
             />
           )}
-          {page === "perfil" && quimico && <GoogleAgenda showToast={showToast} />}
+          {page === "perfil" && quimico && <GoogleAgenda showToast={showToast} onMudou={recarregarDepoisDoGoogle} />}
+          {page === "perfil" && quimico && <NotificacoesAgenda showToast={showToast} />}
           {page === "perfil" && <PrivacidadeDados email={profile?.email ?? session?.user.email ?? ""} tenantId={profile?.tenant_id} titular={papel === "tenant_admin"} aceiteEm={profile?.terms_accepted_at ?? null} showToast={showToast} />}
           <RodapeLegal painel />
         </main>
@@ -933,10 +973,15 @@ function App() {
           onClose={() => { setModal(null); setRegistroInicial(undefined); }}
           onSave={async (action) => {
             try {
-              await saveAction(action);
+              const nova = await saveAction(action);
+              const compromissoId = registroInicial?.compromissoId;
               setModal(null);
               setRegistroInicial(undefined);
-              showToast("Ação técnica registrada no diário.");
+              if (compromissoId) {
+                // O compromisso aconteceu: fica feito e ligado ao registro
+                await portal.mudarCompromisso(compromissoId, { acaoId: String(nova.id), status: "done" }).catch((e) => console.error(e));
+                showToast("Ação registrada no diário e compromisso marcado como feito.");
+              } else showToast("Ação técnica registrada no diário.");
             } catch (error) {
               console.error(error);
               showToast(error instanceof Error ? error.message : "Falha ao salvar ação técnica.");

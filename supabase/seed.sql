@@ -220,4 +220,26 @@ values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000005', 'f0000001-0000-0000-0000-000000000001', 'orientacao', 'Pedi ao Edson o alvará de funcionamento atualizado; o protocolo na vigilância depende dele.', now() - interval '2 days'),
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'c0000001-0000-0000-0000-000000000007', 'f0000001-0000-0000-0000-000000000004', 'visita', 'Visita à linha de produção: envase manual, álcool de cereais armazenado ao lado de fonte de calor. Recomendação vai no parecer.', now() - interval '5 days');
 
+-- Compromissos da Mariana na Agenda (visita, reunião, treinamento e um dia inteiro), em horário de Brasília
+insert into public.appointments (id, tenant_id, user_id, client_id, service_id, title, kind, notes, location, starts_at, ends_at, all_day, reminders)
+values
+  ('ab000001-0000-0000-0000-000000000001', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'c0000001-0000-0000-0000-000000000001', null,
+    'Visita técnica mensal à BioLab', 'visit', 'Conferir o livro de registros e a validade dos reagentes.', 'BioLab Análises, Campinas',
+    ((current_date + 1) + time '09:00') at time zone 'America/Sao_Paulo', ((current_date + 1) + time '11:00') at time zone 'America/Sao_Paulo', false, '{1440,60}'),
+  ('ab000001-0000-0000-0000-000000000002', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'c0000001-0000-0000-0000-000000000005', 'f0000001-0000-0000-0000-000000000001',
+    'Reunião sobre o alvará com a Rota Sul', 'meeting', 'Sem o alvará atualizado o protocolo na vigilância não anda.', 'Online',
+    ((current_date + 3) + time '14:00') at time zone 'America/Sao_Paulo', ((current_date + 3) + time '15:00') at time zone 'America/Sao_Paulo', false, '{60,15}'),
+  ('ab000001-0000-0000-0000-000000000003', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'c0000001-0000-0000-0000-000000000007', 'f0000001-0000-0000-0000-000000000006',
+    'Treinamento de armazenamento de inflamáveis', 'training', 'Equipe do envase: álcool de cereais longe de fonte de calor.', 'Essenza Perfumes, São Paulo',
+    ((current_date + 6) + time '08:30') at time zone 'America/Sao_Paulo', ((current_date + 6) + time '12:00') at time zone 'America/Sao_Paulo', false, '{1440,60}'),
+  ('ab000001-0000-0000-0000-000000000004', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '22222222-2222-2222-2222-222222222222', 'c0000001-0000-0000-0000-000000000006', 'f0000001-0000-0000-0000-000000000003',
+    'Acompanhar a inspeção da vigilância sanitária', 'other', null, 'Expresso Litoral, Santos',
+    (current_date + 8)::timestamp at time zone 'America/Sao_Paulo', (current_date + 8)::timestamp at time zone 'America/Sao_Paulo', true, '{1440}')
+on conflict (id) do nothing;
+
 -- Modelos de POP: vêm da migration 20261025100000_biblioteca_pops.sql
+
+-- Reserva da Google Agenda (migration 20261211140000): no local, o banco chama as functions pelo kong da rede do Docker.
+-- No remoto este segredo é criado à mão com o endereço do projeto (docs/GOOGLE_AGENDA.md).
+select vault.create_secret('http://kong:8000', 'project_url', 'Endereço do projeto para o pg_net chamar as functions (local).')
+where not exists (select 1 from vault.secrets where name = 'project_url');

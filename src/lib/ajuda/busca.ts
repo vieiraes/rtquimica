@@ -13,6 +13,7 @@ export const TOPICO_DA_PAGINA: Partial<Record<Page, string>> = {
   rts: "servicos",
   alertas: "alertas",
   acoes: "diario",
+  agenda: "agenda",
   checklist: "servicos",
   pops: "pops",
   financeiro: "financeiro",

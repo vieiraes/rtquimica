@@ -124,6 +124,7 @@ const varrer = (dir) => {
   }
 };
 varrer(path.join(RAIZ, "supabase/functions"));
+// Secrets que ainda não existem no remoto de propósito (nome → como criar). Vazia: todo secret exigido precisa existir.
 const PENDENTES = {};
 for (const nome of exigidos) {
   if (segredos.has(nome)) continue;

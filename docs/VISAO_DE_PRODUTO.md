@@ -4,7 +4,7 @@
 > **Autor:** Product Owner Sênior — RTQuímico
 > **Público:** Diretoria / Comitê de Produto / Stakeholders / Investidores
 > **Status:** Draft
-> **Data:** 12/07/2026 (última atualização: 11/12/2026, redesenho das telas)
+> **Data:** 12/07/2026 (última atualização: 11/12/2026, Diário e agenda, fase 2)
 >
 > _Documento executivo, autossuficiente para a diretoria compreender o produto sem consultar outros artefatos. Todas as regras de negócio são derivadas de evidência real no código (migrations em `supabase/` e lógica em `src/`)._
 
@@ -781,6 +781,49 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 - **Impacto Regulatório:** nenhum.
 - **Evidência:** `supabase/migrations/20261211120000_logo_do_cliente.sql`, `src/lib/logo-cliente.ts`, `src/components/logo-cliente.tsx`, `src/components/clientes.tsx`.
 
+### RN-032 — Diário e agenda: compromissos e prazos no calendário
+- **Objetivo:** dar ao químico um só lugar para planejar a semana (o que vai fazer) e provar o que fez (o diário), sem perder prazo de serviço, de RT ou do Financeiro.
+- **Descrição:** o item do menu **Diário e agenda** tem duas abas abaixo do título, **Agenda** e **Diário técnico**; a Agenda tem as visões **Semana**, **Mês** e **Lista** (calendário, em `/agenda`, com a visão na URL, ex.: `/agenda?visao=mes`) e **Diário técnico** (em `/diario`); no celular entra a visão **Dia**, que é a que abre primeiro. O calendário mostra, cada tipo com sua cor e legenda: compromissos; prazos de etapa (etapas não concluídas de serviços ativos); prazo do serviço não recorrente; fim de contrato recorrente; comunicação ao CRQ pendente (no prazo de 24 horas do início ou, se vencida ou se for de encerramento, no dia de hoje); validade de proposta em aberto; fim de vigência da RT ativa ou pendente; honorários a receber; carnê-leão no último dia útil do mês (só para quem declara no CPF); e os registros do diário no dia em que foram feitos. Prazos são de dia inteiro. O **compromisso** (visita técnica, reunião, treinamento ou outro) tem título, cliente e serviço opcionais, dia, horário ou dia inteiro, local, observações e lembretes (na hora, 15 min, 1 hora, 1 dia antes; padrão 1 dia e 1 hora).
+- **Gatilho:** abrir Diário e agenda; criar, editar, arrastar, marcar como feito ou cancelar um compromisso; arrastar um prazo de etapa ou do serviço.
+- **Entradas:** compromissos (`appointments`), serviços e etapas, RTs, ações do diário, honorários a receber, regime de imposto do perfil.
+- **Condições:** toda a equipe do escritório vê os compromissos de todos; só quem criou ou o titular do escritório altera (RLS e mensagem "Só quem criou o compromisso ou o titular do escritório podem mudá-lo."). O banco confere que cliente, serviço, responsável e registro do diário são do mesmo escritório e que o serviço é do cliente escolhido; fim não pode ser antes do início. Só compromissos, prazos de etapa e prazos do serviço não recorrente podem ser arrastados (no computador); os demais itens mudam na tela de origem. No celular não há arraste.
+- **Processamento:** `src/lib/agenda.ts` monta os itens do período (função pura testada). Compromisso arrastado muda na hora, com **Desfazer** por alguns segundos. Prazo de etapa ou do serviço arrastado pede confirmação ("Mudar prazo") e grava um registro no histórico do serviço com a data antiga e a nova. **Registrar no diário** abre o registro já preenchido (cliente, serviço, categoria e texto) e, ao salvar, liga o registro ao compromisso e o marca como feito. Cancelar pede confirmação. Toda mudança dispara a sincronização com a Google Agenda em segundo plano, e abrir a página traz antes o que mudou no Google (RN-033).
+- **Saídas:** calendário e lista atualizados; registro no histórico do serviço (prazo arrastado); registro no diário (Registrar no diário); eventos na agenda RTQuímico do Google (compromissos do próprio químico com os lembretes dele; prazos do escritório), com id fixo por item, gravado em `appointments.google_event_id`.
+- **Exceções:** "O fim precisa ser depois do início."; "Escreva o título do compromisso."; "O prazo não pode ser antes do início do serviço."; sem permissão, a mensagem acima. O que o químico muda na agenda RTQuímico do Google volta ao RTQuímico pelas regras da RN-033.
+- **Criticidade:** Alta.
+- **Impacto Financeiro:** honorário a receber e carnê-leão visíveis no calendário reduzem atraso de cobrança e multa.
+- **Impacto Operacional:** planejamento da semana e prazos num só lugar; registro no diário a partir do compromisso, com menos digitação.
+- **Impacto Regulatório:** comunicação ao CRQ e vigência da RT no calendário; histórico do serviço guarda cada mudança de prazo.
+- **Evidência:** `supabase/migrations/20261211130000_compromissos.sql`, `src/lib/agenda.ts`, `src/lib/agenda.test.ts`, `src/components/agenda.tsx`, `src/components/agenda-calendario.tsx`, `supabase/functions/_shared/agenda-eventos.ts`, `supabase/functions/_shared/google.ts`.
+
+### RN-033 — Google Agenda nos dois sentidos
+- **Objetivo:** o químico que vive no Google Agenda do celular pode mudar compromissos e datas de prazo lá, sem abrir o RTQuímico, sem que os prazos legais e financeiros saiam do controle do RTQuímico.
+- **Descrição:** a agenda RTQuímico do Google de quem conectou é lida e aplicada no RTQuímico (decisões A3 e A4 de `docs/PLANO_AGENDA.md`). **Compromissos** são livres: evento novo criado na agenda RTQuímico vira compromisso do químico (tipo Outro, origem Google); mudar título, horário, dia inteiro, local, descrição ou lembretes muda o compromisso; apagar deixa o compromisso com status Cancelado. **Prazo da etapa e prazo do serviço não recorrente:** mudar a data no Google muda o prazo e grava no histórico do serviço "… mudou de dd/mm/aaaa para dd/mm/aaaa (pelo Google Agenda)."; apagar não apaga nada (o evento volta). **Vigência de RT, comunicação ao CRQ, honorários, validade de proposta, carnê-leão e fim de contrato** só mudam no RTQuímico: mexer ou apagar no Google é desfeito na sincronização seguinte. Eventos repetidos criados no Google ficam só no Google.
+- **Gatilho:** aviso do Google a cada mudança na agenda (canal `events.watch`, renovado antes de vencer); reserva do banco a cada 10 minutos; abrir Diário e agenda; **Atualizar agora** no Perfil; toda mudança feita no RTQuímico.
+- **Entradas:** eventos alterados desde a última leitura (`syncToken`), compromissos do químico, prazos de etapa e de serviço do escritório.
+- **Condições:** só químicos conectados; só compromissos do próprio químico e prazos do escritório dele (as mesmas permissões da tela; o banco continua validando). Se o mesmo item mudou nos dois lados, vale a mudança mais recente. O prazo do serviço não pode ficar antes do início (a data volta).
+- **Processamento:** o evento recebido é comparado com o que o RTQuímico gravaria; igual é ignorado (sem laço). Depois da leitura, a agenda do Google é regravada só no que difere do RTQuímico.
+- **Saídas:** compromissos e prazos atualizados; registro no histórico do serviço; aviso "Agenda atualizada com o Google: N mudanças." na Agenda e no Perfil.
+- **Exceções:** agenda RTQuímico apagada no Google: "a agenda RTQuímico foi apagada no Google; desconecte e conecte de novo" no painel do Perfil. Mudança recusada pelo banco é desfeita no Google.
+- **Criticidade:** Média.
+- **Impacto Operacional:** o químico reagenda visitas pelo celular; a equipe vê a mudança no calendário do escritório.
+- **Impacto Regulatório:** vigência da RT e comunicação ao CRQ não podem ser alteradas fora do RTQuímico.
+- **Evidência:** `supabase/migrations/20261211140000_google_agenda_dois_sentidos.sql`, `supabase/functions/_shared/agenda-leitura.ts`, `src/lib/agenda-leitura.test.ts`, `supabase/functions/_shared/google.ts`, `supabase/functions/google-aviso/index.ts`, `docs/GOOGLE_AGENDA.md`.
+
+### RN-034 — Notificações push da Agenda
+- **Objetivo:** o químico em campo é avisado, perto da hora, do compromisso e do prazo que não pode perder, sem abrir o RTQuímico.
+- **Descrição:** o químico ativa as notificações em cada aparelho (Perfil → painel **Notificações**, ou o sino da Agenda) e recebe avisos push do navegador ou do app instalado (decisão A5 de `docs/PLANO_AGENDA.md`). **Compromisso** avisa pelos lembretes marcados nele (na hora, 15 min, 1 hora, 1 dia antes), só ao responsável, enquanto estiver agendado. **Prazos do sistema** (prazo de etapa, prazo do serviço, fim de contrato, validade de proposta, fim da vigência da RT, comunicação ao CRQ, honorário a receber, carnê-leão) avisam às 8h (horário de Brasília) com a antecedência que cada usuário escolhe: no dia, 1, 3 ou 7 dias antes (sem escolha, 1 dia antes). Item de dia inteiro sempre avisa às 8h. O toque no aviso abre a Agenda no dia e nos detalhes do item. No iPhone só funciona com o RTQuímico instalado na tela inicial.
+- **Gatilho:** agendamento do banco a cada 5 minutos (`pg_cron` + `pg_net`).
+- **Entradas:** compromissos do químico, prazos do escritório, honorários e regime tributário do químico, aparelhos inscritos, preferência de antecedência.
+- **Condições:** só químicos ativos de escritório não arquivado nem pausado, com aparelho inscrito. O aviso vale por 10 minutos depois do horário (sem aviso atrasado nem de item criado em cima da hora). Nunca repete o mesmo item no mesmo horário; mudar a data do item gera um aviso novo. Compromisso feito ou cancelado, prazo cumprido e honorário recebido não avisam.
+- **Processamento:** `supabase/functions/_shared/lembretes.ts` calcula os disparos (função pura testada); a função `lembretes-agenda` reserva o aviso em `reminders_sent`, envia o Web Push (VAPID), solta a reserva se nenhum aparelho aceitou por falha de rede e apaga a inscrição que o navegador cancelou (404/410). Mais de 3 avisos de uma vez viram um resumo.
+- **Saídas:** notificação no aparelho; registro em `reminders_sent`.
+- **Exceções:** navegador sem suporte, permissão bloqueada, iPhone sem instalar e ambiente sem chaves mostram a explicação no painel; ao sair da conta o aparelho deixa de receber os avisos de quem saiu.
+- **Criticidade:** Média.
+- **Impacto Operacional:** menos prazo e visita esquecidos; o aviso complementa (não substitui) os lembretes da Google Agenda.
+- **Impacto Regulatório:** o aviso de comunicação ao CRQ reforça o prazo de 24 horas, sem alterar a regra.
+- **Evidência:** `supabase/migrations/20261211150000_notificacoes_push.sql`, `supabase/functions/_shared/lembretes.ts`, `supabase/functions/lembretes-agenda/index.ts`, `src/lib/lembretes.test.ts`, `public/sw.js`, `src/components/notificacoes.tsx`, `e2e/notificacoes.spec.ts`, `docs/NOTIFICACOES_PUSH.md`.
+
 ### Tabela-resumo das Regras de Negócio
 
 | ID | Nome | Área | Criticidade |
@@ -816,6 +859,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | RN-029 | Quadro de serviços | Domínio / Serviços | Média |
 | RN-030 | Funil de prospecção | Domínio / Vendas | Média |
 | RN-031 | Logo do cliente | Domínio / Cadastro | Baixa |
+| RN-032 | Diário e agenda: compromissos e prazos no calendário | Domínio / Rotina | Alta |
+| RN-033 | Google Agenda nos dois sentidos | Integração / Rotina | Média |
+| RN-034 | Notificações push da Agenda | Integração / Rotina | Média |
 
 ---
 
@@ -863,6 +909,8 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 | A RT é um dos serviços, com as regras extras do CRQ; seus dados só mudam pelo formulário da RT (10/12/2026) | Uma visão única por cliente sem duplicar cadastro nem perder a regra do CRQ | RN-022; RT, Projetos e Conformidade saem do menu e viram parte de Serviços |
 | A RT é apenas um tipo de serviço; nada na plataforma dá destaque exclusivo a ela (10/12/2026) | Um produto de consultor que vende vários serviços não pode ter uma área própria só para um deles; o que é específico da RT (CRQ) fica na ficha dela | RN-023; saem a aba RT, o Quadro do CRQ (kanban), o botão "Nova RT", os cartões de RT do Dashboard e o contador do limite no menu |
 | Redesenho das telas no padrão de ERP e home banking (11/12/2026) | Menos texto e mais leitura de relance; tudo resolvido dentro do sistema | Coluna Status em Clientes e Serviços (RN-028); Quadro de serviços (RN-029) e Funil (RN-030) voltam o kanban, agora de todos os serviços; Financeiro com abas, período, faixa de resumo e extrato por dia; título sem descrição nem "Como usar esta tela"; Central de ajuda no menu do nome; Radar regulatório e Biblioteca de POPs como cartões informativos no grupo Consulta, recolhido por padrão; confirmações sempre na tela, nunca na janela do navegador; ícone de copiar ao lado de telefone e e-mail; logo do cliente (RN-031) |
+| Agenda junto do Diário técnico, num item só do menu, **Diário e agenda** (11/12/2026) | O que o químico vai fazer (compromissos e prazos) e o que ele fez (diário) são a mesma rotina; o Google Agenda é a referência de uso | `/agenda` (Semana, Mês, Lista; Dia no celular) e `/diario` (Diário técnico); compromissos novos; prazos do sistema no calendário; envio ao Google com todos os prazos e os compromissos (só de ida até a fase 2 de `docs/PLANO_AGENDA.md`) |
+| Notificações push do próprio RTQuímico perto dos eventos, além dos lembretes do Google (11/12/2026) | O químico em campo vive no celular e o aviso precisa abrir direto no item; o Google continua opcional | RN-034; prazos às 8h com antecedência escolhida pelo usuário; compromissos pelos lembretes de cada um; chaves VAPID só nos secrets |
 | Isolamento por RLS em todas as tabelas | Confiança e conformidade (LGPD/sigilo) | Base do modelo multi-tenant |
 | Adotar Supabase remoto como ambiente de referência | Simplificar operação e validação (12/07/2026) | Fluxo local via CLI abandonado; projeto remoto ainda não criado/linkado (pendente — RTQ-4) |
 | Provisionar workspace automaticamente no cadastro | Reduzir atrito de onboarding | Melhora ativação |
@@ -981,6 +1029,9 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 | Data | Mudança |
 |---|---|
+| 11/12/2026 | **Diário e agenda, fase 3: notificações push** (a partir de `docs/PLANO_AGENDA.md`, `docs/NOTIFICACOES_PUSH.md`, `supabase/migrations/20261211150000_notificacoes_push.sql`, `supabase/functions/_shared/lembretes.ts`, `supabase/functions/lembretes-agenda` e `public/sw.js`; só no local, ainda não publicado em produção): nova RN-034 (avisos push de compromissos e prazos, antecedência por usuário, janela de 10 minutos, sem repetir) e decisão de produto correspondente no §18. |
+| 11/12/2026 | **Diário e agenda, fase 2: Google → RTQuímico** (a partir de `docs/PLANO_AGENDA.md`, `supabase/migrations/20261211140000_google_agenda_dois_sentidos.sql`, `supabase/functions/_shared/agenda-leitura.ts`, `supabase/functions/_shared/google.ts` e `supabase/functions/google-aviso`; só no local, sem deploy). Nova RN-033 (regras A4); RN-032 deixa de dizer que o envio é só de ida. |
+| 11/12/2026 | **Diário e agenda, fase 1** (a partir de `docs/PLANO_AGENDA.md`, `supabase/migrations/20261211130000_compromissos.sql`, `src/lib/agenda.ts`, `src/components/agenda.tsx` e `supabase/functions/_shared/agenda-eventos.ts`): nova RN-032 (calendário com compromissos, prazos do sistema e registros do diário; arraste com desfazer ou confirmação; Registrar no diário; envio ao Google); decisão no §18; menu "Diário técnico" passa a "Diário e agenda". |
 | 11/12/2026 | **Redesenho das telas** (a partir de `docs/UIUX.md`, `src/lib/portal.ts`, `src/lib/quadro-servicos.ts`, `src/lib/funil.ts`, `src/lib/logo-cliente.ts` e das migrations `20261211110000_motivo_da_recusa.sql` e `20261211120000_logo_do_cliente.sql`; ainda não publicado em produção). Novas RN-028 (Status), RN-029 (Quadro de serviços), RN-030 (Funil de prospecção) e RN-031 (Logo do cliente). RN-018 passa a se chamar "Status do serviço"; RN-023 ganha as visões Lista e Quadro em Serviços; RN-025 cita o Funil; RN-026 ganha o motivo da recusa. Nova decisão em §18. |
 | 10/12/2026 | **Prospecção e proposta comercial** (curadoria de documentação, a partir de `supabase/migrations/20261211090000_propostas_prospeccao.sql`, `src/lib/segmentos.ts`, `src/lib/proposta.ts`, `src/components/servicos.tsx` e `src/components/clientes.tsx`; ainda não publicado em produção). **RN-024 a RN-027 novas** (catálogo de consultoria química e segmento, empresa em prospecção, proposta comercial, proposta de RT); RN-001 (proposta de RT não conta no limite), RN-015, RN-016, RN-020 e RN-021 ajustadas; §9, §13.11, §14 e glossário atualizados. |
 | 10/12/2026 | **A RT é só um tipo de serviço** (curadoria de documentação, a partir de `src/components/servicos.tsx`, `src/components/pages.tsx`, `src/components/layout.tsx`, `src/App.tsx` e `src/lib/rotas.ts`; decisão de produto de 10/12/2026: nada na plataforma dá destaque exclusivo à RT). **Nova RN-023.** Serviços vira uma lista única com filtros; saem a aba RT, o Quadro do CRQ (kanban), a coluna e o cartão de conformidade, o botão "Nova RT" e os cartões de RT do Dashboard; comunicação ao CRQ e Conformidade passam para a ficha do serviço da RT; o Dashboard fica por serviços ("O que fazer agora"). **RN-001:** o limite do CRQ aparece só no cadastro e na ficha da RT (saiu do menu lateral e do Dashboard) e o título deixa de trazer o número, que é configurável. **RN-009 e RN-022** ajustadas à nova tela. |
@@ -992,4 +1043,4 @@ Empresa contratante →  Acessa portal                  →  Aplica RLS (somente
 
 ---
 
-_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 11/12/2026, redesenho das telas). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._
+_Documento de Visão de Produto & Regras de Negócio — RTQuímico. Status: Draft (última atualização: 11/12/2026, notificações push da Agenda). Base para decisão de priorização e investimento; regras de negócio derivadas de evidência no código._

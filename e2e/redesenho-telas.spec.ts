@@ -46,7 +46,7 @@ test("menu lateral: sem rótulo GESTÃO; Radar e POPs ficam no grupo Consulta, r
   await expect(lateral.getByRole("button", { name: /Radar regulatório/ })).toHaveCount(0);
   await expect(lateral.getByRole("button", { name: /Biblioteca de POPs/ })).toHaveCount(0);
   // As áreas de trabalho continuam à vista, acima do grupo
-  for (const rotulo of ["Dashboard", "Serviços", "Clientes", "Diário técnico", "Financeiro"]) await expect(menu(rotulo)).toBeVisible();
+  for (const rotulo of ["Dashboard", "Serviços", "Clientes", "Diário e agenda", "Financeiro"]) await expect(menu(rotulo)).toBeVisible();
 
   await grupo.click();
   await expect(grupo).toHaveAttribute("aria-expanded", "true");
@@ -66,7 +66,7 @@ test("menu lateral: sem rótulo GESTÃO; Radar e POPs ficam no grupo Consulta, r
 });
 
 test("cabeçalho da página: só o título e os botões (sem breadcrumb, descrição, \"Como usar\" nem \"?\"); o rodapé do painel não traz o CNPJ", async () => {
-  for (const rota of ["/servicos", "/clientes", "/financeiro", "/diario"]) {
+  for (const rota of ["/servicos", "/clientes", "/financeiro", "/agenda", "/diario"]) {
     await pagina.goto(rota);
     await expect(pagina.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(pagina.locator(".page-heading > *"), `${rota}: o cabeçalho só tem o título e os botões`).toHaveCount(2);

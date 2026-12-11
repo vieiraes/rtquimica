@@ -1,4 +1,4 @@
-import type { Alert, Cliente, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, RT, StatusEtapa, StatusProjeto, TechnicalAction, TipoServico } from "../types";
+import type { Alert, Cliente, Compromisso, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, RT, StatusEtapa, StatusProjeto, TechnicalAction, TipoServico } from "../types";
 import { formatDate, formatDateTime } from "./format";
 
 export const statusToUi = {
@@ -200,4 +200,25 @@ export function mapDocumento(row: Record<string, unknown>): DocumentoCliente {
 
 export function mapMensagem(row: Record<string, unknown>): MensagemIa {
   return { id: row.id as string, papel: row.role === "assistant" ? "assistant" : "user", texto: row.content as string, em: row.created_at as string };
+}
+
+export function mapCompromisso(row: Record<string, unknown>): Compromisso {
+  return {
+    id: row.id as string,
+    responsavelId: row.user_id as string,
+    clienteId: (row.client_id as string | null) ?? null,
+    projetoId: (row.service_id as string | null) ?? null,
+    titulo: row.title as string,
+    tipo: (row.kind as Compromisso["tipo"]) ?? "other",
+    observacoes: (row.notes as string | null) ?? null,
+    local: (row.location as string | null) ?? null,
+    inicio: row.starts_at as string,
+    fim: row.ends_at as string,
+    diaInteiro: Boolean(row.all_day),
+    lembretes: Array.isArray(row.reminders) ? (row.reminders as number[]) : [],
+    status: (row.status as Compromisso["status"]) ?? "scheduled",
+    acaoId: (row.action_id as string | null) ?? null,
+    googleEventId: (row.google_event_id as string | null) ?? null,
+    origem: row.origin === "google" ? "google" : "rtquimico",
+  };
 }

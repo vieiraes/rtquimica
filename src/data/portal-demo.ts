@@ -1,6 +1,6 @@
 // Modo demonstração (sem Supabase, e nos testes do Vitest): o mesmo cenário do seed local.
 // Datas relativas a hoje, para a demonstração não envelhecer.
-import type { Cliente, Etapa, ModeloEtapas, Projeto, StatusEtapa, TipoServico } from "../types";
+import type { Cliente, Compromisso, Etapa, ModeloEtapas, Projeto, StatusEtapa, TipoServico } from "../types";
 
 const dia = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString("sv-SE"); };
 
@@ -72,4 +72,18 @@ export const projetosDemo: Projeto[] = [
     ["Coletar amostra", "done", null, null], ["Receber resultado do laboratório", "done", null, null], ["Emitir laudo", "done", null, null],
   ], { status: "done", concluidoEm: new Date().toISOString() }),
   projeto("p6", "c7", "s0", "Consultoria mensal: Essenza", 120000, -90, 0, [], { prazo: null, cobranca: "Todo dia 10", recorrente: true }),
+];
+
+// Compromissos da Agenda (os mesmos do seed): horário de Brasília (UTC-3)
+const as = (n: number, hora: string) => new Date(`${dia(n)}T${hora}:00-03:00`).toISOString();
+const compromisso = (id: string, clienteId: string | null, projetoId: string | null, titulo: string, tipo: Compromisso["tipo"], local: string | null, inicio: string, fim: string, extra: Partial<Compromisso> = {}): Compromisso => ({
+  id, responsavelId: "demo", clienteId, projetoId, titulo, tipo, observacoes: null, local, inicio, fim, diaInteiro: false, lembretes: [1440, 60],
+  status: "scheduled", acaoId: null, googleEventId: null, origem: "rtquimico", ...extra,
+});
+
+export const compromissosDemo: Compromisso[] = [
+  compromisso("cp1", "c1", null, "Visita técnica mensal à BioLab", "visit", "BioLab Análises, Campinas", as(1, "09:00"), as(1, "11:00"), { observacoes: "Conferir o livro de registros e a validade dos reagentes." }),
+  compromisso("cp2", "c5", "p1", "Reunião sobre o alvará com a Rota Sul", "meeting", "Online", as(3, "14:00"), as(3, "15:00"), { lembretes: [60, 15] }),
+  compromisso("cp3", "c7", null, "Treinamento de armazenamento de inflamáveis", "training", "Essenza Perfumes, São Paulo", as(6, "08:30"), as(6, "12:00")),
+  compromisso("cp4", "c6", "p3", "Acompanhar a inspeção da vigilância sanitária", "other", "Expresso Litoral, Santos", as(8, "00:00"), as(8, "00:00"), { diaInteiro: true, lembretes: [1440] }),
 ];

@@ -6,6 +6,7 @@ export type Page =
   | "rts"
   | "alertas"
   | "acoes"
+  | "agenda"
   | "checklist"
   | "pops"
   | "financeiro"
@@ -265,4 +266,44 @@ export interface MensagemIa {
   papel: "user" | "assistant";
   texto: string;
   em: string;
+}
+
+/** Compromisso da Agenda (appointments): visita técnica, reunião, treinamento ou outro. */
+export type TipoCompromisso = "visit" | "meeting" | "training" | "other";
+export type StatusCompromisso = "scheduled" | "done" | "canceled";
+
+export interface Compromisso {
+  id: string;
+  /** Dono: só ele e o titular do escritório alteram */
+  responsavelId: string;
+  clienteId: string | null;
+  projetoId: string | null;
+  titulo: string;
+  tipo: TipoCompromisso;
+  observacoes: string | null;
+  local: string | null;
+  /** Instantes ISO. Dia inteiro: a meia-noite (horário de Brasília) do dia, nos dois */
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  /** Minutos antes do início (0 = na hora) */
+  lembretes: number[];
+  status: StatusCompromisso;
+  /** Registro do diário feito a partir dele */
+  acaoId: string | null;
+  googleEventId: string | null;
+  origem: "rtquimico" | "google";
+}
+
+export interface CompromissoPayload {
+  titulo: string;
+  tipo: TipoCompromisso;
+  clienteId: string | null;
+  projetoId: string | null;
+  observacoes: string | null;
+  local: string | null;
+  inicio: string;
+  fim: string;
+  diaInteiro: boolean;
+  lembretes: number[];
 }

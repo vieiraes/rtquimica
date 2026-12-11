@@ -152,7 +152,7 @@ test("quem é da equipe vê o menu do químico, mas não a Equipe; a Assinatura 
   const page = await pagina(browser);
   await entrar(page, convidado.email);
   const sidebar = page.locator(".sidebar");
-  for (const item of ["Dashboard", "Clientes", "Serviços", "Diário técnico", "Financeiro"]) await expect(sidebar.getByRole("button", { name: new RegExp(`^${item}`) })).toBeVisible();
+  for (const item of ["Dashboard", "Clientes", "Serviços", "Diário e agenda", "Financeiro"]) await expect(sidebar.getByRole("button", { name: new RegExp(`^${item}`) })).toBeVisible();
   for (const antigo of ["RT", "Projetos", "Conformidade"]) await expect(sidebar.getByRole("button", { name: new RegExp(`^${antigo}$`) })).toHaveCount(0);
   await expect(sidebar.getByText("Clientes e contas")).toHaveCount(0);
 

@@ -1,6 +1,8 @@
-// Google Agenda do químico logado: conectar (devolve o endereço de login do Google), sincronizar e desconectar.
+// Google Agenda do químico logado: conectar (devolve o endereço de login do Google), sincronizar (nos dois sentidos:
+// traz o que mudou no Google e grava o que mudou no RTQuímico; a tela usa ao abrir a Agenda e em "Atualizar agora")
+// e desconectar (para o canal de avisos, apaga a agenda e revoga o acesso).
 // Exige o JWT do Supabase (verify_jwt padrão). A volta do Google cai em google-retorno.
-import { admin, apagarAgenda, cors, ESCOPOS, google, revogar, sincronizar } from "../_shared/google.ts";
+import { admin, atualizarComGoogle, cors, encerrarLigacao, ESCOPOS, google } from "../_shared/google.ts";
 
 const resposta = (status: number, corpo: unknown) => new Response(JSON.stringify(corpo), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
@@ -36,13 +38,10 @@ Deno.serve(async (req) => {
       }).toString();
       return resposta(200, { url: url.toString() });
     }
-    if (acao === "sincronizar") return resposta(200, await sincronizar(user.id));
+    if (acao === "sincronizar") return resposta(200, await atualizarComGoogle(user.id));
     if (acao === "desconectar") {
-      const { data: link } = await db.from("google_calendar_links").select("refresh_token, calendar_id").eq("user_id", user.id).maybeSingle();
-      if (link) {
-        await apagarAgenda(link.refresh_token, link.calendar_id);
-        await revogar(link.refresh_token);
-      }
+      const { data: link } = await db.from("google_calendar_links").select("refresh_token, calendar_id, channel_id, channel_resource_id").eq("user_id", user.id).maybeSingle();
+      if (link) await encerrarLigacao(link);
       await db.from("google_calendar_links").delete().eq("user_id", user.id);
       return resposta(200, { conectado: false });
     }

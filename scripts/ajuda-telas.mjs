@@ -136,8 +136,17 @@ try {
   await page.getByRole("article", { name: "Proposta comercial" }).waitFor(); await capturar(page, "proposta-ficha");
 
   await ir(page, "/alertas"); await capturar(page, "alertas");
+  // Diário e agenda: /agenda abre o calendário (Semana no computador) e /diario a visão Diário técnico
+  await ir(page, "/agenda");
+  await page.locator(".ag-painel .fc-view").waitFor(); await capturar(page, "agenda-semana");
+  await page.locator(".ag-painel .fc-event", { hasText: "Visita técnica mensal" }).first().click();
+  await page.getByRole("dialog").waitFor(); await capturar(page, "agenda-detalhes");
+  await ir(page, "/agenda?visao=lista");
+  await page.getByRole("list", { name: "Lista da agenda" }).waitFor(); await capturar(page, "agenda-lista");
+  await page.locator(".page-heading").getByRole("button", { name: "Novo compromisso" }).click();
+  await page.getByRole("dialog").getByRole("heading", { name: "Novo compromisso" }).waitFor(); await capturar(page, "novo-compromisso");
   await ir(page, "/diario"); await capturar(page, "diario");
-  await page.getByRole("button", { name: "Registrar ação" }).first().click(); await capturar(page, "registrar-acao");
+  await page.locator(".page-heading").getByRole("button", { name: "Registrar ação" }).click(); await capturar(page, "registrar-acao");
   await ir(page, "/pops"); await capturar(page, "pops");
   await ir(page, "/radar"); await capturar(page, "radar");
   await ir(page, "/financeiro"); await capturar(page, "financeiro");

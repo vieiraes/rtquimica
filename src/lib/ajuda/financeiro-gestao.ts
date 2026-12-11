@@ -583,7 +583,7 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
     grupo: "financeiro",
     titulo: "Google Agenda: prazos no seu celular",
     resumo:
-      "Conecte o Google uma vez e o RTQuímico cria no seu Google uma agenda chamada RTQuímico, com os vencimentos das RTs, os honorários a receber e o prazo do carnê-leão, tudo com lembrete.",
+      "Conecte o Google uma vez e o RTQuímico cria no seu Google uma agenda chamada RTQuímico, com os seus compromissos, os prazos dos serviços e das RTs, os honorários a receber e o prazo do carnê-leão, tudo com lembrete.",
     pagina: "perfil",
     palavras: [
       "agenda",
@@ -598,6 +598,8 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       "conectar",
       "desconectar",
       "sincronizar",
+      "dois sentidos",
+      "mudar no Google",
       "carnê-leão",
       "honorário a receber",
     ],
@@ -636,6 +638,12 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
           ["Vence a (documento) da (empresa)", "Um evento no dia de vencimento de cada RT em vigor (ativa ou pendente). Lembretes 28 dias e 7 dias antes.", "Vence a ART da BioLab Análises"],
           ["Receber: (pagador) (valor)", "Um evento no dia de vencimento de cada honorário ainda não recebido. Lembrete 1 dia antes. Quando você marca como recebido, o evento sai da agenda.", "Receber: BioLab Análises (R$ 1.800,00)"],
           ["Carnê-leão: lançar recebimentos e pagar o DARF", "Um evento que se repete todo mês, no último dia útil, com lembrete 3 dias antes. Só para quem escolheu “No meu CPF” em Perfil e configurações.", "Último dia útil de cada mês"],
+          ["(título do compromisso)", "Cada compromisso seu em **Diário e agenda**, no dia e no horário marcados (ou o dia inteiro), com os lembretes que você escolheu no compromisso. Ao cancelar, o evento sai da agenda.", "Visita técnica mensal à BioLab, 09:00 às 11:00"],
+          ["Prazo da etapa: (etapa)", "O prazo de cada etapa não concluída dos serviços ativos. Lembrete 1 dia antes.", "Prazo da etapa: Redigir o parecer"],
+          ["Prazo do serviço: (serviço)", "O prazo de entrega de cada serviço não recorrente ativo. Lembretes 3 dias e 1 dia antes.", "Prazo do serviço: Licença sanitária: Transportadora Rota Sul"],
+          ["Fim do contrato: (serviço)", "O fim de cada serviço recorrente ativo que tem data de término. Lembrete 7 dias antes.", "Fim do contrato: Consultoria ambiental"],
+          ["Validade da proposta: (serviço)", "O último dia de validade de cada proposta ainda em aberto. Lembrete 2 dias antes.", "Validade da proposta: AFE Anvisa: Limpa Bem"],
+          ["Comunicar o início (ou o encerramento) da RT ao CRQ: (empresa)", "Enquanto a comunicação ao CRQ estiver pendente: no dia do prazo de 24 horas do início, ou no dia de hoje se já passou ou se a RT foi encerrada sem comunicar. Lembrete na hora.", "Comunicar o início da RT ao CRQ: BioLab Análises"],
         ],
       },
       {
@@ -647,7 +655,25 @@ export const TOPICOS_FINANCEIRO_GESTAO: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**A agenda se atualiza sozinha:** logo depois de conectar, sempre que você salva uma RT e sempre que você muda algo no Financeiro. No painel **Google Agenda** aparece a data e a hora da “Última atualização”. Se quiser forçar, clique em **Atualizar agora** e aguarde o aviso “Agenda atualizada.”",
+          "**A agenda se atualiza sozinha, nos dois sentidos:** logo depois de conectar, sempre que você salva uma RT, um serviço, uma etapa ou um compromisso, sempre que você muda algo no Financeiro, ao abrir **Diário e agenda** e, de reserva, a cada 10 minutos. No painel **Google Agenda** aparece a data e a hora da “Última atualização”. Se quiser forçar, clique em **Atualizar agora**: aparece “Agenda atualizada.” ou, se algo do Google mudou o RTQuímico, “Agenda atualizada com o Google: 2 mudanças.” (com o número de mudanças).",
+      },
+      {
+        tipo: "tabela",
+        titulo: "O que você muda na agenda RTQuímico do Google",
+        colunas: ["No Google você...", "O que acontece no RTQuímico"],
+        linhas: [
+          ["Cria um evento na agenda RTQuímico", "Vira um compromisso seu do tipo **Outro**, com o título, o horário (ou dia inteiro), o local, a descrição como observações e os lembretes do evento. Eventos que se repetem (toda semana, todo mês) ficam só no Google."],
+          ["Muda um compromisso (título, horário, dia inteiro, local, descrição)", "O compromisso muda igual em **Diário e agenda**."],
+          ["Apaga um compromisso", "O compromisso fica com o status **Cancelado** (não some do histórico)."],
+          ["Muda a data de um **Prazo da etapa** ou de um **Prazo do serviço**", "O prazo muda e o histórico do serviço ganha o registro “Prazo da etapa \"…\" mudou de 15/12/2026 para 18/12/2026 (pelo Google Agenda).”. O prazo do serviço não pode ficar antes do início: nesse caso a data volta."],
+          ["Apaga um **Prazo da etapa** ou um **Prazo do serviço**", "Nada é apagado: o evento volta na atualização seguinte."],
+          ["Mexe em vencimento de RT, comunicação ao CRQ, honorário, validade de proposta, carnê-leão ou fim de contrato", "Nada muda: estes só mudam no RTQuímico, e o evento volta a ser como era na atualização seguinte."],
+        ],
+      },
+      {
+        tipo: "atencao",
+        texto:
+          "Se você mudar o mesmo item nos dois lugares antes da atualização, vale a mudança mais recente.",
       },
       {
         tipo: "passos",

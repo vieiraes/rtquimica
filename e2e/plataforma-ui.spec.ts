@@ -248,7 +248,7 @@ test.describe("desktop", () => {
     await expect(page.getByText("A chave fica guardada no servidor e nunca aparece na tela.")).toBeVisible();
     const operacoes = page.locator(".config-ia-operacao");
     await expect(operacoes.locator("h3")).toHaveText([/^Redigir o diário/, /^Explicar novidade do radar/, /^Adaptar POP/, /^IA do cliente/, /^IA da carteira/]);
-    await expect(operacoes.nth(0)).toContainText("Diário técnico › Registrar ação");
+    await expect(operacoes.nth(0)).toContainText("Diário e agenda › Registrar ação");
     // Cada funcionalidade tem os 4 níveis de raciocínio, com um só marcado
     for (const op of await operacoes.all()) {
       const niveis = op.getByRole("radio");

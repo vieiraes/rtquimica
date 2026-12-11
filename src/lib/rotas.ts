@@ -13,7 +13,9 @@ export const ROTAS: Record<Page, string> = {
   projetos: "/projetos",
   rts: "/responsabilidades",
   alertas: "/alertas",
+  // Diário e agenda: /diario abre o Diário técnico e /agenda o calendário (mesma página, visões lado a lado)
   acoes: "/diario",
+  agenda: "/agenda",
   checklist: "/conformidade",
   pops: "/pops",
   financeiro: "/financeiro",

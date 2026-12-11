@@ -34,7 +34,10 @@ const contarAcoes = async () => (await db.from("technical_actions").select("id",
 const popsDoEscritorio = async () => (await db.from("sop_templates").select("id, title, segment, content").eq("tenant_id", esc.tenantId)).data ?? [];
 
 async function abrirDiario() {
-  await menu(page).getByRole("button", { name: "Diário técnico" }).click();
+  // O item do menu é "Diário e agenda": abre o calendário (/agenda) e a visão "Diário técnico" leva a /diario
+  await menu(page).getByRole("button", { name: "Diário e agenda" }).click();
+  await expect(page).toHaveURL(/\/agenda$/);
+  await page.getByRole("tablist", { name: "Diário e agenda" }).getByRole("tab", { name: "Diário técnico" }).click();
   await expect(page).toHaveURL(/\/diario$/);
   await expect(page.locator(".loading-strip")).toHaveCount(0);
 }

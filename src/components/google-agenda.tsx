@@ -2,7 +2,7 @@ import { CalendarCheck2, CalendarDays, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { PanelHeader } from "./primitives";
 import { supabase } from "../lib/supabase";
-import { chamarAgenda } from "../lib/agenda";
+import { avisoDaSincronizacao, chamarAgenda, type ResultadoDaSincronizacao } from "../lib/agenda";
 import { confirmar } from "./confirmar";
 
 interface Ligacao {
@@ -19,8 +19,11 @@ const RETORNOS: Record<string, string> = {
   erro: "Não consegui conectar ao Google. Tente de novo.",
 };
 
-/** Um clique: entra com a conta Google e o RTQuímico mantém a agenda "RTQuímico" atualizada sozinho. */
-export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) {
+/**
+ * Um clique: entra com a conta Google e o RTQuímico mantém a agenda "RTQuímico" atualizada sozinho, nos dois sentidos
+ * (o que o químico muda no Google também volta para o RTQuímico, pelas regras de docs/PLANO_AGENDA.md, A4).
+ */
+export function GoogleAgenda({ showToast, onMudou }: { showToast: (m: string) => void; onMudou?: () => Promise<void> }) {
   const [ligacao, setLigacao] = useState<Ligacao | null>(null);
   const [carregando, setCarregando] = useState(Boolean(supabase));
   const [ocupado, setOcupado] = useState<"" | "conectar" | "sincronizar" | "desconectar">("");
@@ -56,8 +59,10 @@ export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) 
   const sincronizar = async () => {
     setOcupado("sincronizar");
     try {
-      await chamarAgenda("sincronizar");
-      showToast("Agenda atualizada.");
+      const resultado = await chamarAgenda<ResultadoDaSincronizacao>("sincronizar");
+      const aviso = avisoDaSincronizacao(resultado);
+      if (aviso) await onMudou?.();
+      showToast(aviso ?? "Agenda atualizada.");
     } catch {
       showToast("Não consegui atualizar a agenda.");
     }
@@ -80,7 +85,7 @@ export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) 
 
   return (
     <article className="panel google-agenda">
-      <PanelHeader title="Google Agenda" subtitle="Vencimentos de RT, honorários a receber e o prazo do carnê-leão na sua agenda do Google" />
+      <PanelHeader title="Google Agenda" subtitle="Compromissos, prazos dos serviços, vencimentos de RT, honorários a receber e o carnê-leão na sua agenda do Google" />
       <div className="google-agenda-corpo">
         {!supabase ? (
           <p className="google-agenda-texto">Disponível com a conta conectada (no modo demonstração não há Google).</p>
@@ -90,7 +95,8 @@ export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) 
           <>
             <p className="google-agenda-status"><CalendarCheck2 size={20} /> Conectada{ligacao.google_email ? <> como <b>{ligacao.google_email}</b></> : null}</p>
             <p className="google-agenda-texto">
-              Procure a agenda <b>RTQuímico</b> no seu Google. Ela se atualiza sozinha quando você muda uma RT ou um honorário.
+              Procure a agenda <b>RTQuímico</b> no seu Google. Ela se atualiza sozinha quando você muda algo no RTQuímico, e o que você muda nela volta para cá:
+              compromissos (criar, mudar e apagar) e a data dos prazos de etapa e de serviço. Os demais prazos só mudam no RTQuímico.
               {ligacao.last_sync_at && <> Última atualização: {new Date(ligacao.last_sync_at).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.</>}
             </p>
             {ligacao.last_error && <p className="google-agenda-erro">A última atualização falhou: {ligacao.last_error}</p>}
@@ -101,7 +107,7 @@ export function GoogleAgenda({ showToast }: { showToast: (m: string) => void }) 
           </>
         ) : (
           <>
-            <p className="google-agenda-texto">Entre com a sua conta Google uma vez. O RTQuímico cria a agenda <b>RTQuímico</b> e mantém lá, com lembretes, tudo o que tem prazo. Ele não mexe nas suas outras agendas.</p>
+            <p className="google-agenda-texto">Entre com a sua conta Google uma vez. O RTQuímico cria a agenda <b>RTQuímico</b> e mantém lá, com lembretes, tudo o que tem prazo. O que você mudar nela (compromissos e datas de prazo) volta para o RTQuímico. Ele não mexe nas suas outras agendas.</p>
             <button className="button primary" onClick={conectar} disabled={Boolean(ocupado)}><CalendarDays size={18} /> {ocupado === "conectar" ? "Abrindo o Google..." : "Conectar Google Agenda"}</button>
           </>
         )}

@@ -417,6 +417,16 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 [functions.google-retorno]
 verify_jwt = false
 
+# Avisos para ler a Google Agenda: o Google (events.watch) chega sem JWT e é conferido pelo id e token do canal; a
+# reserva do banco (pg_cron + pg_net) chega com o segredo do Vault em x-rtquimico-reserva
+[functions.google-aviso]
+verify_jwt = false
+
+# Lembretes push da Agenda: o agendamento do banco (pg_cron + pg_net) chega sem JWT, com o segredo do Vault em
+# x-rtquimico-reserva; o aviso de teste do químico traz o JWT, conferido dentro da função
+[functions.lembretes-agenda]
+verify_jwt = false
+
 # Webhook da Kiwify: chega sem JWT; a prova é o segredo KIWIFY_WEBHOOK_SECRET (token ou assinatura HMAC)
 [functions.kiwify-webhook]
 verify_jwt = false
