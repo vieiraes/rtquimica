@@ -1212,7 +1212,7 @@ textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
 .status.pq-sit-cancelado { color: var(--muted); background: var(--surface-2); }
 
 /* Ficha do cliente e do projeto */
-.pq-ficha { display: flex; flex-direction: column; gap: 16px; }
+.pq-ficha { display: flex; flex-direction: column; gap: 16px; container-type: inline-size; }
 .pq-voltar { width: fit-content; min-height: 40px; padding: 0 4px; display: inline-flex; align-items: center; gap: 6px; color: var(--primary-2); background: none; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 /* Ações com teto de largura: o aviso "Faltam N etapas" (linha inteira entre os botões) não pode esticar a coluna e espremer o título */
 .pq-ficha-topo { padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr) fit-content(480px); gap: 16px; align-items: start; }
@@ -1221,6 +1221,11 @@ textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
 .pq-ficha-titulo p { margin: 2px 0; color: var(--muted); }
 .pq-contato a { color: var(--primary-2); }
 .pq-ficha-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+/* Ficha estreita (notebook de 1080 px, menu aberto): os botões descem para baixo do título em vez de espremê-lo */
+@container (max-width: 900px) {
+  .pq-ficha-topo { grid-template-columns: minmax(0, 1fr); }
+  .pq-ficha-acoes { justify-content: flex-start; }
+}
 .pq-progresso-grande { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; }
 .pq-progresso-grande .progress { height: 10px; }
 .pq-progresso-grande b { color: var(--heading); font-size: 20px; }

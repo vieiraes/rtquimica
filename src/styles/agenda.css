@@ -123,6 +123,8 @@
 .ag-detalhes footer { flex-wrap: wrap; }
 
 .ag-form-quando { align-items: end; }
+/* Fora da grade (entre o período e os horários): o mesmo recuo dos campos */
+.ag-form > .ag-dia-inteiro { margin: 0 24px; }
 .ag-dia-inteiro { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; font-weight: 600; cursor: pointer; }
 .ag-dia-inteiro input, .ag-lembretes input { width: 18px; height: 18px; accent-color: var(--primary); }
 .ag-lembretes { border: 0; margin: 0 0 4px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 18px; }
