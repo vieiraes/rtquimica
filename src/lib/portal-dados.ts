@@ -11,6 +11,9 @@ import { clientesDemo, compromissosDemo, modelosDemo, projetosDemo, servicosDemo
 import type { Cliente, ClientePayload, Compromisso, CompromissoPayload, DocumentoCliente, Etapa, MensagemIa, ModeloEtapas, Projeto, ProjetoPayload, StatusProjeto, TipoServico } from "../types";
 
 const SELECT_PROJETO = "*, service_stages(*)";
+/** A Agenda mostra compromissos que terminaram até 90 dias atrás (decisão do owner, 11/12/2026); os futuros, todos. */
+const DIAS_DE_COMPROMISSOS_PASSADOS = 90;
+const PAGINA_DE_COMPROMISSOS = 1000;
 
 /** Mensagem de erro do banco (raise exception do gatilho) ou uma genérica. */
 function falha(error: { message?: string; code?: string } | null, padrao: string): never {
@@ -80,6 +83,22 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
   const [projetos, setProjetos] = useState<Projeto[]>(demo ? projetosDemo : []);
   const [compromissos, setCompromissos] = useState<Compromisso[]>(demo ? compromissosDemo : []);
 
+  /**
+   * Compromissos da Agenda: os que terminam a partir de 90 dias atrás (os mais antigos não aparecem) e todos os
+   * futuros, em páginas de 1000 (o limite do PostgREST cortaria justamente os mais novos).
+   */
+  const lerCompromissos = useCallback(async () => {
+    const desde = new Date(Date.now() - DIAS_DE_COMPROMISSOS_PASSADOS * 86_400_000).toISOString();
+    const linhas: Array<Record<string, unknown>> = [];
+    for (let de = 0; ; de += PAGINA_DE_COMPROMISSOS) {
+      const { data, error } = await supabase!.from("appointments").select("*").neq("status", "canceled").gte("ends_at", desde)
+        .order("starts_at").order("id").range(de, de + PAGINA_DE_COMPROMISSOS - 1);
+      if (error) return { data: null, error };
+      linhas.push(...(data ?? []));
+      if ((data?.length ?? 0) < PAGINA_DE_COMPROMISSOS) return { data: linhas, error: null };
+    }
+  }, []);
+
   const recarregar = useCallback(async () => {
     if (!supabase || !ativo || !tenantId) return;
     setCarregando(true);
@@ -89,7 +108,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
         supabase.from("service_types").select("*").order("sort_order").order("name"),
         supabase.from("service_stage_templates").select("*"),
         supabase.from("services").select(SELECT_PROJETO).order("created_at", { ascending: false }),
-        supabase.from("appointments").select("*").neq("status", "canceled").order("starts_at"),
+        lerCompromissos(),
       ]);
       if (c.error) throw c.error;
       if (p.error) throw p.error;
@@ -101,7 +120,7 @@ export function usePortal(ativo: boolean, tenantId: string | null | undefined, u
     } finally {
       setCarregando(false);
     }
-  }, [ativo, tenantId]);
+  }, [ativo, tenantId, lerCompromissos]);
 
   useEffect(() => { void recarregar().catch((e) => console.error(e)); }, [recarregar]);
 

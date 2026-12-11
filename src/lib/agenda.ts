@@ -356,13 +356,20 @@ export function rotuloLembrete(minutos: number): string {
   return `${minutos} min antes`;
 }
 
-/** Formulário (dia + horários de parede) → início e fim gravados. Dia inteiro: meia-noite de Brasília nos dois. */
-export function periodoDoFormulario({ dia, diaInteiro, horaInicio, horaFim }: { dia: string; diaInteiro: boolean; horaInicio: string; horaFim: string }): { inicio: string; fim: string } | { erro: string } {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { erro: "Escolha o dia." };
-  if (diaInteiro) { const meiaNoite = instanteDeBrasilia(dia); return { inicio: meiaNoite, fim: meiaNoite }; }
+/**
+ * Formulário (dia, dia final e horários de parede) → início e fim gravados. Dia inteiro: meia-noite de Brasília do
+ * primeiro e do último dia. Sem dia final, termina no mesmo dia. Início igual ao fim vale (o Google aceita e o banco também).
+ */
+export function periodoDoFormulario({ dia, diaFim, diaInteiro, horaInicio, horaFim }: { dia: string; diaFim?: string; diaInteiro: boolean; horaInicio: string; horaFim: string }): { inicio: string; fim: string } | { erro: string } {
+  const formato = /^\d{4}-\d{2}-\d{2}$/;
+  if (!formato.test(dia)) return { erro: "Escolha o dia." };
+  const ultimo = diaFim || dia;
+  if (!formato.test(ultimo)) return { erro: "Escolha o dia em que termina." };
+  if (ultimo < dia) return { erro: "O dia em que termina precisa ser o mesmo ou depois do dia de início." };
+  if (diaInteiro) return { inicio: instanteDeBrasilia(dia), fim: instanteDeBrasilia(ultimo) };
   if (!/^\d{2}:\d{2}$/.test(horaInicio) || !/^\d{2}:\d{2}$/.test(horaFim)) return { erro: "Informe o horário de início e de fim." };
-  if (horaFim <= horaInicio) return { erro: "O fim precisa ser depois do início." };
-  return { inicio: instanteDeBrasilia(`${dia}T${horaInicio}`), fim: instanteDeBrasilia(`${dia}T${horaFim}`) };
+  if (`${ultimo}T${horaFim}` < `${dia}T${horaInicio}`) return { erro: "O fim precisa ser depois do início." };
+  return { inicio: instanteDeBrasilia(`${dia}T${horaInicio}`), fim: instanteDeBrasilia(`${ultimo}T${horaFim}`) };
 }
 
 /**

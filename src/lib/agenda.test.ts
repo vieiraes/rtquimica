@@ -154,6 +154,15 @@ describe("compromissos", () => {
     expect(periodoDoFormulario({ dia: "", diaInteiro: true, horaInicio: "", horaFim: "" })).toEqual({ erro: "Escolha o dia." });
   });
 
+  it("formulário: vários dias, passa da meia-noite e início igual ao fim", () => {
+    // Dia inteiro de 3 dias: meia-noite do primeiro e do último dia
+    expect(periodoDoFormulario({ dia: "2026-12-19", diaFim: "2026-12-21", diaInteiro: true, horaInicio: "", horaFim: "" })).toEqual({ inicio: "2026-12-19T03:00:00.000Z", fim: "2026-12-21T03:00:00.000Z" });
+    // 22:00 até 02:00 do dia seguinte
+    expect(periodoDoFormulario({ dia: "2026-12-12", diaFim: "2026-12-13", diaInteiro: false, horaInicio: "22:00", horaFim: "02:00" })).toEqual({ inicio: "2026-12-13T01:00:00.000Z", fim: "2026-12-13T05:00:00.000Z" });
+    expect(periodoDoFormulario({ dia: "2026-12-12", diaFim: "2026-12-12", diaInteiro: false, horaInicio: "10:00", horaFim: "10:00" })).toEqual({ inicio: "2026-12-12T13:00:00.000Z", fim: "2026-12-12T13:00:00.000Z" });
+    expect(periodoDoFormulario({ dia: "2026-12-12", diaFim: "2026-12-11", diaInteiro: true, horaInicio: "", horaFim: "" })).toEqual({ erro: "O dia em que termina precisa ser o mesmo ou depois do dia de início." });
+  });
+
   it("arrastar: mantém a duração; de dia inteiro para horário vira 1 hora; para dia inteiro usa o fim exclusivo", () => {
     const c = compromisso({});
     expect(compromissoMovido(c, { inicio: "2026-12-15T14:00:00", fim: null, diaInteiro: false })).toEqual({ inicio: "2026-12-15T17:00:00.000Z", fim: "2026-12-15T19:00:00.000Z", diaInteiro: false });

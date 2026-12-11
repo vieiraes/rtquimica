@@ -11,10 +11,10 @@ import { AcessoNotificacoes } from "./notificacoes";
 import type { Movimento } from "./agenda-calendario";
 import { abrirFicha, navegar, ROTAS } from "../lib/rotas";
 import { supabase } from "../lib/supabase";
-import { nomeCliente } from "../lib/portal";
+import { diasEntre, nomeCliente } from "../lib/portal";
 import {
   alvoDaUrl, andarPeriodo, avisoDaSincronizacao, compromissoMovido, diaDeBrasilia, horaDeBrasilia, horarioDoItem, intervaloDaVisao, itensDaAgenda, LEMBRETES, listaPorDia,
-  periodoDoFormulario, ROTULO_TIPO_COMPROMISSO, ROTULO_TIPO_ITEM, rotuloDoDia, rotuloDoPeriodo, rotuloLembrete, textoMudancaDePrazo, TIPOS_AGENDA,
+  periodoDoFormulario, ROTULO_TIPO_COMPROMISSO, somarDias, ROTULO_TIPO_ITEM, rotuloDoDia, rotuloDoPeriodo, rotuloLembrete, textoMudancaDePrazo, TIPOS_AGENDA,
   TIPOS_COMPROMISSO, lerDoGoogle, urlDaVisao, visaoDaUrl, type HonorarioDaAgenda, type ItemAgenda, type VisaoAgenda,
 } from "../lib/agenda";
 import type { Portal } from "../lib/portal-dados";
@@ -404,6 +404,8 @@ function CompromissoModal({ portal, compromisso, diaInicial, horaInicial, onClos
   const [clienteId, setClienteId] = useState(compromisso?.clienteId ?? "");
   const [projetoId, setProjetoId] = useState(compromisso?.projetoId ?? "");
   const [dia, setDia] = useState(compromisso ? diaDeBrasilia(compromisso.inicio) : diaInicial);
+  // Último dia: o compromisso pode durar vários dias ou passar da meia-noite (comum nos que vêm do Google).
+  const [diaFim, setDiaFim] = useState(compromisso ? diaDeBrasilia(compromisso.fim) : diaInicial);
   const [diaInteiro, setDiaInteiro] = useState(compromisso?.diaInteiro ?? false);
   const [horaInicio, setHoraInicio] = useState(compromisso && !compromisso.diaInteiro ? horaDeBrasilia(compromisso.inicio).slice(11, 16) : horaInicial ?? "09:00");
   const [horaFim, setHoraFim] = useState(compromisso && !compromisso.diaInteiro ? horaDeBrasilia(compromisso.fim).slice(11, 16) : somarHora(horaInicial ?? "09:00", 60));
@@ -418,7 +420,7 @@ function CompromissoModal({ portal, compromisso, diaInicial, horaInicial, onClos
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (salvando) return;
-    const periodo = periodoDoFormulario({ dia, diaInteiro, horaInicio, horaFim });
+    const periodo = periodoDoFormulario({ dia, diaFim, diaInteiro, horaInicio, horaFim });
     if ("erro" in periodo) { setErro(periodo.erro); return; }
     if (titulo.trim().length < 2) { setErro("Escreva o título do compromisso."); return; }
     setErro("");
@@ -450,12 +452,19 @@ function CompromissoModal({ portal, compromisso, diaInicial, horaInicial, onClos
           </select>
         </Field>
         <div className="form-grid ag-form-quando">
-          <Field label="Dia"><input type="date" value={dia} onChange={(e) => setDia(e.target.value)} required /></Field>
-          <label className="ag-dia-inteiro"><input type="checkbox" checked={diaInteiro} onChange={(e) => setDiaInteiro(e.target.checked)} /> Dia inteiro</label>
+          <Field label="Dia"><input type="date" value={dia} onChange={(e) => {
+            // Mudar o dia leva o dia final junto, mantendo quantos dias o compromisso dura.
+            const novo = e.target.value;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(novo) && /^\d{4}-\d{2}-\d{2}$/.test(dia) && diaFim >= dia) setDiaFim(somarDias(novo, diasEntre(dia, diaFim)));
+            else if (novo) setDiaFim(novo);
+            setDia(novo);
+          }} required /></Field>
+          <Field label="Até o dia"><input type="date" value={diaFim} min={dia} onChange={(e) => setDiaFim(e.target.value)} required /></Field>
         </div>
+        <label className="ag-dia-inteiro"><input type="checkbox" checked={diaInteiro} onChange={(e) => setDiaInteiro(e.target.checked)} /> Dia inteiro</label>
         {!diaInteiro && (
           <div className="form-grid">
-            <Field label="Início"><input type="time" value={horaInicio} onChange={(e) => { const novo = e.target.value; if (novo && horaFim <= novo) setHoraFim(somarHora(novo, 60)); setHoraInicio(novo); }} required /></Field>
+            <Field label="Início"><input type="time" value={horaInicio} onChange={(e) => { const novo = e.target.value; if (novo && diaFim === dia && horaFim <= novo) setHoraFim(somarHora(novo, 60)); setHoraInicio(novo); }} required /></Field>
             <Field label="Fim"><input type="time" value={horaFim} onChange={(e) => setHoraFim(e.target.value)} required /></Field>
           </div>
         )}

@@ -113,6 +113,12 @@ describe("compromissos (A4: livres no Google)", () => {
     expect(decidirAcao({ id: compromisso.google_event_id!, status: "cancelled", updated: DEPOIS }, contexto([{ ...compromisso, status: "canceled" }])).tipo).toBe("ignorar");
   });
 
+  it("evento de volta no Google (Desfazer) reabre o compromisso cancelado; cancelado depois no RTQuímico continua cancelado", () => {
+    const cancelado = { ...compromisso, status: "canceled" as const, updated_at: ANTES };
+    expect(decidirAcao({ ...evento(), updated: DEPOIS }, contexto([cancelado]))).toMatchObject({ tipo: "reabrir_compromisso", compromissoId: compromisso.id, dados: { title: "Visita técnica mensal", notes: "Levar o checklist." } });
+    expect(decidirAcao({ ...evento(), updated: ANTES }, contexto([{ ...cancelado, updated_at: DEPOIS }])).tipo).toBe("ignorar");
+  });
+
   it("só o rodapé antigo mudou: não mexe no compromisso, só regrava o evento", () => {
     const e = eventoDoCompromisso(compromisso);
     const antigo = e.description.split("\n\n").slice(0, -1).concat(RODAPES_ANTIGOS[0]).join("\n\n");

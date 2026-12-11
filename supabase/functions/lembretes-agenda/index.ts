@@ -31,6 +31,18 @@ const SIMULTANEOS = 10;
 const VALIDADE_DO_AVISO_S = 3600;
 const DIA_MS = 86_400_000;
 const GUARDA_DOS_REGISTROS_DIAS = 30;
+/** Linhas por página na leitura das inscrições (o PostgREST corta em 1000) */
+const PAGINA = 1000;
+/** Ids por consulta em .in(): a lista vai na URL */
+const IDS_POR_CONSULTA = 200;
+/** Usuários atendidos ao mesmo tempo na rodada */
+const USUARIOS_SIMULTANEOS = 5;
+/**
+ * Tempo da rodada para começar um usuário novo; os que ficarem de fora entram na próxima (a cada 5 minutos, com 10 de
+ * janela do aviso). Fica bem abaixo do limite de duração da Edge Function.
+ */
+const ORCAMENTO_DA_RODADA_MS = 100_000;
+const INTERVALO_DO_AGENDAMENTO_MS = 5 * 60_000;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Chaves VAPID
@@ -61,10 +73,18 @@ async function carregarConfig(db: Db): Promise<Config | null> {
 // ---------------------------------------------------------------------------------------------------------------
 // Envio
 
-type Resultado = { ok: boolean; vencida: boolean; status: number };
+/** `foraDaLista`: o endpoint não é de um serviço de push conhecido (não é enviado, mas a inscrição fica) */
+type Resultado = { ok: boolean; vencida: boolean; status: number; foraDaLista?: boolean };
 
 async function enviarUm(a: Pick<Aparelho, "endpoint" | "p256dh" | "auth">, payload: PayloadPush, config: Config, ttl = VALIDADE_DO_AVISO_S): Promise<Resultado> {
-  if (!endpointPermitido(a.endpoint, LOCAL)) return { ok: false, vencida: true, status: 0 };
+  if (!endpointPermitido(a.endpoint, LOCAL)) {
+    // Não é inscrição vencida: apagar faria a tela recriar a linha no próximo login, num ciclo sem aviso. Fica no log
+    // (com o host, sem o caminho, que identifica o aparelho) para a lista de serviços ser revista.
+    let host = "endereço inválido";
+    try { host = new URL(a.endpoint).host; } catch { /* fica o texto padrão */ }
+    console.error("lembretes-agenda: serviço de push fora da lista", host);
+    return { ok: false, vencida: false, status: 0, foraDaLista: true };
+  }
   try {
     // web-push só monta o pedido (criptografia aes128gcm e cabeçalho VAPID); o POST sai por fetch, que também fala
     // com o servidor falso http dos testes locais
@@ -80,6 +100,35 @@ async function enviarUm(a: Pick<Aparelho, "endpoint" | "p256dh" | "auth">, paylo
     console.error("lembretes-agenda: falha ao enviar", (erro as Error).message);
     return { ok: false, vencida: false, status: 0 };
   }
+}
+
+/** Consulta com .in() em pedaços (a lista de ids vai na URL); junta as linhas. */
+async function emPedacos<T>(ids: string[], consulta: (pedaco: string[]) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const saida: T[] = [];
+  for (let i = 0; i < ids.length; i += IDS_POR_CONSULTA) {
+    const { data, error } = await consulta(ids.slice(i, i + IDS_POR_CONSULTA));
+    if (error) throw error;
+    saida.push(...(data ?? []));
+  }
+  return saida;
+}
+
+/** Todas as linhas de uma consulta, em páginas ordenadas por id (o PostgREST corta em 1000). */
+async function todasAsLinhas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const linhas: T[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await pagina(de, de + PAGINA - 1);
+    if (error) throw error;
+    linhas.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGINA) return linhas;
+  }
+}
+
+/** Até `simultaneos` itens ao mesmo tempo; um item lento não segura os outros. */
+async function emParalelo<T>(itens: T[], simultaneos: number, fn: (item: T) => Promise<void>) {
+  let proximo = 0;
+  const trabalhador = async () => { while (proximo < itens.length) await fn(itens[proximo++]); };
+  await Promise.all(Array.from({ length: Math.min(simultaneos, itens.length) }, trabalhador));
 }
 
 async function emLotes<T, R>(itens: T[], tamanho: number, fn: (item: T) => Promise<R>): Promise<R[]> {
@@ -110,16 +159,16 @@ const nomeDoCliente = (c: unknown) => { const x = c as { name: string; trade_nam
 
 /** Prazos do escritório (RTs e serviços), como na Agenda da tela. */
 async function dadosDoEscritorio(db: Db, tenantId: string): Promise<{ rts: RtAgenda[]; servicos: ServicoAgenda[] }> {
-  const [{ data: rts, error: e1 }, { data: servicos, error: e2 }] = await Promise.all([
-    db.from("technical_responsibilities").select("id, company_name, document_type, document_number, end_date, status, created_at, crq_start_communicated_at, crq_end_communicated_at").eq("tenant_id", tenantId),
-    db.from("services").select("id, title, status, recurring, due_date, valid_until, clients(name, trade_name), service_types(is_rt), service_stages(id, name, status, due_date)")
-      .eq("tenant_id", tenantId).in("status", ["active", "proposal"]),
+  const [rts, servicos] = await Promise.all([
+    todasAsLinhas((de, ate) => db.from("technical_responsibilities").select("id, company_name, document_type, document_number, end_date, status, created_at, crq_start_communicated_at, crq_end_communicated_at")
+      .eq("tenant_id", tenantId).order("id").range(de, ate)),
+    todasAsLinhas((de, ate) => db.from("services").select("id, title, status, recurring, due_date, valid_until, clients(name, trade_name), service_types(is_rt), service_stages(id, name, status, due_date)")
+      .eq("tenant_id", tenantId).in("status", ["active", "proposal"]).order("id").range(de, ate)),
   ]);
-  if (e1 || e2) throw e1 ?? e2;
   return {
-    rts: (rts ?? []) as RtAgenda[],
+    rts: rts as RtAgenda[],
     // O serviço da RT segue a RT (vigência); a proposta de RT ainda não tem RT e entra pela validade
-    servicos: (servicos ?? []).filter((s) => !(s.service_types as { is_rt?: boolean } | null)?.is_rt || s.status === "proposal")
+    servicos: servicos.filter((s) => !(s.service_types as { is_rt?: boolean } | null)?.is_rt || s.status === "proposal")
       .map((s) => ({ id: s.id, title: s.title, status: s.status, recurring: s.recurring, due_date: s.due_date, valid_until: s.valid_until, client_name: nomeDoCliente(s.clients), stages: s.service_stages ?? [] })),
   };
 }
@@ -128,15 +177,14 @@ async function dadosDoEscritorio(db: Db, tenantId: string): Promise<{ rts: RtAge
 async function dadosDoUsuario(db: Db, userId: string, tenantId: string, agora: Date) {
   const de = new Date(agora.getTime() - DIA_MS).toISOString();
   const ate = new Date(agora.getTime() + 30 * DIA_MS).toISOString();
-  const [{ data: honorarios, error: e1 }, { data: linhas, error: e2 }] = await Promise.all([
-    db.from("financial_entries").select("id, payer_name, description, amount_cents, due_date, paid_on").eq("user_id", userId).eq("kind", "receita").is("paid_on", null)
-      .gte("due_date", diaDeBrasilia(de)).lte("due_date", diaDeBrasilia(ate)),
-    db.from("appointments").select("id, title, kind, notes, location, starts_at, ends_at, all_day, reminders, status, clients(name, trade_name)")
-      .eq("user_id", userId).eq("tenant_id", tenantId).eq("status", "scheduled").gte("starts_at", de).lte("starts_at", ate),
+  const [honorarios, linhas] = await Promise.all([
+    todasAsLinhas((p, u) => db.from("financial_entries").select("id, payer_name, description, amount_cents, due_date, paid_on").eq("user_id", userId).eq("kind", "receita").is("paid_on", null)
+      .gte("due_date", diaDeBrasilia(de)).lte("due_date", diaDeBrasilia(ate)).order("id").range(p, u)),
+    todasAsLinhas((p, u) => db.from("appointments").select("id, title, kind, notes, location, starts_at, ends_at, all_day, reminders, status, clients(name, trade_name)")
+      .eq("user_id", userId).eq("tenant_id", tenantId).eq("status", "scheduled").gte("starts_at", de).lte("starts_at", ate).order("id").range(p, u)),
   ]);
-  if (e1 || e2) throw e1 ?? e2;
-  const compromissos: CompromissoAgenda[] = (linhas ?? []).map((c) => ({ ...c, client_name: nomeDoCliente(c.clients) }));
-  return { honorarios: (honorarios ?? []) as HonorarioAgenda[], compromissos };
+  const compromissos: CompromissoAgenda[] = linhas.map((c) => ({ ...c, client_name: nomeDoCliente(c.clients) }));
+  return { honorarios: honorarios as HonorarioAgenda[], compromissos };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -144,6 +192,8 @@ async function dadosDoUsuario(db: Db, userId: string, tenantId: string, agora: D
 
 interface ResumoDaRodada {
   usuarios: number;
+  /** Ficaram para a próxima rodada (o tempo da rodada acabou) */
+  adiados: number;
   vencidos: number;
   enviados: number;
   aparelhos: number;
@@ -152,33 +202,48 @@ interface ResumoDaRodada {
 }
 
 async function rodar(db: Db, config: Config, agora: Date): Promise<ResumoDaRodada> {
-  const resumo: ResumoDaRodada = { usuarios: 0, vencidos: 0, enviados: 0, aparelhos: 0, removidos: 0, falhas: 0 };
+  const inicio = Date.now();
+  const resumo: ResumoDaRodada = { usuarios: 0, adiados: 0, vencidos: 0, enviados: 0, aparelhos: 0, removidos: 0, falhas: 0 };
   // Registros antigos de "já avisado" saem (o aviso só vale por alguns minutos)
   await db.from("reminders_sent").delete().lt("sent_at", new Date(agora.getTime() - GUARDA_DOS_REGISTROS_DIAS * DIA_MS).toISOString());
 
-  const { data: inscricoes, error } = await db.from("push_subscriptions").select("id, user_id, tenant_id, endpoint, p256dh, auth");
-  if (error) throw error;
-  if (!inscricoes?.length) return resumo;
+  // Todas as inscrições, em páginas
+  const inscricoes: Aparelho[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await db.from("push_subscriptions").select("id, user_id, tenant_id, endpoint, p256dh, auth").order("id").range(de, de + PAGINA - 1);
+    if (error) throw error;
+    inscricoes.push(...((data ?? []) as Aparelho[]));
+    if ((data?.length ?? 0) < PAGINA) break;
+  }
+  if (!inscricoes.length) return resumo;
+  const aparelhosDe = new Map<string, Aparelho[]>();
+  for (const i of inscricoes) aparelhosDe.set(i.user_id, [...(aparelhosDe.get(i.user_id) ?? []), i]);
 
-  const usuarios = [...new Set(inscricoes.map((i) => i.user_id as string))];
-  const escritorios = [...new Set(inscricoes.map((i) => i.tenant_id as string))];
-  const [{ data: perfis }, { data: tenants }, { data: preferencias }] = await Promise.all([
-    db.from("profiles").select("id, tenant_id, role, active, deleted_at, tax_regime").in("id", usuarios),
-    db.from("tenants").select("id, archived_at, subscription_status").in("id", escritorios),
-    db.from("push_preferences").select("user_id, deadline_offsets").in("user_id", usuarios),
+  const usuarios = [...aparelhosDe.keys()].sort();
+  const escritorios = [...new Set(inscricoes.map((i) => i.tenant_id))];
+  const desde = new Date(agora.getTime() - (JANELA_DO_AVISO_MIN + 5) * 60_000).toISOString();
+  const [perfis, tenants, preferencias, jaAvisados] = await Promise.all([
+    emPedacos(usuarios, (ids) => db.from("profiles").select("id, tenant_id, role, active, deleted_at, tax_regime").in("id", ids)),
+    emPedacos(escritorios, (ids) => db.from("tenants").select("id, archived_at, subscription_status").in("id", ids)),
+    emPedacos(usuarios, (ids) => db.from("push_preferences").select("user_id, deadline_offsets").in("user_id", ids)),
+    // Só serve para não recalcular o que já saiu; a reserva em reminders_sent é que impede aviso repetido
+    emPedacos(usuarios, (ids) => db.from("reminders_sent").select("user_id, event_key, fire_at").in("user_id", ids).gte("fire_at", desde)),
   ]);
-  const escritorioOk = new Set((tenants ?? []).filter((t) => !t.archived_at && t.subscription_status !== "paused").map((t) => t.id as string));
-  const elegiveis = (perfis ?? []).filter((p) => ehQuimico(p.role as string) && p.active && !p.deleted_at && escritorioOk.has(p.tenant_id as string));
-  const antecedenciasDe = new Map((preferencias ?? []).map((p) => [p.user_id as string, antecedenciasValidas(p.deadline_offsets, { vazioVale: true })]));
+  const escritorioOk = new Set(tenants.filter((t) => !t.archived_at && t.subscription_status !== "paused").map((t) => t.id as string));
+  const elegiveis = perfis.filter((p) => ehQuimico(p.role as string) && p.active && !p.deleted_at && escritorioOk.has(p.tenant_id as string))
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  const antecedenciasDe = new Map(preferencias.map((p) => [p.user_id as string, antecedenciasValidas(p.deadline_offsets, { vazioVale: true })]));
+  const enviadosDe = (id: string) => new Set(jaAvisados.filter((r) => r.user_id === id).map((r) => `${r.event_key}|${new Date(r.fire_at as string).toISOString()}`));
 
-  const { data: jaAvisados } = await db.from("reminders_sent").select("user_id, event_key, fire_at").in("user_id", usuarios)
-    .gte("fire_at", new Date(agora.getTime() - (JANELA_DO_AVISO_MIN + 5) * 60_000).toISOString());
-  const enviadosDe = (id: string) => new Set((jaAvisados ?? []).filter((r) => r.user_id === id).map((r) => `${r.event_key}|${new Date(r.fire_at as string).toISOString()}`));
+  // A fila começa num ponto diferente a cada rodada: se o tempo acabar, não são sempre os mesmos que ficam para depois
+  const deslocamento = elegiveis.length ? Math.floor(agora.getTime() / INTERVALO_DO_AGENDAMENTO_MS) % elegiveis.length : 0;
+  const fila = [...elegiveis.slice(deslocamento), ...elegiveis.slice(0, deslocamento)];
 
   const doEscritorio = new Map<string, Promise<{ rts: RtAgenda[]; servicos: ServicoAgenda[] }>>();
   resumo.usuarios = elegiveis.length;
 
-  for (const perfil of elegiveis) {
+  await emParalelo(fila, USUARIOS_SIMULTANEOS, async (perfil) => {
+    if (Date.now() - inicio > ORCAMENTO_DA_RODADA_MS) { resumo.adiados += 1; return; }
     const userId = perfil.id as string;
     const tenantId = perfil.tenant_id as string;
     try {
@@ -189,7 +254,7 @@ async function rodar(db: Db, config: Config, agora: Date): Promise<ResumoDaRodad
         ...itensDosPrazos({ rts, servicos, honorarios, carneLeao: perfil.tax_regime === "pf", hoje: agora, antecedencias: antecedenciasDe.get(userId) ?? antecedenciasValidas(null) }),
       ];
       const devidos = semRepetidos(lembretesVencidos(lembretesDosItens(itens), agora), enviadosDe(userId));
-      if (!devidos.length) continue;
+      if (!devidos.length) return;
 
       // Reserva antes de enviar: duas rodadas ao mesmo tempo não avisam o mesmo item duas vezes
       const { data: reservados, error: erroReserva } = await db.from("reminders_sent")
@@ -198,10 +263,10 @@ async function rodar(db: Db, config: Config, agora: Date): Promise<ResumoDaRodad
       if (erroReserva) throw erroReserva;
       const meus = new Set((reservados ?? []).map((r) => `${r.event_key}|${new Date(r.fire_at as string).toISOString()}`));
       const aEnviar = devidos.filter((l) => meus.has(chaveDoAviso(l)));
-      if (!aEnviar.length) continue;
+      if (!aEnviar.length) return;
       resumo.vencidos += aEnviar.length;
 
-      const aparelhos = inscricoes.filter((i) => i.user_id === userId) as Aparelho[];
+      const aparelhos = aparelhosDe.get(userId) ?? [];
       for (const mensagem of mensagensDaRodada(aEnviar)) {
         const resultados = await emLotes(aparelhos, SIMULTANEOS, async (aparelho) => ({ aparelho, r: await enviarUm(aparelho, mensagem.payload, config) }));
         const { vencidas, entregues } = await registrarResultados(db, resultados);
@@ -221,7 +286,8 @@ async function rodar(db: Db, config: Config, agora: Date): Promise<ResumoDaRodad
       resumo.falhas += 1;
       console.error("lembretes-agenda: usuário", userId, erro);
     }
-  }
+  });
+  if (resumo.adiados) console.warn(`lembretes-agenda: ${resumo.adiados} usuário(s) ficaram para a próxima rodada (tempo da rodada acabou)`);
   return resumo;
 }
 
@@ -275,6 +341,7 @@ Deno.serve(async (req) => {
   if (!aparelho) return resposta(404, { erro: "Este aparelho não está inscrito. Ative as notificações de novo." });
   const r = await enviarUm(aparelho as Aparelho, PAYLOAD_DE_TESTE, config, 600);
   await registrarResultados(db, [{ aparelho: aparelho as Aparelho, r }]);
+  if (r.foraDaLista) return resposta(422, { erro: "O serviço de avisos deste navegador não é reconhecido pelo RTQuímico. Tente pelo Chrome, Edge, Firefox ou Safari." });
   if (r.vencida) return resposta(410, { erro: "O navegador cancelou a inscrição deste aparelho. Ative as notificações de novo." });
   if (!r.ok) return resposta(502, { erro: "O serviço de avisos do navegador não aceitou o envio agora. Tente de novo." });
   return resposta(200, { enviado: true });

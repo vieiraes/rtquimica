@@ -107,26 +107,44 @@ const nomeDoCliente = (c: unknown) => { const x = c as Cliente; return x ? x.tra
  * (compromissos dele em qualquer status, etapas e prazos de serviço com a data da última mudança).
  * Prazos do escritório (RTs e serviços, como na Agenda da tela); honorários e compromissos são só do químico conectado.
  */
+/** Linhas por página nas leituras (o PostgREST corta em 1000) */
+const PAGINA = 1000;
+
+/**
+ * Todas as linhas de uma consulta, em páginas ordenadas por id. Sem isso, o que passasse de 1000 linhas ficaria de
+ * fora da leitura e a gravação apagaria do Google os eventos desses itens.
+ */
+async function todasAsLinhas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+  const linhas: T[] = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await pagina(de, de + PAGINA - 1);
+    if (error) throw error;
+    linhas.push(...(data ?? []));
+    if ((data?.length ?? 0) < PAGINA) return linhas;
+  }
+}
+
 async function carregarDados(db: Db, userId: string) {
   const { data: perfil, error: e1 } = await db.from("profiles").select("tenant_id, tax_regime, role").eq("id", userId).single();
   if (e1) throw e1;
   // Só químico (o mesmo que a tela exige): quem deixou de ser químico não tem prazos lidos nem gravados
   if (perfil.role !== "tenant_admin" && perfil.role !== "tenant_member") throw new Error("a Google Agenda é só para químicos");
-  const [{ data: rts, error: e2 }, { data: honorarios, error: e3 }, { data: servicos, error: e4 }, { data: linhas, error: e5 }] = await Promise.all([
-    db.from("technical_responsibilities").select("id, company_name, document_type, document_number, end_date, status, created_at, crq_start_communicated_at, crq_end_communicated_at").eq("tenant_id", perfil.tenant_id),
-    db.from("financial_entries").select("id, payer_name, description, amount_cents, due_date, paid_on").eq("user_id", userId).eq("kind", "receita"),
-    db.from("services").select("id, title, status, recurring, due_date, valid_until, start_date, updated_at, client_id, clients(name, trade_name), service_types(is_rt), service_stages(id, name, status, due_date, updated_at)")
-      .eq("tenant_id", perfil.tenant_id).in("status", ["active", "proposal"]),
-    db.from("appointments").select("id, title, kind, notes, location, starts_at, ends_at, all_day, reminders, status, google_event_id, origin, updated_at, clients(name, trade_name)")
-      .eq("user_id", userId).eq("tenant_id", perfil.tenant_id),
+  const [rts, honorarios, servicos, linhas] = await Promise.all([
+    todasAsLinhas((de, ate) => db.from("technical_responsibilities").select("id, company_name, document_type, document_number, end_date, status, created_at, crq_start_communicated_at, crq_end_communicated_at")
+      .eq("tenant_id", perfil.tenant_id).order("id").range(de, ate)),
+    todasAsLinhas((de, ate) => db.from("financial_entries").select("id, payer_name, description, amount_cents, due_date, paid_on").eq("user_id", userId).eq("kind", "receita")
+      .order("id").range(de, ate)),
+    todasAsLinhas((de, ate) => db.from("services").select("id, title, status, recurring, due_date, valid_until, start_date, updated_at, client_id, clients(name, trade_name), service_types(is_rt), service_stages(id, name, status, due_date, updated_at)")
+      .eq("tenant_id", perfil.tenant_id).in("status", ["active", "proposal"]).order("id").range(de, ate)),
+    todasAsLinhas((de, ate) => db.from("appointments").select("id, title, kind, notes, location, starts_at, ends_at, all_day, reminders, status, google_event_id, origin, updated_at, clients(name, trade_name)")
+      .eq("user_id", userId).eq("tenant_id", perfil.tenant_id).order("id").range(de, ate)),
   ]);
-  if (e2 || e3 || e4 || e5) throw e2 ?? e3 ?? e4 ?? e5;
 
   // O serviço da RT segue a RT (vigência); a proposta de RT ainda não tem RT e entra pela validade
-  const servicosDaAgenda = (servicos ?? []).filter((s) => !(s.service_types as { is_rt?: boolean } | null)?.is_rt || s.status === "proposal");
-  const compromissos: CompromissoDaLeitura[] = (linhas ?? []).map((c) => ({ ...c, client_name: nomeDoCliente(c.clients) }));
+  const servicosDaAgenda = servicos.filter((s) => !(s.service_types as { is_rt?: boolean } | null)?.is_rt || s.status === "proposal");
+  const compromissos: CompromissoDaLeitura[] = linhas.map((c) => ({ ...c, client_name: nomeDoCliente(c.clients) }));
   const desejados = eventosDaAgenda({
-    rts: rts ?? [], honorarios: honorarios ?? [], carneLeao: perfil.tax_regime === "pf", userId,
+    rts, honorarios, carneLeao: perfil.tax_regime === "pf", userId,
     servicos: servicosDaAgenda.map((s) => ({ id: s.id, title: s.title, status: s.status, recurring: s.recurring, due_date: s.due_date, valid_until: s.valid_until, client_name: nomeDoCliente(s.clients), stages: s.service_stages ?? [] })),
     compromissos,
   });
@@ -163,6 +181,13 @@ async function aplicar(db: Db, userId: string, tenantId: string, a: AcaoDaLeitur
     }
     case "cancelar_compromisso": {
       const { data, error } = await db.from("appointments").update({ status: "canceled" }).eq("id", a.compromissoId).eq("user_id", userId).eq("tenant_id", tenantId).select("id");
+      if (error) throw error;
+      return (data?.length ?? 0) > 0;
+    }
+    case "reabrir_compromisso": {
+      // Só se ainda está cancelado: o químico pode ter mexido no compromisso enquanto a leitura rodava
+      const { data, error } = await db.from("appointments").update({ ...a.dados, status: "scheduled" })
+        .eq("id", a.compromissoId).eq("user_id", userId).eq("tenant_id", tenantId).eq("status", "canceled").select("id");
       if (error) throw error;
       return (data?.length ?? 0) > 0;
     }
@@ -205,8 +230,12 @@ async function lerDoGoogle(db: Db, userId: string, tenantId: string, link: { cal
       console.error("mudança do Google não aplicada", a.tipo, a.eventoId, erro);
     }
   }
-  const { error } = await db.from("google_calendar_links").update({ sync_token: lido.syncToken }).eq("user_id", userId);
-  if (error) throw error;
+  // Com falha, o token não avança: a próxima leitura traz as mesmas mudanças de novo (as ações são idempotentes). Sem isso,
+  // um evento criado no Google cuja criação falhou nunca viraria compromisso (a gravação não apaga evento de fora do RTQuímico)
+  if (falhas === 0) {
+    const { error } = await db.from("google_calendar_links").update({ sync_token: lido.syncToken }).eq("user_id", userId);
+    if (error) throw error;
+  }
   return { mudancas, desfeitas: desfeitas + falhas, lidos: lido.eventos.length };
 }
 
@@ -304,6 +333,8 @@ async function gravarEvento(base: string, token: string, e: EventoGoogle) {
 
 const VALIDADE_DO_CANAL_S = 7 * 24 * 3600;
 const RENOVAR_ANTES_MS = DIA_MS;
+/** Quanto tempo a reserva trabalha numa rodada (abaixo do limite de duração das Edge Functions) */
+const ORCAMENTO_DA_RESERVA_MS = 100_000;
 
 const hex = (bytes: Uint8Array) => [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 
@@ -349,12 +380,16 @@ export async function encerrarLigacao(link: { refresh_token: string; calendar_id
 /** Reserva (agendamento a cada 10 minutos): sincroniza todos os conectados e renova os canais perto de vencer. */
 export async function reservaDeTodos() {
   const db = admin();
-  const { data: links, error } = await db.from("google_calendar_links").select("user_id, channel_expires_at");
+  // Quem está há mais tempo sem sincronizar vem primeiro e há um orçamento de tempo: com muitos conectados, a rodada para a
+  // tempo (a Edge Function tem limite de duração) e a próxima continua de onde esta parou, sem deixar sempre os mesmos de fora
+  const { data: links, error } = await db.from("google_calendar_links").select("user_id, channel_expires_at").order("last_sync_at", { ascending: true, nullsFirst: true });
   if (error) throw error;
+  const limite = Date.now() + ORCAMENTO_DA_RESERVA_MS;
   let sincronizados = 0;
   let falhas = 0;
   let canais = 0;
   for (const l of links ?? []) {
+    if (Date.now() > limite) break;
     try {
       await atualizarComGoogle(l.user_id);
       sincronizados += 1;

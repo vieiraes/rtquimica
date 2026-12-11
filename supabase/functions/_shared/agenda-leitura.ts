@@ -79,6 +79,7 @@ export type AcaoDaLeitura =
   | { tipo: "criar_compromisso"; eventoId: string; dados: DadosDoCompromisso }
   | { tipo: "atualizar_compromisso"; eventoId: string; compromissoId: string; dados: DadosDoCompromisso }
   | { tipo: "cancelar_compromisso"; eventoId: string; compromissoId: string }
+  | { tipo: "reabrir_compromisso"; eventoId: string; compromissoId: string; dados: DadosDoCompromisso }
   | { tipo: "mudar_prazo"; eventoId: string; alvo: "etapa" | "servico"; id: string; nome: string; servicoId: string; clienteId: string; de: string | null; para: string }
   | { tipo: "regravar"; eventoId: string; motivo: string }
   /** Ocorrência da série do carnê-leão mexida no Google: volta como era (o PUT da série não desfaz exceções) */
@@ -227,8 +228,14 @@ function decidirCompromisso(ev: EventoRecebido, c: CompromissoDaLeitura): AcaoDa
     if (!googleMaisNovo(ev.updated, c.updated_at)) return { tipo: "regravar", eventoId, motivo: "o compromisso mudou no RTQuímico depois" };
     return { tipo: "cancelar_compromisso", eventoId, compromissoId: c.id };
   }
-  if (c.status === "canceled") return { tipo: "ignorar", eventoId, motivo: "cancelado no RTQuímico (o evento sai na gravação)" };
   const esperado = eventoDoCompromisso(c);
+  if (c.status === "canceled") {
+    // Evento de volta no Google ("Desfazer" depois de apagar) mais novo que o cancelamento: o compromisso reabre
+    if (!googleMaisNovo(ev.updated, c.updated_at)) return { tipo: "ignorar", eventoId, motivo: "cancelado no RTQuímico (o evento sai na gravação)" };
+    const dados = dadosDoEvento(ev, c, textoDaDescricao(esperado.description).split(/\n{2,}/)[0]);
+    if (!dados) return { tipo: "ignorar", eventoId, motivo: "cancelado no RTQuímico (o evento sai na gravação)" };
+    return { tipo: "reabrir_compromisso", eventoId, compromissoId: c.id, dados };
+  }
   if (mesmoConteudo(ev, esperado)) return { tipo: "ignorar", eventoId, motivo: "igual ao RTQuímico" };
   if (!googleMaisNovo(ev.updated, c.updated_at)) return { tipo: "regravar", eventoId, motivo: "o compromisso mudou no RTQuímico depois" };
   const cabecalho = textoDaDescricao(esperado.description).split(/\n{2,}/)[0];
@@ -263,7 +270,8 @@ export function decidirAcao(ev: EventoRecebido, ctx: ContextoLeitura): AcaoDaLei
     if (!serie) return { tipo: "ignorar", eventoId, motivo: ehIdDoRtquimico(ev.recurringEventId) ? "série que não está mais na agenda" : "evento repetido criado no Google" };
     const dia = ev.originalStartTime?.date ?? (ev.originalStartTime?.dateTime ? diaDoEvento(ev.originalStartTime) : null);
     if (!dia) return { tipo: "ignorar", eventoId, motivo: "ocorrência sem data original" };
-    const { recurrence: _serie, ...semRepeticao } = serie;
+    const semRepeticao = { ...serie };
+    delete semRepeticao.recurrence;
     const evento = { ...semRepeticao, id: eventoId, start: { date: dia }, end: { date: somarDias(dia, 1) }, status: "confirmed" as const };
     return mesmoConteudo(ev, evento) ? { tipo: "ignorar", eventoId, motivo: "igual ao RTQuímico" } : { tipo: "regravar_ocorrencia", eventoId, evento };
   }

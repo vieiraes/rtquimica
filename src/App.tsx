@@ -522,7 +522,6 @@ function App() {
     return nova;
   };
 
-  // Registro automático no histórico do serviço (o prazo mudou arrastando na Agenda): categoria Outro, sem anexos
   // A leitura do Google Agenda mudou compromissos, prazos ou o histórico dos serviços: recarrega o que a Agenda mostra
   const recarregarDepoisDoGoogle = async () => {
     await portal.recarregar();
@@ -534,6 +533,7 @@ function App() {
     if (data) setActions(data.map((row) => mapAction(row)));
   };
 
+  // Registro automático no histórico do serviço (o prazo mudou arrastando na Agenda): categoria Outro, sem anexos
   const registrarNoHistorico = async ({ clienteId, projetoId, descricao }: { clienteId: string; projetoId: string; descricao: string }) => {
     const empresa = nomeCliente(portal.clientes.find((c) => c.id === clienteId));
     await saveAction({ clienteId, projetoId, category: "Outro", company: empresa, description: descricao });
