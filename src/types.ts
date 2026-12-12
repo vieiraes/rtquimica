@@ -83,6 +83,10 @@ export interface TechnicalAction {
   dataIso?: string;
   /** Arquivos de evidência no Storage (bucket documentos, pasta do escritório) */
   anexos?: Array<{ path: string; name: string }>;
+  /** ISO de quando foi registrado (o servidor grava); dataIso é quando a atuação aconteceu */
+  registradoEm?: string;
+  /** Correção (adendo): id do registro original que ela corrige */
+  corrigeId?: string | null;
 }
 
 export interface RtInsertPayload {
@@ -115,6 +119,10 @@ export interface ActionInsertPayload {
   company: string;
   description: string;
   arquivos?: File[];
+  /** ISO da data da atuação; sem ela, vale a hora em que salvar */
+  dataAtuacao?: string | null;
+  /** Correção (adendo) do registro com este id: o banco copia cliente, RT, serviço e categoria do original */
+  corrigeId?: string | null;
 }
 
 export interface AuthPayload {

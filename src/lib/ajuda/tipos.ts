@@ -25,6 +25,7 @@ export const TELAS = [
   "novo-compromisso",
   "diario",
   "registrar-acao",
+  "acrescentar-correcao",
   "conformidade",
   "pops",
   "radar",

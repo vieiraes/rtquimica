@@ -224,13 +224,14 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           "Em **Cliente**, escolha o cliente atendido. A lista mostra os seus clientes ativos (cadastre em **Clientes** ou, para uma RT, em **Serviços › Novo serviço › Responsabilidade técnica (RT)**).",
           "Em **Sobre**, diga a que o registro se refere: a RT do cliente (“RT: <documento>”), um serviço dele (“Serviço: <nome>”) ou **Só o cliente (sem serviço)**.",
           "Em **Categoria**, escolha o tipo da ação (veja a tabela abaixo).",
+          "Em **Data da atuação**, confira quando a ação aconteceu. Já vem com a data e a hora de agora; se a visita foi ontem, troque para o dia e a hora dela. Data no futuro não é aceita.",
           "Em **Descrição da ação**, escreva o que foi realizado, as orientações dadas e as decisões tomadas. Pode ser em tópicos.",
           "Se quiser, anexe fotos ou documentos clicando em **Adicionar fotos ou documentos**.",
-          "Releia tudo. Depois de salvo, não dá para mudar.",
-          "Clique em **Salvar no diário**. Aparece o aviso “Ação técnica registrada no diário.” e o registro entra no topo da linha do tempo.",
+          "Releia tudo. Depois de salvo, não dá para mudar (se errar, você acrescenta uma correção).",
+          "Clique em **Salvar no diário**. Aparece o aviso “Ação técnica registrada no diário.” e o registro entra na linha do tempo, no dia da atuação.",
         ],
       },
-      { tipo: "tela", imagem: "registrar-acao", legenda: "Janela Registrar ação técnica: cliente, a que o registro se refere, categoria, descrição, o botão Redigir com IA, a área de anexos e o aviso de que o registro é definitivo." },
+      { tipo: "tela", imagem: "registrar-acao", legenda: "Janela Registrar ação técnica: cliente, a que o registro se refere, categoria, data da atuação, descrição, o botão Redigir com IA, a área de anexos e o aviso de que o registro é definitivo." },
       {
         tipo: "tabela",
         titulo: "Campos da janela Registrar ação técnica",
@@ -239,6 +240,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
           ["Cliente", "O cliente em que você atuou. Vem da lista dos seus clientes ativos.", "BioLab Análises"],
           ["Sobre", "A RT do cliente, um dos serviços ativos dele ou **Só o cliente (sem serviço)**. O registro aparece no histórico do cliente e, se escolher um serviço, também no histórico do serviço.", "RT: TRT TRT-2026-0182"],
           ["Categoria", "Visita técnica, Coleta, Análise, Laudo, Orientação ou Outro. Escolha a que melhor descreve o que foi feito.", "Visita técnica"],
+          ["Data da atuação", "Dia e hora em que a ação aconteceu. Vem preenchida com agora; troque se foi antes. Não aceita data no futuro. Vindo de um compromisso da agenda que já começou, vem com a data e a hora dele.", "11/12/2026 14:30"],
           ["Descrição da ação", "O que foi feito, o que você orientou e o que ficou decidido. Seja objetivo: data, local, o que viu e o que pediu para a empresa fazer.", "Vistoria na sala de preparo de amostras. Constatada falta de etiqueta de validade em 3 reagentes. Orientei a identificar todos até sexta-feira."],
           ["Adicionar fotos ou documentos", "Evidências da ação. Aceita PDF, JPG ou PNG, até 10 MB cada, no máximo 10 arquivos. Para tirar um arquivo antes de salvar, clique em **Remover** ao lado dele.", "foto-reagentes.jpg, laudo-agua-maio.pdf"],
         ],
@@ -246,7 +248,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "A **data e a hora** do registro são colocadas pela plataforma na hora em que você salva. Você não digita a data. Por isso, registre no dia: o sistema não deixa lançar uma ação com data de outro dia.",
+          "O registro guarda **duas datas**. A **data da atuação** é a que você escolhe: quando a visita, a coleta ou a orientação aconteceu. A data em que você **registrou** é colocada pela plataforma na hora em que você salva, e ninguém muda. Quando as duas caem em dias diferentes, o cartão e o relatório mostram também “Registrado em <data e hora>”. Registrar no mesmo dia continua sendo o melhor: dá mais força ao registro como prova.",
       },
       {
         tipo: "tabela",
@@ -293,8 +295,21 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "atencao",
         texto:
-          "Depois de salvo, o registro do diário não pode ser alterado nem apagado: não existe botão de editar ou excluir. É assim de propósito. O diário vale como prova da sua atuação, e um registro que pudesse ser reescrito depois perderia esse valor. Se errou algo, faça um novo registro explicando a correção (por exemplo: “Corrigindo o registro de 10/12: a medição de pH foi 7,2, e não 7,0”).",
+          "Depois de salvo, o registro do diário não pode ser alterado nem apagado: não existe botão de editar ou excluir. É assim de propósito. O diário vale como prova da sua atuação, e um registro que pudesse ser reescrito depois perderia esse valor. Se errou algo, acrescente uma correção (veja abaixo): o original continua como estava e a correção fica logo abaixo dele.",
       },
+      {
+        tipo: "passos",
+        titulo: "Como acrescentar uma correção",
+        passos: [
+          "Em **Diário técnico**, ache o registro errado na linha do tempo.",
+          "No cartão do registro, ao lado da data, clique no botão **⋮** (Mais detalhes) e em **Acrescentar correção**.",
+          "A janela **Acrescentar correção** mostra o registro original em cima. Em **Correção**, escreva o que estava errado ou faltou e o que vale. Exemplo: “A DBO certa é 28 mg/L, não 38 mg/L: copiei a linha errada do laudo.”",
+          "Se quiser, anexe fotos ou documentos (por exemplo, a foto que faltou).",
+          "Clique em **Salvar correção**. Aparece o aviso “Correção registrada no diário. O registro original continua como estava.”",
+          "A correção aparece logo abaixo do original, com o título “Correção do registro de <data>” e a data e a hora em que você a fez. Ela também sai no relatório em PDF, junto do original, e também não pode ser alterada nem apagada.",
+        ],
+      },
+      { tipo: "tela", imagem: "acrescentar-correcao", legenda: "Janela Acrescentar correção: o registro original em cima, o campo Correção, a área de anexos e o aviso de que a correção também é definitiva." },
       {
         tipo: "texto",
         texto:
@@ -313,7 +328,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "O relatório sai com o seu nome e o número do CRQ, o período, a quantidade de registros e a data de emissão. Depois vêm os registros, um por um, com data, empresa, categoria, texto e o nome dos arquivos anexados. As imagens e os PDFs anexados não vão dentro do relatório: só os nomes. Para ver um anexo, clique no nome do arquivo no cartão do registro (ele abre em outra aba).",
+          "O relatório sai com o seu nome e o número do CRQ, o período, a quantidade de registros e a data de emissão. Depois vêm os registros, um por um, com data, empresa, categoria, texto e o nome dos arquivos anexados; quando o registro tem correção, ela vem logo abaixo dele, com a data em que foi feita. As imagens e os PDFs anexados não vão dentro do relatório: só os nomes. Para ver um anexo, clique no nome do arquivo no cartão do registro (ele abre em outra aba).",
       },
       {
         tipo: "dica",
@@ -325,12 +340,12 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         pergunta: "Registrei uma ação com erro. Como corrijo?",
         resposta:
-          "Não dá para editar nem apagar um registro salvo. Crie um novo registro na mesma empresa explicando a correção, citando a data do registro anterior. Os dois ficam no histórico, e isso mostra transparência.",
+          "Não dá para editar nem apagar um registro salvo. No cartão do registro, clique em **⋮** › **Acrescentar correção**, escreva o que vale e clique em **Salvar correção**. A correção fica logo abaixo do original, os dois ficam no histórico e no relatório, e isso mostra transparência.",
       },
       {
         pergunta: "Posso registrar uma visita que fiz ontem?",
         resposta:
-          "O registro sai com a data e a hora em que você clica em Salvar no diário. Para algo que aconteceu antes, escreva a data real da ação no início do texto, por exemplo: “Visita realizada em 09/12:”.",
+          "Sim. Na janela **Registrar ação técnica**, troque a **Data da atuação** para o dia e a hora da visita. O registro entra na linha do tempo nesse dia e mostra também “Registrado em” com a data e a hora em que você salvou, que a plataforma grava sozinha. Só não dá para escolher uma data no futuro.",
       },
       {
         pergunta: "A janela diz “Cadastre uma RT primeiro”. O que faço?",
@@ -1283,7 +1298,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "dica",
         texto:
-          "Para a IA (diário, POPs e radar), a plataforma envia apenas o texto, o nome, a atividade e a cidade da empresa. O seu nome, e-mail e CPF não vão. O processamento acontece em servidores fora do Brasil, como descreve a Política de Privacidade.",
+          "Para a IA (diário, POPs e radar), a plataforma envia apenas o texto, o nome, a atividade e a cidade da empresa. Na **IA do cliente** e no **Perguntar à IA**, vão os dados daquele cliente ou da carteira registrados na plataforma, sem o CPF ou CNPJ e sem os dados de contato do cliente. O seu nome, e-mail e CPF não vão. O processamento acontece em servidores fora do Brasil, como descreve a Política de Privacidade.",
       },
     ],
     perguntas: [

@@ -6,7 +6,9 @@ import { textoComunicacao, type TipoComunicacao } from "../lib/comunicacao-crq";
 import { cnpjBruto, cnpjValido, consultarCnpj, formatarCnpj, type DadosCnpj } from "../lib/cnpj";
 import { camposEditaveis, mudancasRt, regrasEdicao, ROTULO_CAMPO, type CampoRt } from "../lib/edicao-rt";
 import { lerReais } from "../lib/valor";
-import type { ActionInsertPayload, Cliente, Projeto, RT, RtInsertPayload } from "../types";
+import { dataDaAtuacao, diaDoRegistro, paraCampoDataHora } from "../lib/diario";
+import { formatDateTime } from "../lib/format";
+import type { ActionInsertPayload, Cliente, Projeto, RT, RtInsertPayload, TechnicalAction } from "../types";
 
 const hojeIso = () => new Date().toLocaleDateString("sv-SE");
 const daquiUmAno = () => { const d = new Date(); d.setFullYear(d.getFullYear() + 1); return d.toLocaleDateString("sv-SE"); };
@@ -164,6 +166,41 @@ export function NewRtModal({ rt, cliente, proposta, aviso, onClose, onSave }: {
   );
 }
 
+const TIPOS_ANEXO = ["application/pdf", "image/jpeg", "image/png"];
+const DEZ_MB = 10 * 1024 * 1024;
+
+/** Evidências do diário (registro e correção): PDF, JPG ou PNG, até 10 MB cada, no máximo 10 arquivos */
+function useAnexos() {
+  const [arquivos, setArquivos] = useState<File[]>([]);
+  const [erro, setErro] = useState("");
+  const adicionar = (lista: FileList | null) => {
+    const novos = Array.from(lista ?? []);
+    const grande = novos.find((f) => f.size > DEZ_MB);
+    const tipoErrado = novos.find((f) => !TIPOS_ANEXO.includes(f.type));
+    setErro(grande ? `${grande.name} passa de 10 MB.` : tipoErrado ? `${tipoErrado.name}: use PDF, JPG ou PNG.` : "");
+    setArquivos((atual) => [...atual, ...novos.filter((f) => f.size <= DEZ_MB && TIPOS_ANEXO.includes(f.type))].slice(0, 10));
+  };
+  const remover = (i: number) => setArquivos((atual) => atual.filter((_, k) => k !== i));
+  return { arquivos, erro, adicionar, remover };
+}
+
+function CampoAnexos({ anexos }: { anexos: ReturnType<typeof useAnexos> }) {
+  return (
+    <>
+      <label className="upload-zone">
+        <Upload size={22} /><span><b>Adicionar fotos ou documentos</b><small>PDF, JPG ou PNG • até 10 MB cada</small></span>
+        <input type="file" multiple accept="application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => { anexos.adicionar(event.target.files); event.target.value = ""; }} />
+      </label>
+      {anexos.arquivos.length > 0 && (
+        <ul className="anexos-lista">
+          {anexos.arquivos.map((f, i) => <li key={`${f.name}-${i}`}><Paperclip size={14} /> {f.name} <small>{Math.ceil(f.size / 1024)} KB</small><button type="button" onClick={() => anexos.remover(i)} aria-label={`Remover ${f.name}`}>Remover</button></li>)}
+        </ul>
+      )}
+      {anexos.erro && <p className="ia-diario-erro" role="alert">{anexos.erro}</p>}
+    </>
+  );
+}
+
 /**
  * Registro no diário: é o histórico do cliente. Escolhe o cliente e a que ele se refere (a RT, outro serviço ou só o
  * cliente). Sem clientes carregados (modo antigo), escolhe direto a RT.
@@ -173,7 +210,7 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   clientes?: Cliente[];
   projetos?: Projeto[];
   /** Já preenchido (ficha do cliente ou do serviço, ou "Registrar no diário" de um compromisso da Agenda) */
-  inicial?: { clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string };
+  inicial?: { clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string; dataAtuacao?: string | null };
   onClose: () => void;
   onSave: (action: ActionInsertPayload) => void | Promise<void>;
 }) {
@@ -188,15 +225,11 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   const [vinculo, setVinculo] = useState(() => vinculoPadrao(clienteId));
   const [rtId, setRtId] = useState<string | number>(rts[0]?.id ?? "");
   const [category, setCategory] = useState(inicial?.categoria ?? "Visita técnica");
-  const [arquivos, setArquivos] = useState<File[]>([]);
-  const [erroArquivo, setErroArquivo] = useState("");
-  const adicionar = (lista: FileList | null) => {
-    const novos = Array.from(lista ?? []);
-    const grande = novos.find((f) => f.size > 10 * 1024 * 1024);
-    const tipoErrado = novos.find((f) => !["application/pdf", "image/jpeg", "image/png"].includes(f.type));
-    setErroArquivo(grande ? `${grande.name} passa de 10 MB.` : tipoErrado ? `${tipoErrado.name}: use PDF, JPG ou PNG.` : "");
-    setArquivos((atual) => [...atual, ...novos.filter((f) => f.size <= 10 * 1024 * 1024 && ["application/pdf", "image/jpeg", "image/png"].includes(f.type))].slice(0, 10));
-  };
+  const anexos = useAnexos();
+  // Data da atuação (RTQ-23): começa agora (ou no compromisso que já passou); sem mexer, o banco grava a hora de salvar
+  const [quando, setQuando] = useState(() => paraCampoDataHora(inicial?.dataAtuacao ? new Date(inicial.dataAtuacao) : new Date()));
+  const [mexeuNaData, setMexeuNaData] = useState(Boolean(inicial?.dataAtuacao));
+  const [erroData, setErroData] = useState("");
   const [ia, setIa] = useState<{ carregando: boolean; erro: string; original: string | null; avisos: string[]; restantes: number | null }>({ carregando: false, erro: "", original: null, avisos: [], restantes: null });
   const cliente = clientes.find((c) => c.id === clienteId);
   const rtDoVinculo = vinculo.startsWith("rt:") ? rts.find((rt) => String(rt.id) === vinculo.slice(3)) : undefined;
@@ -209,11 +242,15 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!description || !pronto || salvando) return;
+    const data = mexeuNaData ? dataDaAtuacao(quando) : { ok: true as const, iso: null };
+    if (!data.ok) { setErroData(data.erro); return; }
+    setErroData("");
+    const { arquivos } = anexos;
     setSalvando(true);
     try {
       await onSave(porCliente
-        ? { rtId: rtDoVinculo?.id ?? null, clienteId, projetoId: projetoDoVinculo?.id ?? null, category, company: empresa, description, arquivos }
-        : { rtId: selectedRt!.id, category, company: empresa, description, arquivos });
+        ? { rtId: rtDoVinculo?.id ?? null, clienteId, projetoId: projetoDoVinculo?.id ?? null, category, company: empresa, description, arquivos, dataAtuacao: data.iso }
+        : { rtId: selectedRt!.id, category, company: empresa, description, arquivos, dataAtuacao: data.iso });
     } finally { setSalvando(false); }
   };
   // A anotação solta vira o registro formal; o original fica guardado para desfazer
@@ -252,7 +289,12 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
             <Field label="Empresa"><select value={String(rtId)} onChange={(event) => setRtId(event.target.value)}>{rts.length ? rts.map((rt) => <option key={rt.id} value={String(rt.id)}>{rt.empresa}</option>) : <option value="">Cadastre uma RT primeiro (em Serviços)</option>}</select></Field>
           )}
           <Field label="Categoria"><select value={category} onChange={(event) => setCategory(event.target.value)}>{["Visita técnica", "Coleta", "Análise", "Laudo", "Orientação", "Outro"].map((name) => <option key={name}>{name}</option>)}</select></Field>
+          <Field label="Data da atuação">
+            <input type="datetime-local" value={quando} max={paraCampoDataHora(new Date())} required
+              onChange={(event) => { setQuando(event.target.value); setMexeuNaData(true); setErroData(""); }} />
+          </Field>
         </div>
+        {erroData && <p className="ia-diario-erro" role="alert">{erroData}</p>}
         <Field label="Descrição da ação"><textarea autoFocus rows={6} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Descreva o que foi realizado, orientações fornecidas e decisões tomadas. Pode ser em tópicos: a IA organiza." required /></Field>
         <div className="ia-diario">
           <button type="button" className="button secondary" onClick={redigir} disabled={ia.carregando || !pronto || description.trim().length < 10}><Sparkles size={16} /> {ia.carregando ? "Redigindo..." : ia.original === null ? "Redigir com IA" : "Redigir de novo"}</button>
@@ -269,18 +311,48 @@ export function NewActionModal({ rts, clientes = [], projetos = [], inicial, onC
             {ia.avisos.length > 0 && <ul>{ia.avisos.map((a) => <li key={a}>{a}</li>)}</ul>}
           </div>
         )}
-        <label className="upload-zone">
-          <Upload size={22} /><span><b>Adicionar fotos ou documentos</b><small>PDF, JPG ou PNG • até 10 MB cada</small></span>
-          <input type="file" multiple accept="application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => { adicionar(event.target.files); event.target.value = ""; }} />
-        </label>
-        {arquivos.length > 0 && (
-          <ul className="anexos-lista">
-            {arquivos.map((f, i) => <li key={`${f.name}-${i}`}><Paperclip size={14} /> {f.name} <small>{Math.ceil(f.size / 1024)} KB</small><button type="button" onClick={() => setArquivos((atual) => atual.filter((_, k) => k !== i))} aria-label={`Remover ${f.name}`}>Remover</button></li>)}
-          </ul>
-        )}
-        {erroArquivo && <p className="ia-diario-erro" role="alert">{erroArquivo}</p>}
-        <p className="aviso-definitivo" role="note">Depois de salvo, o registro não pode ser alterado nem apagado: ele é a prova da sua atuação técnica. Confira antes de salvar.</p>
+        <CampoAnexos anexos={anexos} />
+        <p className="aviso-definitivo" role="note">Depois de salvo, o registro não pode ser alterado nem apagado: ele é a prova da sua atuação técnica. Se errar, você acrescenta uma correção. Confira antes de salvar.</p>
         <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !pronto}>{salvando ? "Salvando..." : "Salvar no diário"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+/**
+ * Correção de um registro do diário (adendo, RTQ-20): o original não muda; a correção é um registro novo, ligado a
+ * ele, com a data de agora. Cliente, RT, serviço e categoria vêm do original (o banco garante).
+ */
+export function CorrecaoModal({ original, onClose, onSave }: {
+  original: TechnicalAction;
+  onClose: () => void;
+  onSave: (correcao: ActionInsertPayload) => void | Promise<void>;
+}) {
+  const [texto, setTexto] = useState("");
+  const anexos = useAnexos();
+  const [salvando, setSalvando] = useState(false);
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!texto.trim() || salvando) return;
+    setSalvando(true);
+    try {
+      await onSave({
+        corrigeId: String(original.id), clienteId: original.clienteId ?? null, rtId: original.rtId ?? null, projetoId: original.projetoId ?? null,
+        category: original.category, company: original.company, description: texto.trim(), arquivos: anexos.arquivos,
+      });
+    } finally { setSalvando(false); }
+  };
+  return (
+    <Modal title="Acrescentar correção" subtitle={`Ao registro de ${diaDoRegistro(original.dataIso)}. O original continua como está; a correção fica logo abaixo dele, com a data de hoje.`} onClose={onClose}>
+      <form onSubmit={submit}>
+        <figure className="correcao-original">
+          <figcaption>{original.category} · {original.company} · {original.dataIso ? formatDateTime(original.dataIso) : original.date}</figcaption>
+          <blockquote>{original.description}</blockquote>
+        </figure>
+        <Field label="Correção"><textarea autoFocus rows={5} value={texto} onChange={(event) => setTexto(event.target.value)} placeholder="O que estava errado ou faltou, e o que vale. Ex.: a DBO certa é 28 mg/L, não 38 mg/L." required /></Field>
+        <CampoAnexos anexos={anexos} />
+        <p className="aviso-definitivo" role="note">A correção também vale como prova: depois de salva, não pode ser alterada nem apagada.</p>
+        <footer><button type="button" className="button ghost" onClick={onClose}>Cancelar</button><button className="button primary" disabled={salvando || !texto.trim()}>{salvando ? "Salvando..." : "Salvar correção"}</button></footer>
       </form>
     </Modal>
   );

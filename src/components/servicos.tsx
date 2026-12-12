@@ -900,7 +900,7 @@ export function FichaServico({ projeto, rt, portal, actions, tenantId, userId, a
           <article className="panel">
             <header className="panel-header"><div><h2>Histórico do serviço</h2></div></header>
             {historico.length === 0 ? <p className="dash-vazio pq-pad">Nada registrado. Use "Registrar no histórico".</p> : (
-              <ul className="pq-historico">{historico.map((a) => <li key={a.id}><span className="pq-h-data">{a.dataIso ? new Date(a.dataIso).toLocaleDateString("pt-BR") : a.date}</span><span><b>{a.category}</b><p>{a.description}</p></span></li>)}</ul>
+              <ul className="pq-historico">{historico.map((a) => <li key={a.id}><span className="pq-h-data">{a.dataIso ? new Date(a.dataIso).toLocaleDateString("pt-BR") : a.date}</span><span><b>{a.corrigeId ? `Correção · ${a.category}` : a.category}</b><p>{a.description}</p></span></li>)}</ul>
             )}
           </article>
           <article className="panel pq-pad">

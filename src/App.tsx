@@ -3,12 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { initialActions, initialAlerts, initialRts } from "./data/mock";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import { enviarFoto, removerFoto } from "./lib/foto-perfil";
-import { desde, formatDate } from "./lib/format";
+import { desde, formatDate, formatDateTime } from "./lib/format";
 import { categoryToDb, mapAction, mapAlert, mapRt, statusToUi } from "./lib/mappers";
 import { mudancasRt, regrasEdicao, textoDiarioEdicao } from "./lib/edicao-rt";
 import { navegar, paginaDaUrl, ROTA_CRIAR_CONTA, ROTA_DEFINIR_SENHA, ROTAS, tipoLegal, useCaminho, usePagina } from "./lib/rotas";
 import { Brand } from "./components/primitives";
-import { ComunicacaoModal, NewActionModal, NewRtModal } from "./components/modals";
+import { ComunicacaoModal, CorrecaoModal, NewActionModal, NewRtModal } from "./components/modals";
 import type { TipoComunicacao } from "./lib/comunicacao-crq";
 import { Pops } from "./components/pops";
 import { Header, PageHeading, Sidebar, VoltarAoTopo } from "./components/layout";
@@ -96,7 +96,8 @@ function App() {
   // Modais abertos a partir da ficha do cliente ou do projeto: já vêm com o cliente (e o projeto) escolhidos
   const [rtDoCliente, setRtDoCliente] = useState<Cliente | null>(null);
   // "Registrar no diário" de um compromisso: já vem com cliente, serviço, categoria e texto, e o registro fica ligado a ele
-  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string; compromissoId?: string } | undefined>(undefined);
+  const [registroInicial, setRegistroInicial] = useState<{ clienteId?: string | null; projetoId?: string | null; rtId?: string | number | null; descricao?: string; categoria?: string; compromissoId?: string; dataAtuacao?: string | null } | undefined>(undefined);
+  const [corrigindo, setCorrigindo] = useState<TechnicalAction | null>(null);
   const [projetoDoCliente, setProjetoDoCliente] = useState<string | null>(null);
   // Novo serviço já como proposta (e com o tipo escolhido, quando vem de uma sugestão do segmento)
   const [opcoesServico, setOpcoesServico] = useState<{ proposta?: boolean; servicoId?: string }>({});
@@ -482,8 +483,10 @@ function App() {
         category: payload.category,
         company: payload.company,
         description: payload.description,
-        date: "agora",
-        dataIso: new Date().toISOString(),
+        date: payload.dataAtuacao ? formatDateTime(payload.dataAtuacao) : "agora",
+        dataIso: payload.dataAtuacao ?? new Date().toISOString(),
+        registradoEm: new Date().toISOString(),
+        corrigeId: payload.corrigeId ?? null,
         evidence: payload.arquivos?.length ?? 0,
       };
       setActions((current) => [nova, ...current]);
@@ -512,13 +515,17 @@ function App() {
         category: categoryToDb[payload.category] ?? "outro",
         description: payload.description,
         attachments: anexos,
+        // Sem data escolhida, o banco grava agora; a correção sempre leva a data de agora (o banco garante)
+        ...(payload.dataAtuacao && !payload.corrigeId ? { action_date: payload.dataAtuacao } : {}),
+        ...(payload.corrigeId ? { corrects_id: payload.corrigeId } : {}),
       })
       .select("*, technical_responsibilities(company_name), clients(name, trade_name)")
       .single();
 
     if (error) throw error;
     const nova = mapAction(data);
-    setActions((current) => [nova, ...current]);
+    // Data da atuação no passado: o registro entra no lugar dele na linha do tempo, não no topo
+    setActions((current) => [nova, ...current].sort((a, b) => (b.dataIso ?? "").localeCompare(a.dataIso ?? "")));
     return nova;
   };
 
@@ -867,8 +874,10 @@ function App() {
               titular={papel === "tenant_admin"} carneLeao={isSupabaseConfigured ? profile?.tax_regime === "pf" : true} quimico={{ nome: displayName, crq }} showToast={showToast}
               onHistorico={registrarNoHistorico}
               onAtualizadoPeloGoogle={recarregarDepoisDoGoogle}
+              onCorrigir={setCorrigindo}
               onRegistrar={(c) => {
-                setRegistroInicial(c ? { clienteId: c.clienteId, projetoId: c.projetoId, descricao: textoDoDiario(c), categoria: categoriaDoDiario(c.tipo), compromissoId: c.id } : undefined);
+                // Compromisso que já começou: a data da atuação vem com o início dele
+                setRegistroInicial(c ? { clienteId: c.clienteId, projetoId: c.projetoId, descricao: textoDoDiario(c), categoria: categoriaDoDiario(c.tipo), compromissoId: c.id, dataAtuacao: new Date(c.inicio).getTime() < Date.now() ? c.inicio : null } : undefined);
                 setModal("action");
               }} />
           )}
@@ -987,6 +996,22 @@ function App() {
             } catch (error) {
               console.error(error);
               showToast(error instanceof Error ? error.message : "Falha ao salvar ação técnica.");
+            }
+          }}
+        />
+      )}
+      {corrigindo && (
+        <CorrecaoModal
+          original={corrigindo}
+          onClose={() => setCorrigindo(null)}
+          onSave={async (correcao) => {
+            try {
+              await saveAction(correcao);
+              setCorrigindo(null);
+              showToast("Correção registrada no diário. O registro original continua como estava.");
+            } catch (error) {
+              console.error(error);
+              showToast(error instanceof Error ? error.message : "Não consegui salvar a correção.");
             }
           }}
         />

@@ -96,7 +96,10 @@ async function prepararConversa(db: Db, userId: string, tenantId: string, operac
   const hoje = hojeIso();
   let contexto: string;
   if (clienteId) {
-    const { data: cliente } = await db.from("clients").select("*").eq("id", clienteId).maybeSingle();
+    // Colunas explícitas: documento, contato, e-mail e telefone nem são lidos (LGPD, o que não é lido não vaza)
+    const { data: cliente } = await db.from("clients")
+      .select("tenant_id, name, trade_name, cnae_description, city, state, notes, active, segment, prospect, need")
+      .eq("id", clienteId).maybeSingle();
     // Só cliente do próprio escritório
     if (!cliente || cliente.tenant_id !== tenantId) return { erro: [404, "Cliente não encontrado."] };
     const [rts, projetos, acoes, documentos, financeiro] = await Promise.all([

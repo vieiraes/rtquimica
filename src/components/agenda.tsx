@@ -79,6 +79,8 @@ export interface PropsAgenda {
   showToast: (m: string) => void;
   /** Abre "Registrar ação técnica" (vazio ou já preenchido a partir de um compromisso) */
   onRegistrar: (compromisso?: Compromisso) => void;
+  /** Abre "Acrescentar correção" para um registro do diário */
+  onCorrigir?: (original: TechnicalAction) => void;
   /** Registro automático no histórico do serviço (mudança de prazo arrastando) */
   onHistorico: (dados: { clienteId: string; projetoId: string; descricao: string }) => Promise<void>;
   /** Recarrega os dados depois que a leitura do Google Agenda mudou algo (compromissos, prazos, histórico) */
@@ -86,7 +88,7 @@ export interface PropsAgenda {
 }
 
 export function Agenda(props: PropsAgenda) {
-  const { page, portal, rts, actions, projetos, userId, tenantId, titular, carneLeao, quimico, showToast, onRegistrar, onHistorico, onAtualizadoPeloGoogle } = props;
+  const { page, portal, rts, actions, projetos, userId, tenantId, titular, carneLeao, quimico, showToast, onRegistrar, onCorrigir, onHistorico, onAtualizadoPeloGoogle } = props;
   const celular = useCelular();
   const [visao, setVisao] = useState<VisaoAgenda>(() => visaoDaUrl(window.location.pathname, window.location.search, ehCelular()));
   const hoje = diaDeBrasilia(Date.now());
@@ -280,7 +282,7 @@ export function Agenda(props: PropsAgenda) {
         <AlternanciaVisao rotulo="Visão da agenda" valor={visao} onChange={trocarVisao} opcoes={opcoes.map((id) => ({ id, rotulo: ROTULO_VISAO[id] }))} />
       </div>}
 
-      {visao === "diario" && <TechnicalDiary actions={actions} quimico={quimico} />}
+      {visao === "diario" && <TechnicalDiary actions={actions} quimico={quimico} onCorrigir={onCorrigir} />}
 
       {calendario && (
         <div className="panel ag-painel">

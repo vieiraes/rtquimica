@@ -25,7 +25,8 @@ export function validarConversa(dados: unknown, comCliente: boolean): { ok: true
 
 // ---------- Contexto (linhas do banco → texto curto e legível) ----------
 
-export interface LinhaCliente { name: string; trade_name?: string | null; document_kind?: string | null; document?: string | null; cnae_description?: string | null; city?: string | null; state?: string | null; contact_name?: string | null; notes?: string | null; active?: boolean | null; segment?: string | null; prospect?: boolean | null; need?: string | null }
+// LGPD (docs/PLANO_IA_IMERSIVA.md, seção 2): CPF/CNPJ, contato, e-mail e telefone do cliente não vão ao modelo
+export interface LinhaCliente { name: string; trade_name?: string | null; cnae_description?: string | null; city?: string | null; state?: string | null; notes?: string | null; active?: boolean | null; segment?: string | null; prospect?: boolean | null; need?: string | null }
 export interface LinhaRt { company_name?: string | null; document_type: string; document_number?: string | null; status: string; start_date: string; end_date: string; crq_region?: string | null; monthly_fee_cents?: number | null; crq_start_communicated_at?: string | null; client_id?: string | null }
 export interface LinhaEtapa { position: number; name: string; status: string; due_date?: string | null; blocked_reason?: string | null; blocked_at?: string | null; done_at?: string | null; notes?: string | null }
 export interface LinhaProjeto { id: string; client_id: string; title: string; status: string; price_cents?: number | null; billing_note?: string | null; start_date: string; due_date?: string | null; done_at?: string | null; notes?: string | null; servico: string; recurring?: boolean | null; ehRt?: boolean; scope?: string | null; conditions?: string | null; valid_until?: string | null; service_stages?: LinhaEtapa[] | null }
@@ -101,8 +102,8 @@ export function contextoDoCliente(c: ContextoCliente): string {
   const partes = [
     `Hoje: ${data(c.hoje)}.`,
     `CLIENTE: ${nome(c.cliente)}${c.cliente.trade_name && c.cliente.trade_name !== c.cliente.name ? ` (razão social: ${c.cliente.name})` : ""}`
-    + `${c.cliente.document ? `, ${c.cliente.document_kind === "cpf" ? "CPF" : "CNPJ"} ${c.cliente.document}` : ""}${c.cliente.cnae_description ? `, atividade: ${c.cliente.cnae_description}` : ""}`
-    + `${c.cliente.city ? `, ${c.cliente.city}${c.cliente.state ? `/${c.cliente.state}` : ""}` : ""}${c.cliente.contact_name ? `, contato: ${c.cliente.contact_name}` : ""}${c.cliente.segment ? `, segmento: ${c.cliente.segment}` : ""}${c.cliente.active === false ? " (cliente desativado)" : ""}.`,
+    + `${c.cliente.cnae_description ? `, atividade: ${c.cliente.cnae_description}` : ""}`
+    + `${c.cliente.city ? `, ${c.cliente.city}${c.cliente.state ? `/${c.cliente.state}` : ""}` : ""}${c.cliente.segment ? `, segmento: ${c.cliente.segment}` : ""}${c.cliente.active === false ? " (cliente desativado)" : ""}.`,
   ];
   if (c.cliente.prospect) partes.push(`EMPRESA EM PROSPECÇÃO: ainda não contratou nenhum serviço.${c.cliente.need ? ` Necessidade anotada: ${corta(c.cliente.need, 400)}` : ""}`);
   if (c.cliente.notes) partes.push(`Observações do cliente: ${corta(c.cliente.notes, 600)}`);

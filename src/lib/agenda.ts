@@ -294,7 +294,7 @@ export function itensDaAgenda({
     if (!a.dataIso) continue;
     const dia = diaDeBrasilia(a.dataIso);
     itens.push({
-      id: `registro-${a.id}`, tipo: "registro", titulo: `${a.category}: ${a.company}`, detalhe: a.description.length > 120 ? `${a.description.slice(0, 117)}...` : a.description,
+      id: `registro-${a.id}`, tipo: "registro", titulo: `${a.corrigeId ? "Correção" : a.category}: ${a.company}`, detalhe: a.description.length > 120 ? `${a.description.slice(0, 117)}...` : a.description,
       inicio: dia, fim: dia, diaInteiro: true, arrastavel: false, vencido: false, feito: true, clienteId: a.clienteId ?? null, servicoId: a.projetoId ?? null, acaoId: String(a.id),
     });
   }

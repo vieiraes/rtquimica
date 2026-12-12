@@ -89,6 +89,8 @@ export function mapAction(row: Record<string, unknown>): TechnicalAction {
     date: formatDateTime(row.action_date as string),
     evidence: Array.isArray(row.attachments) ? row.attachments.length : 0,
     dataIso: row.action_date as string,
+    registradoEm: (row.created_at as string | undefined) ?? undefined,
+    corrigeId: (row.corrects_id as string | null | undefined) ?? null,
     anexos: Array.isArray(row.attachments)
       ? (row.attachments as Array<{ path?: unknown; name?: unknown }>).filter((a) => typeof a?.path === "string").map((a) => ({ path: a.path as string, name: typeof a.name === "string" ? a.name : (a.path as string).split("/").pop()! }))
       : [],

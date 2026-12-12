@@ -692,7 +692,8 @@ label.upload-zone:focus-within { outline: 3px solid rgba(11, 58, 99, .35); outli
 .modal-corpo .form-grid .field { padding: 0; margin: 0; }
 .modal-corpo select, .modal-corpo input:not([type="checkbox"]):not([type="radio"]), .modal-corpo textarea { width: 100%; }
 .modal-corpo > *:not(footer):not(form), .modal-corpo form > *:not(footer) { margin-left: 0; margin-right: 0; }
-.modal-corpo .ia-diario, .modal-corpo .form-hint, .modal-corpo .ia-diario-aviso, .modal-corpo .ia-diario-erro { margin-left: 24px; margin-right: 24px; }
+.modal-corpo .ia-diario, .modal-corpo .form-hint, .modal-corpo .ia-diario-aviso, .modal-corpo .ia-diario-erro, .modal-corpo .upload-zone, .modal-corpo .anexos-lista { margin-left: 24px; margin-right: 24px; }
+.modal-corpo .upload-zone { width: calc(100% - 48px); }
 .modal-corpo footer, .modal-corpo form > footer { position: sticky; bottom: 0; z-index: 2; margin-top: 20px; padding: 16px 24px; display: flex; justify-content: flex-end; gap: 10px; background: var(--surface); border-top: 1px solid var(--border); }
 textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
 @media (max-width: 600px) {
@@ -700,7 +701,8 @@ textarea.editor { font-family: inherit; font-size: 16px; line-height: 1.6; }
   .modal > header { padding: 18px 18px 16px; }
   .modal-corpo .form-grid { padding: 16px 18px 4px; }
   .modal-corpo .field { padding: 0 18px; }
-  .modal-corpo .ia-diario, .modal-corpo .form-hint, .modal-corpo .ia-diario-aviso, .modal-corpo .ia-diario-erro { margin-left: 18px; margin-right: 18px; }
+  .modal-corpo .ia-diario, .modal-corpo .form-hint, .modal-corpo .ia-diario-aviso, .modal-corpo .ia-diario-erro, .modal-corpo .upload-zone, .modal-corpo .anexos-lista { margin-left: 18px; margin-right: 18px; }
+  .modal-corpo .upload-zone { width: calc(100% - 36px); }
   .modal-corpo footer, .modal-corpo form > footer { padding: 14px 18px; }
   .modal-corpo footer .button { flex: 1; }
 }
@@ -1580,3 +1582,19 @@ button.resumo-celula:hover { background: var(--surface-2); }
 .page-heading-acoes { display: flex; align-items: center; gap: 8px; flex: none; }
 .page-heading-acoes:empty { display: none; }
 .page-heading-acoes .heading-primaria { order: 2; }
+
+/* ===== Diário: correção (adendo, RTQ-20) e data da atuação × registrado em (RTQ-23), 12/12/2026 ===== */
+.timeline-quando { display: inline-flex; align-items: center; gap: 4px; }
+.timeline-quando .menu-acoes .icon-button { width: 32px; height: 32px; }
+.registrado-em { display: block; margin-top: 2px; color: var(--muted); font-size: 14px; }
+.correcoes { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.correcoes > li { padding: 10px 14px; background: var(--amber-soft); border-left: 3px solid var(--amber); border-radius: 0 10px 10px 0; }
+.correcoes > li > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.correcoes > li b { color: var(--heading); font-size: 14.5px; }
+.correcoes > li time { color: var(--muted); font-size: 14px; }
+.correcoes > li p { margin: 4px 0 0; color: var(--text); font-size: 15px; line-height: 1.55; }
+.modal-corpo .correcao-original { margin: 20px 24px 14px; }
+.correcao-original { padding: 12px 14px; background: var(--surface-2); border-left: 3px solid var(--border); border-radius: 0 10px 10px 0; }
+.correcao-original figcaption { color: var(--muted); font-size: 14px; font-weight: 700; }
+.correcao-original blockquote { margin: 6px 0 0; color: var(--text); font-size: 15px; line-height: 1.55; white-space: pre-line; }
+@media (max-width: 600px) { .modal-corpo .correcao-original { margin: 16px 18px 12px; } }

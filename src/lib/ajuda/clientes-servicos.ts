@@ -663,7 +663,7 @@ export const TOPICOS_CLIENTES_SERVICOS: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "Em vez de manter um assistente de IA separado para cada empresa, use a aba **IA do cliente** da ficha. A IA lê na hora os dados que estão na plataforma daquele cliente: a RT, os outros serviços (recorrentes ou não) com etapas e motivos de trava, os últimos registros do histórico, o nome dos documentos, as observações e os seus lançamentos do Financeiro com ele. Ela responde só com base nesses dados e diz quando algo não está registrado.",
+          "Em vez de manter um assistente de IA separado para cada empresa, use a aba **IA do cliente** da ficha. A IA lê na hora os dados que estão na plataforma daquele cliente: a RT, os outros serviços (recorrentes ou não) com etapas e motivos de trava, os últimos registros do histórico, o nome dos documentos, as observações e os seus lançamentos do Financeiro com ele. Ela responde só com base nesses dados e diz quando algo não está registrado. O CPF ou CNPJ e os dados de contato do cliente não vão para a IA.",
       },
       {
         tipo: "passos",

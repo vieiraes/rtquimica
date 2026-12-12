@@ -372,7 +372,7 @@ function Historico({ itens, projetos }: { itens: TechnicalAction[]; projetos: Pr
         return (
           <li key={a.id}>
             <span className="pq-h-data">{a.dataIso ? new Date(a.dataIso).toLocaleDateString("pt-BR") : a.date}</span>
-            <span><b>{a.category}</b>{projeto ? <small className="pq-tag">{projeto.titulo}</small> : a.rtId ? <small className="pq-tag rt">RT</small> : null}<p>{a.description}</p>{a.evidence > 0 && <small>{a.evidence} {a.evidence === 1 ? "anexo" : "anexos"} (abra no Diário técnico)</small>}</span>
+            <span><b>{a.corrigeId ? `Correção · ${a.category}` : a.category}</b>{projeto ? <small className="pq-tag">{projeto.titulo}</small> : a.rtId ? <small className="pq-tag rt">RT</small> : null}<p>{a.description}</p>{a.evidence > 0 && <small>{a.evidence} {a.evidence === 1 ? "anexo" : "anexos"} (abra no Diário técnico)</small>}</span>
           </li>
         );
       })}

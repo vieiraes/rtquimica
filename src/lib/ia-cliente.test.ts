@@ -28,9 +28,21 @@ describe("IA do cliente: entrada", () => {
 });
 
 describe("IA do cliente: contexto", () => {
+  it("LGPD: CPF, CNPJ, contato, e-mail e telefone do cliente não vão ao modelo, mesmo vindo na linha do banco", () => {
+    const linhaDoBanco = {
+      name: "Rota Sul Transportes Ltda", trade_name: "Rota Sul", document_kind: "cnpj", document: "31204587000162",
+      contact_name: "Paulo Henrique", contact_email: "paulo@rotasul.com.br", contact_phone: "51999990000", city: "Porto Alegre", state: "RS",
+    };
+    const pf = { name: "Joana Prado", document_kind: "cpf", document: "52998224725", contact_name: "Joana" };
+    for (const cliente of [linhaDoBanco, pf]) {
+      const texto = contextoDoCliente({ cliente, rts: [], projetos: [], acoes: [], documentos: [], financeiro: [], hoje });
+      for (const dado of [cliente.document, "CNPJ", "CPF", "contato:", "Paulo Henrique", "paulo@rotasul.com.br", "51999990000"]) expect(texto).not.toContain(dado);
+    }
+  });
+
   it("descreve o cliente, a RT, o serviço travado, o histórico e o financeiro", () => {
     const texto = contextoDoCliente({
-      cliente: { name: "Rota Sul Transportes Ltda", trade_name: "Rota Sul", document_kind: "cnpj", document: "31204587000162", city: "Porto Alegre", state: "RS" },
+      cliente: { name: "Rota Sul Transportes Ltda", trade_name: "Rota Sul", city: "Porto Alegre", state: "RS" },
       rts: [{ document_type: "ART", document_number: "123", status: "active", start_date: "2026-01-01", end_date: "2026-12-31", crq_region: "CRQ-V", monthly_fee_cents: 180000 }],
       projetos: [licenca, { ...licenca, id: "prt", title: "Responsabilidade técnica (ART 123)", servico: "Responsabilidade técnica", recurring: true, ehRt: true, service_stages: [] }],
       acoes: [
@@ -41,7 +53,7 @@ describe("IA do cliente: contexto", () => {
       financeiro: [{ description: "Entrada da licença", amount_cents: 175000, due_date: "2026-11-05", paid_on: null }],
       hoje,
     });
-    expect(texto).toContain("CLIENTE: Rota Sul (razão social: Rota Sul Transportes Ltda), CNPJ 31204587000162");
+    expect(texto).toContain("CLIENTE: Rota Sul (razão social: Rota Sul Transportes Ltda), Porto Alegre/RS.");
     expect(texto).toContain("honorário R$ 1.800,00/mês");
     expect(texto).toContain('Serviço "Licença sanitária 2027" (Licença sanitária, não recorrente): em andamento, 33% das etapas concluídas (1 de 3).');
     // O serviço da RT não se repete: a RT já está no bloco dela

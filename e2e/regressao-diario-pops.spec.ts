@@ -2,7 +2,9 @@
 // Diário: sem RT o modal pede para cadastrar uma; com RT (criada pelo banco), registrar ação com empresa, categoria,
 // descrição obrigatória e anexo (tipo e tamanho validados), aparecer no topo, persistir ao recarregar, abrir o anexo
 // por link assinado, buscar, filtrar por período e exportar o relatório para imprimir. O diário não tem edição nem
-// exclusão de registro (é prova da atuação), então isso não é testado aqui.
+// exclusão de registro (é prova da atuação): a data da atuação pode ser no passado, nunca no futuro, e quem registrou
+// em outro dia vê "Registrado em" (RTQ-23); errou, acrescenta uma correção pelo menu ⋮, que fica abaixo do original,
+// não muda o original e sai no relatório (RTQ-20).
 // POPs: os 15 modelos prontos por seção, filtro por seção e busca, abrir o procedimento com as fontes, personalizar
 // um modelo (vira POP do escritório), editar no lugar sem duplicar e persistir. Não há exclusão de POP na tela.
 // Em todo teste: nenhum erro de JavaScript na página; modais fecham com Esc, Cancelar, Fechar e clique fora sem gravar.
@@ -221,7 +223,7 @@ test.describe("Diário técnico", () => {
   });
 
   test("a busca e o período filtram a linha do tempo e o contador dos últimos 30 dias ignora registro antigo", async () => {
-    // Registro antigo (200 dias) entra pelo banco: a tela não deixa escolher a data da ação
+    // Registro antigo (200 dias) entra pelo banco, como se tivesse sido registrado naquele dia
     const { error } = await db.from("technical_actions").insert({ tenant_id: esc.tenantId, rt_id: rtIds[ALFA], category: "visita", description: `Visita antiga ${marca}`, action_date: new Date(Date.now() - 200 * 86_400_000).toISOString() });
     expect(error).toBeNull();
     await page.reload();
@@ -264,6 +266,84 @@ test.describe("Diário técnico", () => {
     await expect(relatorio.locator("article")).toHaveCount(1);
     await expect(relatorio.locator("article")).toContainText(BETA);
     await expect(relatorio.locator("article small")).toContainText("Evidências: foto-coleta.png");
+    await relatorio.close();
+    await page.getByLabel("Buscar no diário").fill("");
+  });
+
+  test("data da atuação no futuro é recusada na tela, sem gravar", async () => {
+    const antes = await contarAcoes();
+    await abrirRegistrar();
+    await dialogo(page).getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: ALFA });
+    await dialogo(page).getByLabel("Descrição da ação").fill(`Visita que ainda não aconteceu ${marca}.`);
+    // O campo tem máximo (agora); o preenchimento direto passa por cima, e a regra da tela segura
+    await dialogo(page).getByLabel("Data da atuação").evaluate((el) => el.removeAttribute("max"));
+    await dialogo(page).getByLabel("Data da atuação").fill(`${emDias(2)}T10:00`);
+    await dialogo(page).getByRole("button", { name: "Salvar no diário" }).click();
+    await expect(dialogo(page).getByRole("alert")).toHaveText("A data da atuação não pode ser no futuro.");
+    expect(await contarAcoes()).toBe(antes);
+    await dialogo(page).getByRole("button", { name: "Cancelar" }).click();
+  });
+
+  test("visita de ontem anotada hoje: entra no dia dela, com Registrado em, e o banco grava a hora real do registro", async () => {
+    const ontem = emDias(-1);
+    await abrirRegistrar();
+    await dialogo(page).getByRole("combobox", { name: "Cliente", exact: true }).selectOption({ label: ALFA });
+    await dialogo(page).getByLabel("Categoria").selectOption("Visita técnica");
+    await dialogo(page).getByLabel("Data da atuação").fill(`${ontem}T14:30`);
+    await dialogo(page).getByLabel("Descrição da ação").fill(`Visita de ontem anotada hoje ${marca}.`);
+    await dialogo(page).getByRole("button", { name: "Salvar no diário" }).click();
+    await expect(aviso(page)).toContainText("Ação técnica registrada no diário.");
+
+    const item = timeline(page).filter({ hasText: `Visita de ontem anotada hoje ${marca}` });
+    await expect(item.locator(".registrado-em")).toContainText("Registrado em");
+    // Os dois de hoje ficam acima; o de ontem vem depois deles
+    await expect(timeline(page).nth(2)).toContainText(`Visita de ontem anotada hoje ${marca}`);
+
+    const { data } = await db.from("technical_actions").select("action_date, created_at").eq("tenant_id", esc.tenantId).like("description", "Visita de ontem%");
+    expect(new Date(data![0].action_date).toLocaleDateString("sv-SE")).toBe(ontem);
+    expect(Date.now() - new Date(data![0].created_at).getTime()).toBeLessThan(5 * 60_000);
+  });
+
+  test("acrescentar correção pelo menu ⋮: fica abaixo do original, o original não muda e o banco liga os dois", async () => {
+    const original = timeline(page).filter({ hasText: BETA });
+    await original.getByRole("button", { name: /^Mais detalhes: Coleta/ }).click();
+    await page.getByRole("menuitem", { name: "Acrescentar correção" }).click();
+    await expect(dialogo(page).getByRole("heading", { name: "Acrescentar correção" })).toBeVisible();
+    await expect(dialogo(page).locator(".correcao-original")).toContainText(`Coleta de efluente na saída da ETE ${marca}`);
+    await expect(dialogo(page).getByRole("button", { name: "Salvar correção" })).toBeDisabled();
+    await dialogo(page).getByLabel("Correção").fill(`Os frascos foram preservados em gelo, não lacrados ${marca}.`);
+    await dialogo(page).getByRole("button", { name: "Salvar correção" }).click();
+    await expect(aviso(page)).toContainText("Correção registrada no diário.");
+    await expect(dialogo(page)).toHaveCount(0);
+
+    await expect(timeline(page)).toHaveCount(4); // a correção não vira item novo da linha do tempo
+    await expect(original.locator(".correcoes li")).toHaveCount(1);
+    await expect(original.locator(".correcoes li")).toContainText("Correção do registro de");
+    await expect(original.locator(".correcoes li")).toContainText(`preservados em gelo, não lacrados ${marca}`);
+    await expect(original.locator(".timeline-card > p")).toContainText(`Coleta de efluente na saída da ETE ${marca}, frascos preservados e lacrados.`);
+
+    const { data } = await db.from("technical_actions").select("id, rt_id, client_id, category, description, corrects_id").eq("tenant_id", esc.tenantId).not("corrects_id", "is", null);
+    expect(data).toHaveLength(1);
+    const { data: orig } = await db.from("technical_actions").select("id, rt_id, client_id, description").eq("id", data![0].corrects_id).single();
+    expect(orig!.description).toBe(`Coleta de efluente na saída da ETE ${marca}, frascos preservados e lacrados.`);
+    expect([data![0].rt_id, data![0].client_id, data![0].category]).toEqual([orig!.rt_id, orig!.client_id, "coleta"]);
+
+    // Continua depois de recarregar, e a busca acha o registro pelo texto da correção
+    await page.reload();
+    await expect(page.locator(".loading-strip")).toHaveCount(0);
+    await expect(timeline(page).filter({ hasText: BETA }).locator(".correcoes li")).toHaveCount(1);
+    await page.getByLabel("Buscar no diário").fill("em gelo");
+    await expect(timeline(page)).toHaveCount(1);
+    await expect(timeline(page).first().locator("h3")).toHaveText(BETA);
+  });
+
+  test("o relatório leva a correção junto, abaixo do registro original", async () => {
+    const abriu = page.waitForEvent("popup");
+    await page.getByRole("button", { name: "Exportar relatório (PDF)" }).click();
+    const relatorio = await abriu;
+    await expect(relatorio.locator("article")).toHaveCount(1);
+    await expect(relatorio.locator("article .correcao")).toContainText("Correção do registro de");
+    await expect(relatorio.locator("article .correcao")).toContainText(`preservados em gelo, não lacrados ${marca}`);
     await relatorio.close();
     await page.getByLabel("Buscar no diário").fill("");
   });

@@ -442,6 +442,21 @@ from (values
 ) as v(ordem, rt, cliente, servico, categoria, texto, dias, hora)
 on conflict (id) do nothing;
 
+-- "Registrado em" (RTQ-23): o seed grava a atuação no dia em que aconteceu; o resultado do laboratório foi anotado
+-- só na manhã seguinte, e a tela mostra as duas datas. Correção (RTQ-20): a DBO saiu errada e foi corrigida no dia
+-- seguinte, sem mexer no registro original.
+update public.technical_actions set created_at = action_date
+where tenant_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and corrects_id is null and created_at > action_date + interval '1 hour';
+update public.technical_actions set created_at = action_date + interval '17 hours'
+where id = md5('seed-diario-extra-2')::uuid;
+
+insert into public.technical_actions (id, tenant_id, client_id, category, description, corrects_id, action_date, created_at)
+select md5('seed-diario-correcao-1')::uuid, 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', o.client_id, o.category,
+  'A DBO certa é 28 mg/L, não 38 mg/L: copiei a linha errada do laudo do laboratório. A conclusão não muda.',
+  o.id, o.action_date + interval '18 hours', o.action_date + interval '18 hours'
+from public.technical_actions o where o.id = md5('seed-diario-extra-2')::uuid
+on conflict (id) do nothing;
+
 -- Financeiro da Mariana: seis meses de honorários recebidos (um pago com atraso), a consultoria mensal, despesas do
 -- dia a dia (contador, coworking, combustível, material, congresso) e lançamentos que ainda vão vencer.
 insert into public.financial_entries (id, tenant_id, user_id, kind, rt_id, service_id, client_id, payer_type, payer_name, payer_document, description,

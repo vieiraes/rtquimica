@@ -84,7 +84,7 @@ function Privacidade() {
         <li><b>Google Firebase</b>: entrega das páginas do site.</li>
         <li><b>Google</b>: login com o Google e Google Agenda, apenas se você usar esses recursos.</li>
         <li><b>Google Analytics</b>: contagem de visitas às páginas públicas, apenas se você aceitar no aviso de cookies. Sem publicidade, sem Google Signals e sem compartilhar com outros produtos do Google para anúncios.</li>
-        <li><b>DeepSeek</b>: só quando você clica em "Redigir com IA", "Explicar com IA" ou "Gerar rascunho com IA". Vão o texto da sua anotação ou do modelo e o nome, o CNAE e a cidade da empresa; seu nome, e-mail e CPF não vão. Servidores fora do Brasil.</li>
+        <li><b>DeepSeek</b>: só quando você clica em "Redigir com IA", "Explicar com IA" ou "Gerar rascunho com IA". Vão o texto da sua anotação ou do modelo e o nome, o CNAE e a cidade da empresa; seu nome, e-mail e CPF não vão. Na "IA do cliente" e no "Perguntar à IA", quando você faz uma pergunta, vão também os dados daquele cliente ou da carteira registrados na plataforma (serviços, etapas, histórico, nomes dos documentos, observações e os seus lançamentos com ele), sem o CPF ou CNPJ e sem os dados de contato do cliente. Servidores fora do Brasil.</li>
         <li><b>Brevo</b>: envio dos e-mails do login (convite da equipe e "esqueci a senha"). Vão o seu e-mail e o link do e-mail. Servidores na União Europeia.</li>
         <li><b>Kiwify</b>: pagamento da assinatura. A compra é feita no site da Kiwify, sob a política dela.</li>
         <li><b>BrasilAPI e CNPJ.ws</b>: o CNPJ que você digita, para preencher os dados públicos da empresa na Receita Federal.</li>

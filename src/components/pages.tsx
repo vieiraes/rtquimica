@@ -4,7 +4,9 @@ import { ResumoFaixa, type ItemResumo } from "./erp";
 import "../styles/dashboard.css";
 import { nomeCliente, pendencias, resumoServicos, rtEmVigor } from "../lib/portal";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
-import { Avatar, Empty, Field, PanelHeader } from "./primitives";
+import { Avatar, Empty, Field, MenuAcoes, PanelHeader } from "./primitives";
+import { agruparCorrecoes, diaDoRegistro, registradoEmOutroDia } from "../lib/diario";
+import { formatDateTime } from "../lib/format";
 import { supabase } from "../lib/supabase";
 import { termoDaUrl } from "../lib/rotas";
 import { checklistItems } from "../data/mock";
@@ -191,17 +193,23 @@ export function Alerts({ alerts, onMarkRead, onNavigate }: { alerts: Alert[]; on
 
 const PERIODOS: Array<[string, string, number | null]> = [["30", "Últimos 30 dias", 30], ["90", "Últimos 90 dias", 90], ["365", "Últimos 12 meses", 365], ["tudo", "Todo o histórico", null]];
 
-/** O "Registrar ação" fica no título da página Diário e agenda */
-export function TechnicalDiary({ actions, quimico }: { actions: TechnicalAction[]; quimico: { nome: string; crq: string | null } }) {
+/**
+ * O "Registrar ação" fica no título da página Diário e agenda. Cada registro traz as correções logo abaixo (RTQ-20)
+ * e, quando foi anotado em outro dia, também quando foi registrado (RTQ-23).
+ */
+export function TechnicalDiary({ actions, quimico, onCorrigir }: { actions: TechnicalAction[]; quimico: { nome: string; crq: string | null }; onCorrigir?: (original: TechnicalAction) => void }) {
   const [busca, setBusca] = useState(termoDaUrl);
   const [periodo, setPeriodo] = useState("tudo");
   const dias = PERIODOS.find(([id]) => id === periodo)?.[2] ?? null;
   const limite = dias ? Date.now() - dias * 86_400_000 : null;
   const termo = busca.trim().toLowerCase();
-  const visiveis = actions.filter((a) =>
+  const casa = (a: TechnicalAction) => `${a.company} ${a.category} ${a.description}`.toLowerCase().includes(termo);
+  // O período vale pela data da atuação do original; a busca acha o registro também pelo texto da correção
+  const visiveis = agruparCorrecoes(actions).filter((a) =>
     (!limite || !a.dataIso || new Date(a.dataIso).getTime() >= limite) &&
-    (!termo || `${a.company} ${a.category} ${a.description}`.toLowerCase().includes(termo)));
-  const ultimos30 = actions.filter((a) => a.dataIso && new Date(a.dataIso).getTime() >= Date.now() - 30 * 86_400_000).length;
+    (!termo || casa(a) || a.correcoes.some(casa)));
+  const ultimos30 = actions.filter((a) => !a.corrigeId && a.dataIso && new Date(a.dataIso).getTime() >= Date.now() - 30 * 86_400_000).length;
+  const quandoCorrigiu = (c: TechnicalAction) => formatDateTime(c.registradoEm ?? c.dataIso);
 
   const abrirAnexo = async (path: string) => {
     if (!supabase) return;
@@ -217,18 +225,34 @@ export function TechnicalDiary({ actions, quimico }: { actions: TechnicalAction[
     const d = janela.document;
     d.title = `Diário técnico - ${quimico.nome}`;
     const estilo = d.createElement("style");
-    estilo.textContent = "body{font:14px/1.55 Georgia,serif;max-width:760px;margin:40px auto;color:#111}h1{font-size:22px;margin:0 0 4px}.meta{color:#555;margin:0 0 24px}article{border-top:1px solid #ccc;padding:12px 0;break-inside:avoid}article b{display:block}small{color:#555}";
+    estilo.textContent = "body{font:14px/1.55 Georgia,serif;max-width:760px;margin:40px auto;color:#111}h1{font-size:22px;margin:0 0 4px}.meta{color:#555;margin:0 0 24px}article{border-top:1px solid #ccc;padding:12px 0;break-inside:avoid}article b{display:block}small{color:#555}small.registrado{display:block}.correcao{margin:8px 0 0 14px;padding-left:12px;border-left:3px solid #999}.correcao p{margin:4px 0}";
     d.head.appendChild(estilo);
     const h1 = d.createElement("h1"); h1.textContent = "Diário técnico"; d.body.appendChild(h1);
     const meta = d.createElement("p"); meta.className = "meta";
     meta.textContent = `${quimico.nome}${quimico.crq ? ` · CRQ ${quimico.crq}` : ""} · ${PERIODOS.find(([id]) => id === periodo)?.[1]}${termo ? ` · busca "${busca.trim()}"` : ""} · ${visiveis.length} registros · emitido em ${new Date().toLocaleString("pt-BR")}`;
     d.body.appendChild(meta);
+    const evidencias = (a: TechnicalAction) => {
+      const ev = d.createElement("small");
+      ev.textContent = `Evidências: ${(a.anexos ?? []).map((x) => x.name).join(", ") || a.evidence}`;
+      return ev;
+    };
     for (const a of visiveis) {
       const art = d.createElement("article");
       const t = d.createElement("b"); t.textContent = `${a.date} · ${a.company} · ${a.category}`;
+      art.append(t);
+      if (registradoEmOutroDia(a)) { const r = d.createElement("small"); r.className = "registrado"; r.textContent = `Registrado em ${formatDateTime(a.registradoEm)}`; art.append(r); }
       const p = d.createElement("p"); p.textContent = a.description;
-      art.append(t, p);
-      if (a.evidence) { const ev = d.createElement("small"); ev.textContent = `Evidências: ${(a.anexos ?? []).map((x) => x.name).join(", ") || a.evidence}`; art.append(ev); }
+      art.append(p);
+      if (a.evidence) art.append(evidencias(a));
+      // A correção sai junto, logo abaixo do original (que não muda)
+      for (const c of a.correcoes) {
+        const bloco = d.createElement("div"); bloco.className = "correcao";
+        const tc = d.createElement("b"); tc.textContent = `Correção do registro de ${diaDoRegistro(a.dataIso)} · registrada em ${quandoCorrigiu(c)}`;
+        const pc = d.createElement("p"); pc.textContent = c.description;
+        bloco.append(tc, pc);
+        if (c.evidence) bloco.append(evidencias(c));
+        art.append(bloco);
+      }
       d.body.appendChild(art);
     }
     janela.print();
@@ -249,11 +273,30 @@ export function TechnicalDiary({ actions, quimico }: { actions: TechnicalAction[
             <div className="timeline-item" key={action.id}>
               <span className="timeline-icon"><Activity size={18} /></span>
               <div className="timeline-card">
-                <div><span className="category">{action.category}</span><time>{action.date}</time></div>
-                <h3>{action.company}</h3><p>{action.description}</p>
+                <div>
+                  <span className="category">{action.category}</span>
+                  <span className="timeline-quando">
+                    <time dateTime={action.dataIso}>{action.date}</time>
+                    {onCorrigir && <MenuAcoes rotulo={`${action.category}, ${action.company}, ${action.date}`} acoes={[{ texto: "Acrescentar correção", fazer: () => onCorrigir(action) }]} />}
+                  </span>
+                </div>
+                <h3>{action.company}</h3>
+                {registradoEmOutroDia(action) && <small className="registrado-em">Registrado em {formatDateTime(action.registradoEm)}</small>}
+                <p>{action.description}</p>
                 {action.anexos && action.anexos.length > 0
                   ? <span className="evidence">{action.anexos.map((x) => <button key={x.path} type="button" onClick={() => void abrirAnexo(x.path)}><Paperclip size={14} /> {x.name}</button>)}</span>
                   : action.evidence > 0 && <span className="evidence"><Paperclip size={15} /> {action.evidence} {action.evidence === 1 ? "evidência" : "evidências"}</span>}
+                {action.correcoes.length > 0 && (
+                  <ol className="correcoes" aria-label={`Correções do registro de ${diaDoRegistro(action.dataIso)}`}>
+                    {action.correcoes.map((c) => (
+                      <li key={c.id}>
+                        <div><b>Correção do registro de {diaDoRegistro(action.dataIso)}</b><time dateTime={c.registradoEm ?? c.dataIso}>{quandoCorrigiu(c)}</time></div>
+                        <p>{c.description}</p>
+                        {c.anexos && c.anexos.length > 0 && <span className="evidence">{c.anexos.map((x) => <button key={x.path} type="button" onClick={() => void abrirAnexo(x.path)}><Paperclip size={14} /> {x.name}</button>)}</span>}
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             </div>
           ))}

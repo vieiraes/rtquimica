@@ -147,6 +147,14 @@ try {
   await page.getByRole("dialog").getByRole("heading", { name: "Novo compromisso" }).waitFor(); await capturar(page, "novo-compromisso");
   await ir(page, "/diario"); await capturar(page, "diario");
   await page.locator(".page-heading").getByRole("button", { name: "Registrar ação" }).click(); await capturar(page, "registrar-acao");
+  // Correção (adendo): o registro do seed com a DBO corrigida
+  await ir(page, "/diario");
+  await page.locator(".loading-strip").waitFor({ state: "detached" }).catch(() => {});
+  const comCorrecao = page.locator(".timeline-item").filter({ has: page.locator(".correcoes") }).first();
+  await comCorrecao.scrollIntoViewIfNeeded();
+  await comCorrecao.getByRole("button", { name: /^Mais detalhes/ }).click();
+  await page.getByRole("menuitem", { name: "Acrescentar correção" }).click();
+  await page.getByRole("dialog", { name: "Acrescentar correção" }).waitFor(); await capturar(page, "acrescentar-correcao");
   await ir(page, "/pops"); await capturar(page, "pops");
   await ir(page, "/radar"); await capturar(page, "radar");
   await ir(page, "/financeiro"); await capturar(page, "financeiro");
