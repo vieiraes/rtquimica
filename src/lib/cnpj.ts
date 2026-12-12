@@ -12,7 +12,24 @@ export interface DadosCnpj {
   cnaeDescricao: string | null;
   municipio: string | null;
   uf: string | null;
+  /** Endereço do estabelecimento, quando a fonte traz o CEP (usado no cadastro do titular) */
+  endereco?: EnderecoCnpj;
 }
+
+export interface EnderecoCnpj {
+  cep: string;
+  logradouro: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+}
+
+const enderecoDe = (cep: unknown, logradouro: (string | null)[], numero: unknown, complemento: unknown, bairro: unknown): EnderecoCnpj | undefined => {
+  const c = String(cep ?? "").replace(/\D/g, "");
+  if (c.length !== 8) return undefined;
+  const rua = logradouro.filter(Boolean).join(" ").trim();
+  return { cep: c, logradouro: rua || null, numero: texto(numero), complemento: texto(complemento), bairro: texto(bairro) };
+};
 
 export const soDigitos = (valor: string) => valor.replace(/\D/g, "");
 
@@ -65,6 +82,7 @@ export function deBrasilApi(j: Json): DadosCnpj {
     cnaeDescricao: texto(j.cnae_fiscal_descricao),
     municipio: texto(j.municipio),
     uf: texto(j.uf),
+    endereco: enderecoDe(j.cep, [texto(j.descricao_tipo_de_logradouro), texto(j.logradouro)], j.numero, j.complemento, j.bairro),
   };
 }
 
@@ -82,6 +100,7 @@ export function deCnpjWs(j: Json): DadosCnpj {
     cnaeDescricao: texto(atividade.descricao),
     municipio: texto((e.cidade as Json | undefined)?.nome),
     uf: texto((e.estado as Json | undefined)?.sigla),
+    endereco: enderecoDe(e.cep, [texto(e.tipo_logradouro), texto(e.logradouro)], e.numero, e.complemento, e.bairro),
   };
 }
 

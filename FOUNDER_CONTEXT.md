@@ -1,11 +1,13 @@
 # FOUNDER_CONTEXT — RTQuímico
 
 > Atualizado em 25/10/2026, a partir do código e dos docs do repositório (`CLAUDE.md`, `docs/COBRANCA_KIWIFY.md`, `docs/GOOGLE_AGENDA.md`, `docs/PLANO_IA.md`, `docs/CONHECIMENTO.md`, `src/lib/papeis.ts`, `src/components/`). Onde não há evidência, está escrito "a confirmar com o Bruno". Análise completa: `docs/REANALISE_PRODUTO_2026-10-25.md`.
+>
+> **Correções de 12/12/2026 (RTQ-49):** cobrança pela Kiwify, Supabase de produção e estágio. O resto do arquivo segue com a foto de 25/10/2026 e tem partes desatualizadas (Google Agenda, alertas, limite de RTs, páginas legais); a atualização completa está no card RTQ-76.
 
 ## Empresa
 - **Nome:** RTQuímico (pasta `rtquimica`; na tela e no site, "RTQuímico").
 - **Fundador:** Bruno Vieira, sozinho, ex-QA de uma fintech de pagamentos (desligado em out/2026), começando agora como fundador; sem verba de marketing e precisando gerar receita.
-- **Site e app:** https://rtquimico.web.app (Firebase Hosting, projeto `rtquimico`; Supabase de produção `qbmocwoqkqazoclmxmsh`). No ar desde 25/10/2026. Landing na raiz; login em `/entrar` e cadastro em `/criar-conta`.
+- **Site e app:** https://rtquimico.web.app (Firebase Hosting, projeto `rtquimico`; Supabase de produção `qbmocwoqkqazoclmxmsh`). No ambiente de produção desde 25/10/2026, que **hoje é homologação**: o produto ainda não foi lançado e não há staging. Landing na raiz; login em `/entrar` e cadastro em `/criar-conta`.
 - **Domínio próprio:** a confirmar com o Bruno (hoje só `rtquimico.web.app`).
 
 ## Produto
@@ -35,25 +37,25 @@ Módulos (conferidos no código em 25/10/2026):
 - Radar de outros CRQs: só o CRQ-IV (SP) está nas fontes.
 - Portal da empresa contratante e atendimento a empresas (removidos em 24/10/2026).
 - Aplicativo nativo (é web responsiva; a landing diz que funciona no navegador do celular).
-- Cobrança funcionando (Kiwify desligada), política de privacidade e termos de uso (o site não tem), e-mail transacional em volume (hoje só 2 e-mails por hora, o padrão do Supabase).
+- Política de privacidade e termos de uso (o site não tem), e-mail transacional em volume (hoje só 2 e-mails por hora, o padrão do Supabase).
 - Leitura de PDF no OCR do comprovante; guia do IR conferido com o manual oficial (foi conferido por guias de terceiros).
 
 ## Preço
 - **Plano único "Profissional": R$ 79/mês por escritório**, com **7 dias grátis sem cartão** (a landing diz "sem cartão"), até 6 RTs ativas, toda a equipe incluída. Fonte: `docs/COBRANCA_KIWIFY.md`, `src/components/landing.tsx`.
-- Cobrança pela **Kiwify** (assinatura mensal, webhook `kiwify-webhook`). **Está desligada**: o produto ainda não foi criado na Kiwify e `VITE_KIWIFY_CHECKOUT_URL` está vazio em produção, então ninguém é bloqueado e ninguém paga. Pagamento atrasado tem 5 dias de tolerância; sem pagamento o químico só vê Assinatura e Configurações (os dados ficam guardados).
-- Como o trial já conta da criação da conta, quem cria conta hoje terá o teste vencido antes de existir como pagar: **a confirmar com o Bruno** se o trial valerá a partir do dia em que a cobrança ligar.
+- Cobrança pela **Kiwify** (assinatura mensal, webhook `kiwify-webhook`). **Ligada desde 25/10/2026** (`docs/COBRANCA_KIWIFY.md`): produto "RTQuímico Profissional" a R$ 79,90/mês, checkout no `.env.production`, webhook criado e `KIWIFY_WEBHOOK_SECRET` nos secrets do Supabase. O webhook já processou uma compra (07/11/2026) e uma renovação (07/12/2026), as duas no escritório de teste da Mariana: prova a integração, não uma venda real. Pagamento atrasado tem 5 dias de tolerância; sem pagamento o químico só vê Assinatura e Configurações (os dados ficam guardados).
+- O teste grátis conta da criação da conta (7 dias). Duração e início no lançamento: decisão pendente (card RTQ-56).
 - Custo variável: chamadas à DeepSeek (limitadas por `ai_config`). Custo por escritório: a confirmar com o Bruno.
 - Origem do preço R$ 79: a "faixa de ~R$ 79/mês" do `docs/VISAO_DE_PRODUTO.md` (12/07/2026), sem teste com cliente. Nenhuma validação de disposição a pagar encontrada.
 
 ## Estágio
-- **No ar desde 25/10/2026**, em https://rtquimico.web.app. Repositório com 8 commits; os 4 últimos são de 24/10/2026 (papéis, financeiro, IA, radar, agenda, cobrança, landing 3D). Vários módulos (financeiro, IA, radar, agenda, cobrança, equipe) nasceram em 24 e 25/10/2026.
+- **No ambiente de produção desde 25/10/2026**, em https://rtquimico.web.app, que hoje serve de **homologação**: o produto ainda não foi lançado. Os usuários de lá são de teste e validação (Mariana, Mateus e usuários de validação). Repositório com 8 commits; os 4 últimos são de 24/10/2026 (papéis, financeiro, IA, radar, agenda, cobrança, landing 3D). Vários módulos (financeiro, IA, radar, agenda, cobrança, equipe) nasceram em 24 e 25/10/2026.
 - **Usuários reais: nenhum.** Sem cliente, sem piloto, sem pagante, sem métrica de uso. **Receita: zero.**
 - **Pendências externas (todas do Bruno):**
-  1. **Kiwify:** criar o produto "RTQuímico Profissional" (R$ 79/mês), o webhook e passar o link e o token (passo a passo em `docs/COBRANCA_KIWIFY.md`).
+  1. **Kiwify:** feito em 25/10/2026 (produto, checkout, webhook e secret). Falta só uma compra real, no lançamento (card RTQ-13).
   2. **SMTP próprio:** hoje 2 e-mails por hora (convite de equipe e "esqueci a senha" usam isso).
   3. **Google:** publicar o app (Branding com logo, domínio, **política de privacidade e termos, que o site ainda não tem**) e clicar em Publish app. O escopo `calendar.app.created` aparece como não sensível, o que dispensa a verificação com vídeo (a confirmar no console).
   4. **INLABS:** conta para ler o Diário Oficial.
-  5. Secret que falta no Supabase remoto: `KIWIFY_WEBHOOK_SECRET`. Os `GOOGLE_*` constam como gravados em `docs/GOOGLE_AGENDA.md`, mas o `CLAUDE.md` ainda diz que faltam: os dois docs divergem, a confirmar com o Bruno.
+  5. Secrets do Supabase remoto: `KIWIFY_WEBHOOK_SECRET` e os `GOOGLE_*` estão gravados (`docs/COBRANCA_KIWIFY.md`, `docs/GOOGLE_AGENDA.md`).
 - **Docs de produto defasados:** `docs/VISAO_DE_PRODUTO.md` é de 12/07/2026 e ainda descreve portal da empresa contratante, "Kit de Defesa" e notificações externas como investimento; não cita financeiro, IA, radar nem agenda.
 - **Riscos de qualidade conhecidos:** `docs/BOARD_CODE_REVIEW.md` (24/10/2026); landing com promessas além do produto (alerta por e-mail, FISPQ).
 
@@ -77,6 +79,6 @@ Módulos (conferidos no código em 25/10/2026):
 - **Regras de operação:** deploy só quando o Bruno declarar; produto explícito e passo a passo (onde clicar e o que preencher); tudo que é de órgão oficial vai com caminho exato.
 
 ## Situação
-- **Maior gargalo:** validação e cobrança. Nenhum químico usou, nenhum disse que paga e a Kiwify está desligada. O produto cresceu muito em dois dias (financeiro, IA, radar, agenda) sem ninguém do público ter visto.
+- **Maior gargalo:** validação e cobrança. A cobrança está ligada, mas o produto ainda não foi lançado e ninguém pagou de verdade. O produto cresceu muito em dois dias (financeiro, IA, radar, agenda) sem ninguém do público ter visto.
 - **Maior risco de confiança:** a landing promete alerta por e-mail e FISPQ que o produto não tem, para um público que lida com norma e prazo.
 - **Meta (6 meses):** a confirmar com o Bruno. Proposta na reanálise: 10 químicos testando de verdade, 3 pagando.

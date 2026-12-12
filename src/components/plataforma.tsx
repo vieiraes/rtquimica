@@ -27,6 +27,8 @@ import {
 } from "../lib/plataforma";
 import { confirmaExclusao, ROTULO_SITUACAO, SITUACOES } from "../../supabase/functions/_shared/plataforma";
 import { confirmar } from "./confirmar";
+import { enderecoEmUmaLinha, type LinhaTitular } from "../lib/cadastro-titular";
+import { formatarDocumento } from "../lib/portal";
 
 interface RtResumo { id: string; tenant_id: string; company_name: string; status: string; end_date: string; user_id: string | null }
 interface Pagamento { id: string; event_type: string; status: string; created_at: string }
@@ -391,11 +393,14 @@ function FichaCliente({ escritorio, planos, onSalvarPlano, pessoas, rts, acoes, 
   });
   const [salvando, setSalvando] = useState(false);
   const [pagamentos, setPagamentos] = useState<Pagamento[] | null>(supabase ? null : []);
+  const [cadastro, setCadastro] = useState<Partial<LinhaTitular> | null | undefined>(supabase ? undefined : null);
 
   useEffect(() => {
     if (!supabase) return;
     void supabase.from("billing_events").select("id, event_type, status, created_at").eq("tenant_id", escritorio.id).order("created_at", { ascending: false }).limit(20)
       .then(({ data }) => setPagamentos((data ?? []) as Pagamento[]));
+    void supabase.from("tenant_kyc").select("*").eq("tenant_id", escritorio.id).maybeSingle()
+      .then(({ data }) => setCadastro((data ?? null) as Partial<LinhaTitular> | null));
   }, [escritorio.id]);
 
   const campo = (nome: keyof typeof form) => ({ value: form[nome], onChange: (e: { target: { value: string } }) => setForm({ ...form, [nome]: e.target.value }) });
@@ -426,6 +431,20 @@ function FichaCliente({ escritorio, planos, onSalvarPlano, pessoas, rts, acoes, 
         </div>
         <div className="ficha-salvar"><button className="button primary" disabled={salvando}>{salvando ? "Salvando..." : "Salvar dados"}</button></div>
       </form>
+
+      <h3 className="ficha-titulo">Cadastro do titular</h3>
+      {cadastro === undefined ? <p className="table-empty">Carregando...</p> : !cadastro || !Object.entries(cadastro).some(([k, v]) => v && !["tenant_id", "updated_at", "updated_by"].includes(k)) ? (
+        <p className="table-empty">O titular ainda não preencheu os dados de cadastro (é opcional por enquanto).</p>
+      ) : (
+        <dl className="ficha-cadastro">
+          <dt>Tipo</dt><dd>{cadastro.person_kind === "pj" ? "Empresa" : cadastro.person_kind === "pf" ? "Pessoa física" : "—"}</dd>
+          <dt>{cadastro.person_kind === "pj" ? "CNPJ" : "CPF"}</dt><dd>{cadastro.document ? formatarDocumento(cadastro.document) : "—"}</dd>
+          <dt>{cadastro.person_kind === "pj" ? "Razão social" : "Nome"}</dt><dd>{cadastro.legal_name ?? "—"}{cadastro.trade_name ? ` (${cadastro.trade_name})` : ""}</dd>
+          {cadastro.municipal_registration && <><dt>Inscrição municipal</dt><dd>{cadastro.municipal_registration}</dd></>}
+          {cadastro.person_kind === "pj" && <><dt>Responsável legal</dt><dd>{[cadastro.legal_rep_name, cadastro.legal_rep_cpf ? `CPF ${formatarDocumento(cadastro.legal_rep_cpf)}` : null].filter(Boolean).join(" · ") || "—"}</dd></>}
+          <dt>Endereço</dt><dd>{enderecoEmUmaLinha(cadastro) || "—"}</dd>
+        </dl>
+      )}
 
       <PlanoDoCliente escritorio={escritorio} planos={planos} onSalvar={onSalvarPlano}
         quimicosAtivos={pessoas.filter((u) => !u.deleted_at && u.active !== false && (u.role === "tenant_admin" || u.role === "tenant_member")).length}

@@ -101,7 +101,16 @@ O contexto enviado à DeepSeek pela conversa sobre o cliente leva CPF ou CNPJ, r
   - A classificação global é uso "de sistema", sem químico dono: `ai_usage_log.user_id` passa a aceitar nulo e há um teto próprio.
 - **Custo:** poucos dólares por mês, fixos, para a classificação global (estimativa).
 - **Risco:**
-  - **Cobertura do CNAE.** `clients.cnae` é texto livre e pode estar vazio. É preciso medir quantos clientes dos dois químicos têm o CNAE preenchido; se forem poucos, o cruzamento usa a descrição e o segmento.
+  - **Cobertura do CNAE.** `clients.cnae` é texto livre e pode estar vazio. Medido em produção em 12/12/2026:
+    - nenhum cliente e nenhuma RT, em nenhum escritório, tem o código CNAE;
+    - a descrição da atividade está em 9 de 14 clientes da Mariana e em 14 de 15 do Mateus;
+    - o segmento está em 13 de 14 e em 14 de 15;
+    - o CNPJ está em 13 de 14 e em 13 de 15.
+
+    O app já grava o código quando o químico busca o CNPJ no cadastro (`src/lib/cnpj.ts`); o vazio vem da massa de teste, que só tem a descrição. Consequências para o P2:
+    - a massa de teste ganha o código CNAE coerente com a descrição (seed e produção), senão o cruzamento não tem o que testar;
+    - o cruzamento usa o código quando existe e, sem ele, a descrição e o segmento;
+    - o Radar tem 91 normas de 7 fontes, 50 delas dos últimos 30 dias: a classificação inicial cabe numa execução só.
   - **Invenção de normas.** A mitigação é o trecho de origem e as normas vindas só da base do Radar.
 
 ### P3. Fim de visita (ditado → diário)

@@ -334,7 +334,7 @@ test("desfazer a comunicação do início pelo menu ⋮ da lista devolve a RT pa
   await abrirServicos();
   await acaoDaRt(empresaA, "Desfazer comunicação do início");
   await confirmarNoSistema(page, "Desfazer comunicação");
-  await expect(aviso(page)).toContainText("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
+  await expect(aviso(page)).toContainText("Comunicação desfeita e anotada no diário: a RT volta a ficar pendente de comunicação ao CRQ.");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar início");
 
   const [rt] = await rtsComNome(empresaA);
@@ -342,6 +342,12 @@ test("desfazer a comunicação do início pelo menu ⋮ da lista devolve a RT pa
   expect(rt.crq_start_protocol).toBeNull();
   const { data: alertas } = await db.from("alerts").select("is_read").eq("rt_id", rt.id);
   expect(alertas).toEqual([{ is_read: false }]);
+  // RTQ-21: o diário não fica dizendo "enviada": o desfazer entra como correção do registro da comunicação
+  const { data: diario } = await db.from("technical_actions").select("id, corrects_id, description").eq("rt_id", rt.id).order("created_at");
+  expect(diario).toHaveLength(2);
+  expect(diario![0].description).toContain("enviada ao CRQ-II, protocolo 2026/E2E-INI");
+  expect(diario![1].corrects_id).toBe(diario![0].id);
+  expect(diario![1].description).toMatch(/^Comunicação de início da responsabilidade técnica \(TRT TRT-E2E-001\) ao CRQ-II desfeita \(registrada em .+, protocolo 2026\/E2E-INI\)\. A RT volta a ficar pendente de comunicar o início ao CRQ\.$/);
 
   // Sem comunicação feita, o menu não oferece desfazer
   const comunicar = page.getByRole("menuitem", { name: "Comunicação ao CRQ" });
@@ -419,6 +425,10 @@ test("comunicar o encerramento pela ficha e desfazer pelo menu ⋮ da lista; a R
   [rt] = await rtsComNome(empresaA);
   expect(rt.crq_end_communicated_at).toBeNull();
   expect(rt.crq_end_protocol).toBeNull();
+  const { data: correcao } = await db.from("technical_actions").select("corrects_id, description").eq("rt_id", rt.id).like("description", "Comunicação de encerramento%desfeita%");
+  expect(correcao).toHaveLength(1);
+  expect(correcao![0].corrects_id).not.toBeNull();
+  expect(correcao![0].description).toContain("protocolo 2026/E2E-FIM");
   await page.reload();
   await filtrar("Concluídos");
   await expect(linhaRt(empresaA)).toContainText("CRQ: comunicar encerramento");

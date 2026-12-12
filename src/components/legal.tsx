@@ -41,6 +41,7 @@ function Privacidade() {
       <ul>
         <li>Nome, e-mail e senha. A senha é guardada cifrada pelo serviço de autenticação; ninguém da equipe consegue lê-la.</li>
         <li>Número e UF do registro no CRQ, telefone e foto do perfil, quando você informa.</li>
+        <li>Dados de cadastro do titular do escritório, quando você informa: CPF ou CNPJ, nome ou razão social, nome fantasia, inscrição municipal, responsável legal (nome e CPF) e endereço. Servem para identificar quem contrata a assinatura. Só o titular e a equipe do {EMPRESA.produto} veem esses dados.</li>
         <li>Se você entra com o Google: nome, e-mail e foto da sua conta Google.</li>
         <li>Data e versão em que você aceitou estes termos e esta política.</li>
       </ul>

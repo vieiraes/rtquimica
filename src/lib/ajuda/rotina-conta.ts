@@ -750,7 +750,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
         texto:
           "A tela **Perfil e configurações** guarda os seus dados como profissional. Ela não fica no menu lateral: clique no **seu nome**, no canto superior direito, e escolha **Perfil e configurações**. No celular, o nome também fica no canto superior direito.",
       },
-      { tipo: "tela", imagem: "perfil", legenda: "Perfil e configurações: o cartão com a foto e o CRQ, o formulário Dados profissionais e, mais abaixo, a Google Agenda e Privacidade e dados." },
+      { tipo: "tela", imagem: "perfil", legenda: "Perfil e configurações: o cartão com a foto e o CRQ, o formulário Dados profissionais, os Dados de cadastro (só para o titular) e, mais abaixo, a Google Agenda e Privacidade e dados." },
       {
         tipo: "passos",
         titulo: "Como preencher seus dados",
@@ -788,6 +788,32 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       },
       {
         tipo: "passos",
+        titulo: "Como preencher os dados de cadastro (só o titular do escritório)",
+        passos: [
+          "Abaixo de **Dados profissionais** fica o formulário **Dados de cadastro**. Ele só aparece para o titular do escritório, e só o titular e a equipe do RTQuímico veem o que estiver nele.",
+          "Nenhum campo é obrigatório por enquanto. Preencha quando puder: os dados servem para identificar quem contrata a assinatura.",
+          "Em **Tipo de cadastro**, escolha **Pessoa física (CPF)** se você atende no seu CPF, ou **Empresa (CNPJ)** se atende pela sua empresa.",
+          "Digite o **CPF** ou o **CNPJ**. Com um CNPJ válido, o RTQuímico busca a empresa na Receita e preenche a razão social, o nome fantasia e o endereço (aparece “Achei: ...”). Confira e corrija o que for preciso.",
+          "Em **CEP**, digite os 8 números: a rua, o bairro, a cidade e o estado são preenchidos sozinhos. Complete o **Número** e o **Complemento**.",
+          "Clique em **Salvar dados de cadastro**. Aparece o aviso “Dados de cadastro salvos.”",
+        ],
+      },
+      {
+        tipo: "tabela",
+        titulo: "Campos de Dados de cadastro",
+        colunas: ["Campo", "O que preencher", "Exemplo"],
+        linhas: [
+          ["Tipo de cadastro", "**Pessoa física (CPF)**, **Empresa (CNPJ)** ou **Ainda não informei**. Começa igual ao que você escolheu em “Como você recebe pela RT”.", "Pessoa física (CPF)"],
+          ["CPF ou CNPJ", "O documento de quem contrata. Se estiver errado, aparece “CPF inválido” ou “CNPJ inválido” e nada é salvo.", "529.982.247-25"],
+          ["Nome completo ou Razão social", "Como está no CPF ou no CNPJ.", "Mariana Tavares"],
+          ["Nome fantasia", "Só para empresa.", "Tavares Assessoria Química"],
+          ["Inscrição municipal (se tiver)", "O número na prefeitura, se você ou a sua empresa tiver.", "1.234.567-8"],
+          ["Responsável legal e CPF do responsável legal", "Só para empresa: quem responde por ela.", "Mariana Tavares, 529.982.247-25"],
+          ["CEP, Rua, Número, Complemento, Bairro, Cidade, Estado (UF)", "O endereço de quem contrata. O CEP preenche o resto; o número e o complemento são com você.", "01310-100, Av. Paulista, 1000, sala 5"],
+        ],
+      },
+      {
+        tipo: "passos",
         titulo: "Como colocar, trocar ou tirar a foto",
         passos: [
           "No cartão da esquerda, clique em **Adicionar foto** (se já tem uma, o botão se chama **Trocar foto**).",
@@ -814,7 +840,7 @@ export const TOPICOS_ROTINA_CONTA: Topico[] = [
       {
         tipo: "texto",
         texto:
-          "**O que mais há nesta tela.** Abaixo dos dados profissionais, para quem é químico, fica o cartão **Google Agenda**, que mantém os prazos e os compromissos na sua agenda do Google, nos dois sentidos (veja o tópico **Google Agenda: prazos no seu celular** na Central de Ajuda). No fim da página fica **Privacidade e dados**, com o download dos seus dados, o pedido de exclusão da conta e o aceite dos termos (veja o tópico **Privacidade e seus dados**). Para sair, use **Sair da conta** no mesmo menu do seu nome.",
+          "**O que mais há nesta tela.** Abaixo dos dados profissionais (e dos dados de cadastro, para o titular), para quem é químico, fica o cartão **Google Agenda**, que mantém os prazos e os compromissos na sua agenda do Google, nos dois sentidos (veja o tópico **Google Agenda: prazos no seu celular** na Central de Ajuda). No fim da página fica **Privacidade e dados**, com o download dos seus dados, o pedido de exclusão da conta e o aceite dos termos (veja o tópico **Privacidade e seus dados**). Para sair, use **Sair da conta** no mesmo menu do seu nome.",
       },
       {
         tipo: "exemplo",

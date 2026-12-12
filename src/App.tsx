@@ -35,6 +35,7 @@ import { ServicoModal, Servicos } from "./components/servicos";
 import { usePortal } from "./lib/portal-dados";
 import { empresasComRt, idsDeRt, nomeCliente, semRt } from "./lib/portal";
 import { abrirFicha } from "./lib/rotas";
+import { CadastroTitular } from "./components/cadastro-titular";
 import { GoogleAgenda } from "./components/google-agenda";
 import { NotificacoesAgenda } from "./components/notificacoes";
 import { esquecerInscricaoDesteAparelho, sincronizarInscricao } from "./lib/notificacoes";
@@ -678,6 +679,31 @@ function App() {
     showToast("Comunicação registrada na ficha da RT e no diário técnico.");
   };
 
+  // RTQ-21: desfazer a comunicação deixa a trilha no diário (que é imutável). Se o registro "Comunicação ... enviada"
+  // existe, o desfazer entra como correção dele (aparece logo abaixo do original); se não existe (RT cadastrada já
+  // comunicada), entra como registro avulso da RT.
+  const registrarDesfazerNoDiario = async (rt: RT, tipo: TipoComunicacao) => {
+    const etapa = tipo === "inicio" ? "início" : "encerramento";
+    const quando = tipo === "inicio" ? rt.crqInicioEm : rt.crqFimEm;
+    const protocolo = tipo === "inicio" ? rt.crqInicioProtocolo : rt.crqFimProtocolo;
+    const antes = [quando ? `registrada em ${formatDateTime(quando)}` : null, protocolo ? `protocolo ${protocolo}` : null].filter(Boolean).join(", ");
+    const descricao = `Comunicação de ${etapa} da responsabilidade técnica (${rt.documento} ${rt.numero}) ao ${rt.regional} desfeita${antes ? ` (${antes})` : ""}. `
+      + `A RT volta a ficar pendente de comunicar o ${etapa} ao CRQ.`;
+    if (!supabase || !session?.user) {
+      setActions((atual) => [{ id: Date.now(), rtId: rt.id, clienteId: rt.clienteId ?? null, category: "Outro", company: rt.empresa, description: descricao, date: "agora", evidence: 0 }, ...atual]);
+      return;
+    }
+    const { data: original } = await supabase.from("technical_actions").select("id")
+      .eq("rt_id", rt.id).is("corrects_id", null).like("description", `Comunicação de ${etapa} da responsabilidade técnica%`)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (!original) { await registrarNoDiario(rt, descricao); return; }
+    const { data, error } = await supabase.from("technical_actions")
+      .insert({ tenant_id: profile?.tenant_id, corrects_id: original.id, category: "outro", description: descricao, attachments: [] })
+      .select("*, technical_responsibilities(company_name), clients(name, trade_name)").single();
+    if (error) throw error;
+    setActions((atual) => [mapAction(data), ...atual]);
+  };
+
   // Desfazer (menu ⋮ da lista ou da ficha): a RT volta a "comunicar" e o alerta pendente reabre
   const desfazerComunicacao = async (rt: RT, tipo: TipoComunicacao) => {
     if (!(await confirmar({ titulo: `Desfazer a comunicação do ${tipo === "inicio" ? "início" : "encerramento"}?`, texto: `A RT da ${rt.empresa} volta para "Comunicar ${tipo === "inicio" ? "início" : "encerramento"}".`, acao: "Desfazer comunicação" }))) return;
@@ -691,12 +717,16 @@ function App() {
       await refreshAlerts();
       // Desfazer a comunicação do início devolve a RT para Pendente (gatilho no banco)
       const status = statusToUi[linha.status as keyof typeof statusToUi] ?? rt.status;
+      try {
+        await registrarDesfazerNoDiario(rt, tipo);
+      } catch { /* o registro no diário não desfaz a volta da RT */ }
       setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, status, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
-      showToast("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
+      showToast("Comunicação desfeita e anotada no diário: a RT volta a ficar pendente de comunicação ao CRQ.");
       return;
     }
+    void registrarDesfazerNoDiario(rt, tipo);
     setRts((atual) => atual.map((x) => (x.id === rt.id ? { ...x, ...(tipo === "inicio" ? { crqInicioEm: null, crqInicioProtocolo: null } : { crqFimEm: null, crqFimProtocolo: null }) } : x)));
-    showToast("Comunicação desfeita: a RT volta a ficar pendente de comunicação ao CRQ.");
+    showToast("Comunicação desfeita e anotada no diário: a RT volta a ficar pendente de comunicação ao CRQ.");
   };
 
   const markAlertsRead = async (ids?: Array<string | number>) => {
@@ -895,6 +925,7 @@ function App() {
               onFoto={trocarFoto}
             />
           )}
+          {page === "perfil" && papel === "tenant_admin" && <CadastroTitular tenantId={profile?.tenant_id} regime={profile?.tax_regime ?? null} showToast={showToast} />}
           {page === "perfil" && quimico && <GoogleAgenda showToast={showToast} onMudou={recarregarDepoisDoGoogle} />}
           {page === "perfil" && quimico && <NotificacoesAgenda showToast={showToast} />}
           {page === "perfil" && <PrivacidadeDados email={profile?.email ?? session?.user.email ?? ""} tenantId={profile?.tenant_id} titular={papel === "tenant_admin"} aceiteEm={profile?.terms_accepted_at ?? null} showToast={showToast} />}

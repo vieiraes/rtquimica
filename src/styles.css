@@ -1598,3 +1598,16 @@ button.resumo-celula:hover { background: var(--surface-2); }
 .correcao-original figcaption { color: var(--muted); font-size: 14px; font-weight: 700; }
 .correcao-original blockquote { margin: 6px 0 0; color: var(--text); font-size: 15px; line-height: 1.55; white-space: pre-line; }
 @media (max-width: 600px) { .modal-corpo .correcao-original { margin: 16px 18px 12px; } }
+
+/* Cadastro do titular (RTQ-75) */
+.cadastro-titular { margin-top: 18px; }
+.cadastro-titular-aviso { margin: 16px 20px 0; padding: 10px 12px; color: var(--muted); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; font-size: 15px; line-height: 1.5; }
+.cadastro-titular-secao { margin: 4px 20px 0; padding-top: 16px; border-top: 1px solid var(--border); font-size: 16px; }
+.cadastro-titular .campo-erro { margin: 0 20px; font-size: 15px; }
+.ficha-cadastro { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; }
+.ficha-cadastro dt { color: var(--muted); }
+.ficha-cadastro dd { margin: 0; }
+@media (max-width: 600px) {
+  .ficha-cadastro { grid-template-columns: 1fr; gap: 2px; }
+  .ficha-cadastro dd { margin-bottom: 8px; }
+}

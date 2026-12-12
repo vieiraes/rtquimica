@@ -537,7 +537,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         tipo: "atencao",
-        texto: "Desfazer a comunicação do início devolve a RT para **CRQ: comunicar início** e reabre o alerta. O registro que a comunicação deixou no diário técnico continua lá, porque o diário não pode ser apagado.",
+        texto: "Desfazer a comunicação do início devolve a RT para **CRQ: comunicar início** e reabre o alerta. O registro que a comunicação deixou no diário técnico continua lá, porque o diário não pode ser apagado, e ganha logo abaixo uma correção automática dizendo que a comunicação foi desfeita, com a data e o protocolo que ela tinha. Assim o diário não fica dizendo que a comunicação foi enviada.",
       },
       {
         tipo: "tela",
@@ -556,7 +556,7 @@ export const TOPICOS_COMECE_RTS: Topico[] = [
       },
       {
         pergunta: "Esqueci de anotar o protocolo. Dá para corrigir?",
-        resposta: "Sim: desfaça a comunicação (menu ⋮ da RT, **Desfazer comunicação do início**) e registre de novo com o protocolo certo. O registro anterior continua no diário técnico.",
+        resposta: "Sim: desfaça a comunicação (menu ⋮ da RT, **Desfazer comunicação do início**) e registre de novo com o protocolo certo. O registro anterior continua no diário técnico, com uma correção logo abaixo dizendo que ele foi desfeito.",
       },
       {
         pergunta: "Posso mudar o texto antes de enviar?",

@@ -50,6 +50,7 @@ Toda a modelagem foi migrada para nomenclatura em **inglês**. O banco adota for
 
 ### Tabelas Principais (Esquema SaaS)
 - `tenants`: Representa a empresa de consultoria ou químico assinante (Workspace).
+- `tenant_kyc`: Cadastro do titular do escritório (KYC, RTQ-75): tipo (pf/pj), CPF ou CNPJ, razão social, inscrição municipal, responsável legal e endereço. Tudo opcional por enquanto. Só o `tenant_admin` do escritório lê e grava; o superadmin lê. Sem delete (some com o escritório, em cascata). Entra no "baixar meus dados".
 - `profiles`: Extensão do `auth.users`, liga o usuário ao `tenant_id` e a uma `role`.
 - `clients`: Quem o químico atende (empresa por CNPJ, pessoa por CPF, ou sem documento). Único por (`tenant_id`, `document`). RT, serviços, diário, documentos e financeiro penduram aqui.
 - `technical_responsibilities` (Antiga `rts`): RT = complemento do serviço de RT (1:1 por `service_id`) de um cliente (`client_id` obrigatório), com `monthly_fee_cents` (honorário mensal, opcional; vira o valor por mês do serviço) e as regras extras do CRQ. O gatilho `sync_rt_service` cria e mantém o serviço (cliente, honorário, vigência, situação): os dados da RT só mudam por Editar RT / Encerrar RT. As colunas `company_*` continuam como cópia do cadastro do cliente (gatilho `link_rt_client`).

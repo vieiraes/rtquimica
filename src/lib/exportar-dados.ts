@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 const TABELAS: { tabela: string; colunas?: string; chave: string }[] = [
   { tabela: "profiles", chave: "perfis_do_escritorio" },
   { tabela: "tenants", chave: "escritorio" },
+  { tabela: "tenant_kyc", chave: "cadastro_do_titular" },
   { tabela: "technical_responsibilities", chave: "responsabilidades_tecnicas" },
   { tabela: "documents", chave: "documentos" },
   { tabela: "technical_actions", chave: "diario_tecnico" },
